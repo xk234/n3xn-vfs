@@ -310,12 +310,20 @@ export async function getSettingsForPath(path) {
   if (path) {
     try {
       const fileSet = await db.getMeta(FILE_PREFIX + path);
-      if (fileSet) return { ...DEFAULTS, ...fileSet, _scope: "file" };
+      if (fileSet) {
+        const merged = { ...DEFAULTS, ...fileSet, _scope: "file" };
+        if (merged.theme === "n3xn-dark") merged.theme = "n3xn-crt";
+        return merged;
+      }
     } catch {}
   }
   try {
     const g = await db.getMeta(GLOBAL_KEY);
-    if (g) return { ...DEFAULTS, ...g, _scope: "global" };
+    if (g) {
+      const merged = { ...DEFAULTS, ...g, _scope: "global" };
+      if (merged.theme === "n3xn-dark") merged.theme = "n3xn-crt";
+      return merged;
+    }
   } catch {}
   return { ...DEFAULTS, _scope: "global" };
 }
@@ -885,7 +893,7 @@ async function fillForm() {
   const path = window.__n3xnActivePath;
   const s = await getSettingsForPath(path);
   setVal("ms-scope", s._scope === "file" ? "file" : "global");
-  setVal("ms-theme", s.theme || "n3xn-dark");
+  setVal("ms-theme", s.theme || "n3xn-crt");
   setVal("ms-fontsize", s.fontSize || 13);
   setVal("ms-wordwrap", s.wordWrap || "off");
   setVal("ms-minimap", s.minimap ? "true" : "false");

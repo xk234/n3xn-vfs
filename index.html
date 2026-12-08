@@ -260,14 +260,11 @@
   <script type="module">
     import { getDeviceSupport } from "./n3xn-cloak-privacy-tools/device-support.js";
     import { getAppMode } from "./n3xn-cloak-privacy-tools/app-mode.js";
-    import { launchBlobTopShell, isBlobShellFrame } from "./n3xn-cloak-privacy-tools/blob-shell.js";
+    import { cloakShellResult } from "./n3xn-cloak-privacy-tools/cloak-shell.js";
 
     const appMode = getAppMode();
     window.n3xnAppMode = appMode;
-    const insideShell = isBlobShellFrame();
-    if (!insideShell && launchBlobTopShell({ appMode })) {
-      // Navigation to the blob-top shell has started; boot the app in its HTTPS frame.
-    } else {
+    if (!cloakShellResult.activated) {
       try { window.n3xnDeviceSupport = await getDeviceSupport(); }
       catch (error) { console.warn("[n3xn] device diagnostics unavailable:", error); }
       import("./js/app.js").catch((error) => console.error("[n3xn] app startup failed:", error));

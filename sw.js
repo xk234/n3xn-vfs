@@ -1,10 +1,27 @@
 
-/* n3xn VFS SW v4.0.9-beta — required offline dependency warmup + adaptive OPFS storage */
-const SHELL = "n3xn-shell-v4-0-10";
+/* n3xn VFS SW v4.0.11-beta — adaptive OPFS + Scramjet offline resource replay */
+const SHELL = "n3xn-shell-v4-0-11";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
+const SCRAMJET_CACHE = "n3xn-scramjet-offline-v1";
+const SCRAMJET_PREFIX = new URL("./__n3xn_scramjet__/", self.location.href).pathname;
+const SCRAMJET_WASM_LOCAL = new URL("./scramjet/scramjet.wasm.wasm", self.location.href).href;
+const SCRAMJET_WASM_REMOTE = "https://raw.githubusercontent.com/xk234/PenguinProxy/432cc044eacb13b20d004cf7c5ca46ecff545f15/scramjet.wasm.wasm";
+let scramjetWorker = null;
+try {
+  self.$scramjet = self.$scramjet || {};
+  self.$scramjet.files = {
+    wasm: SCRAMJET_WASM_LOCAL,
+    sync: new URL("./scramjet/scramjet.sync.js", self.location.href).href
+  };
+  importScripts("./scramjet/scramjet.all.js");
+  const { ScramjetServiceWorker } = self.$scramjetLoadWorker();
+  scramjetWorker = new ScramjetServiceWorker({ prefix: SCRAMJET_PREFIX });
+} catch (error) {
+  console.warn("[n3xn sw] Scramjet worker unavailable; core VFS remains active:", error);
+}
 const PREFIX = "/__monaco__/";
 const PY_PREFIX = "/__pyodide__/";
 const CDN_PREFIX = "/__cdn__/";
@@ -92,6 +109,10 @@ const SHELL_URLS = [
   "./plugins/p5-runtime.js",
   "./js/version.js",
   "./js/compress.js",
+  "./js/offline-proxy.js",
+  "./scramjet/scramjet.all.js",
+  "./scramjet/scramjet.sync.js",
+  "./scramjet/bareworker.js",
   "./js/themes-catalog.js",
   "./js/settings-app.js",
   "./js/connectors-app.js",
@@ -177,6 +198,8 @@ const PYODIDE_CORE = [
 /** Absolute URLs warmed into CDN_CACHE */
 const EXTERNAL_CORE = [
   "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+  "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.9/dist/index.mjs",
+  "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs",
   "https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.5/babel.min.js",
   "https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/index.js",
   "https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/+esm",
@@ -216,6 +239,7 @@ self.addEventListener("install", (event) => {
       await saveFlags();
       const cache = await caches.open(SHELL);
       await Promise.all(SHELL_URLS.map((u) => cache.add(u).catch(() => null)));
+      await warmScramjetWasm();
       await warmMonaco();
       await warmVortexChat();
       await warmN3xnChat();
@@ -233,7 +257,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL, MONACO, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE]);
+      const keep = new Set([SHELL, MONACO, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE]);
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
       await loadFlags();
@@ -521,6 +545,25 @@ async function warmJsZip() {
   }
 }
 
+async function warmScramjetWasm() {
+  const cache = await caches.open(SHELL);
+  if (await cache.match(SCRAMJET_WASM_LOCAL)) return true;
+  try {
+    const response = await fetch(SCRAMJET_WASM_REMOTE, { mode: "cors", credentials: "omit", cache: "reload" });
+    if (!response.ok) throw new Error("Scramjet WASM HTTP " + response.status);
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength < 100000) throw new Error("Scramjet WASM was incomplete");
+    await cache.put(SCRAMJET_WASM_LOCAL, new Response(bytes, {
+      status: 200,
+      headers: { "Content-Type": "application/wasm", "Cache-Control": "public, max-age=31536000, immutable" }
+    }));
+    return true;
+  } catch (error) {
+    console.warn("[n3xn sw] Scramjet WASM warm failed:", error);
+    return false;
+  }
+}
+
 async function warmExternal() {
   if (!offlineCdn && !offlineReact) return;
   const cache = await caches.open(CDN_CACHE);
@@ -547,10 +590,53 @@ async function warmExternal() {
   }
 }
 
+async function fetchScramjetOffline(event) {
+  const cache = await caches.open(SCRAMJET_CACHE);
+  const hit = await cache.match(event.request);
+  if (hit) return hit;
+  if (!scramjetWorker) return new Response("Scramjet worker bundle unavailable", { status: 503 });
+  try {
+    await scramjetWorker.loadConfig();
+    if (!scramjetWorker.route(event)) return new Response("Not a Scramjet route", { status: 404 });
+    const response = await scramjetWorker.fetch(event);
+    const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
+    const cacheControl = response.headers.get("Cache-Control") || "";
+    const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm|application\/json)/i.test(contentType);
+    if (response.status === 200 && cacheableType && !/(?:no-store|private)/i.test(cacheControl)) {
+      try { await cache.put(event.request, response.clone()); } catch (error) {
+        console.debug("[n3xn sw] Scramjet response not cacheable:", error);
+      }
+    }
+    return response;
+  } catch (error) {
+    console.warn("[n3xn sw] Scramjet proxy request failed:", error);
+    return new Response("n3xn offline proxy miss: " + (error?.message || error), {
+      status: 502,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Offline-Miss": "1" }
+    });
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+
+  if (url.origin === self.location.origin && url.href === SCRAMJET_WASM_LOCAL) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      const hit = await cache.match(SCRAMJET_WASM_LOCAL);
+      if (hit) return hit;
+      await warmScramjetWasm();
+      return (await cache.match(SCRAMJET_WASM_LOCAL)) || new Response("Scramjet WASM is not cached", { status: 503 });
+    })());
+    return;
+  }
+
+  if (url.origin === self.location.origin && url.pathname.startsWith(SCRAMJET_PREFIX)) {
+    event.respondWith(fetchScramjetOffline(event));
+    return;
+  }
 
   // Dreamland is fully independent — dreamland/sw.js owns /dreamland/
   if (

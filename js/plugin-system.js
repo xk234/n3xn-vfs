@@ -60,11 +60,11 @@ function apiFor(pluginId) {
 function attachEditorActions() {
   const editor = window.__n3xnEditor;
   if (!editor) return;
-  const attached = editor.__n3xnPluginActionIds || (editor.__n3xnPluginActionIds = new Set());
+  const attached = editor.__n3xnPluginActionIds || (editor.__n3xnPluginActionIds = new Map());
   editorActions.forEach((action) => {
     if (attached.has(action.id)) return;
     try {
-      editor.addAction({
+      const disposable = editor.addAction({
         id: action.id,
         label: action.label || action.id,
         keybindings: action.keybindings || [],
@@ -72,7 +72,7 @@ function attachEditorActions() {
         contextMenuOrder: action.contextMenuOrder || 1,
         run: (ed) => action.run(ed, context)
       });
-      attached.add(action.id);
+      attached.set(action.id, { pluginId: action.pluginId, disposable });
     } catch (error) {
       console.warn("[n3xn plugin] Could not attach editor action", action.id, error);
     }
@@ -168,6 +168,18 @@ export async function removeLocalPlugin(id, fs) {
   await fs.writeFile(MANIFEST_PATH, JSON.stringify(manifest, null, 2), { mime: "application/json" });
   plugins.delete(id);
   for (const [key, command] of commands) if (command.pluginId === id) commands.delete(key);
+  const editor = window.__n3xnEditor;
+  const attached = editor && editor.__n3xnPluginActionIds;
+  if (attached) {
+    for (const [actionId, item] of attached) {
+      if (item.pluginId !== id) continue;
+      try { item.disposable?.dispose?.(); } catch (_) {}
+      attached.delete(actionId);
+    }
+  }
+  for (let i = editorActions.length - 1; i >= 0; i--) {
+    if (editorActions[i].pluginId === id) editorActions.splice(i, 1);
+  }
   emit("plugins:changed", getPlugins());
 }
 

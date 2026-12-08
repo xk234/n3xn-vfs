@@ -5,6 +5,7 @@
 import { listThemes, applyAppTheme, loadSavedAppTheme, APP_THEMES } from "./themes-catalog.js";
 import { getCompressionLevel, setCompressionLevel, LEVELS } from "./compress.js";
 import { VERSION_LABEL } from "./version.js";
+import { defineExtraThemes } from "./monaco-settings.js";
 
 const LS_MONACO = "n3xn_monaco_prefs";
 const LS_CM = "n3xn_cm_prefs";
@@ -129,8 +130,10 @@ export function applyMonacoToEditor(editor, prefs) {
 
 export function registerMonacoThemesFromCatalog() {
   if (!window.monaco?.editor) return;
+  defineExtraThemes();
   Object.entries(APP_THEMES).forEach(([id, t]) => {
     const mid = t.monaco || id;
+    if (mid === "n3xn-crt") return; // preserve the detailed CRT syntax palette
     const light = /light|latte|paper|arctic|quiet|classic-light/i.test(id);
     try {
       monaco.editor.defineTheme(mid, {
@@ -172,7 +175,7 @@ export function renderSettingsUI(root) {
   let c = loadCmPrefs();
   const themes = listThemes();
   const compress = getCompressionLevel();
-  let savedTheme = "n3xn-dark";
+  let savedTheme = "crt-phosphor";
   try { savedTheme = localStorage.getItem("n3xn_app_theme") || savedTheme; } catch (_) {}
 
   root.innerHTML =

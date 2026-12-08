@@ -3,6 +3,7 @@
  */
 
 import { encrypt, decrypt, deriveKey, toBase64, fromBase64, hashPassword, verifyPassword } from "./crypto.js";
+import { compressForStorage, decompressFromStorage, getCompressionLevel } from "./compress.js";
 
 const DB_NAME = "n3xn_vfs_v2";
 const DB_VERSION = 1;
@@ -71,7 +72,8 @@ async function readEncryptedFromOPFS(path) {
   return new Uint8Array(await file.arrayBuffer());
 }
 
-const OPFS_CHUNK_MAGIC = new TextEncoder().encode("N3XNCH01");
+const OPFS_CHUNK_MAGIC_V1 = new TextEncoder().encode("N3XNCH01");
+const OPFS_CHUNK_MAGIC_V2 = new TextEncoder().encode("N3XNCH02");
 const OPFS_CHUNK_SIZE = 4 * 1024 * 1024;
 
 function concatBytes(a, b) {
@@ -81,9 +83,20 @@ function concatBytes(a, b) {
   return out;
 }
 
-function hasChunkMagic(bytes) {
-  if (!bytes || bytes.length < OPFS_CHUNK_MAGIC.length) return false;
-  return OPFS_CHUNK_MAGIC.every((value, index) => bytes[index] === value);
+function getChunkFormat(bytes) {
+  if (!bytes || bytes.length < 8) return 0;
+  const matches = (magic) => magic.every((value, index) => bytes[index] === value);
+  if (matches(OPFS_CHUNK_MAGIC_V2)) return 2;
+  if (matches(OPFS_CHUNK_MAGIC_V1)) return 1;
+  return 0;
+}
+function hasChunkMagic(bytes) { return getChunkFormat(bytes) !== 0; }
+
+function reportStorageProgress(path, completed, total, phase = "encrypting") {
+  if (typeof window === "undefined") return;
+  const detail = { path, phase, completed, total, percent: total ? Math.min(100, Math.round(completed / total * 100)) : 0, updated: Date.now() };
+  window.__n3xnStorageProgress = detail;
+  try { window.dispatchEvent(new CustomEvent("n3xn-storage-progress", { detail })); } catch (_) {}
 }
 
 async function encryptBlobToOPFS(path, blob, password) {
@@ -93,20 +106,28 @@ async function encryptBlobToOPFS(path, blob, password) {
   const handle = await opfsFileHandle(path, true);
   const writable = await handle.createWritable({ keepExistingData: false });
   let chunkIndex = 0;
+  let completed = 0;
   const writeChunk = async (plain) => {
+    // Compress each bounded plaintext chunk independently; the compressor
+    // keeps its envelope only when it actually shrinks the chunk.
+    const packed = await compressForStorage(plain, getCompressionLevel());
+    const payload = packed.data;
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const aad = new Uint8Array(4);
     new DataView(aad.buffer).setUint32(0, chunkIndex++, false);
-    const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, key, plain));
+    const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, key, payload));
     const size = new Uint8Array(4);
-    new DataView(size.buffer).setUint32(0, plain.length, false);
+    new DataView(size.buffer).setUint32(0, payload.length, false);
     await writable.write(size);
     await writable.write(iv);
     await writable.write(cipher);
+    completed += plain.length;
+    reportStorageProgress(path, completed, blob.size, "compressing/encrypting");
   };
   try {
-    await writable.write(OPFS_CHUNK_MAGIC);
+    await writable.write(OPFS_CHUNK_MAGIC_V2);
     await writable.write(salt);
+    reportStorageProgress(path, 0, blob.size, "compressing/encrypting");
     const reader = blob.stream().getReader();
     const parts = [];
     let buffered = 0;
@@ -135,14 +156,17 @@ async function encryptBlobToOPFS(path, blob, password) {
     if (buffered) await writeChunk(take(buffered));
     await writable.write(new Uint8Array([0, 0, 0, 0]));
     await writable.close();
+    reportStorageProgress(path, blob.size, blob.size, "saved");
   } catch (error) {
     try { await writable.abort(); } catch (_) {}
+    reportStorageProgress(path, completed, blob.size, "error");
     throw error;
   }
 }
 
 async function decryptEncryptedPayload(encrypted, password) {
-  if (!hasChunkMagic(encrypted)) return decrypt(encrypted, password);
+  const format = getChunkFormat(encrypted);
+  if (!format) return decompressFromStorage(await decrypt(encrypted, password));
   const salt = encrypted.slice(8, 24);
   const key = await deriveKey(password, salt);
   const chunks = [];
@@ -160,7 +184,8 @@ async function decryptEncryptedPayload(encrypted, password) {
     offset += size + 16;
     const aad = new Uint8Array(4);
     new DataView(aad.buffer).setUint32(0, chunkIndex++, false);
-    const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, key, cipher));
+    let plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, key, cipher));
+    if (format === 2) plain = await decompressFromStorage(plain);
     chunks.push(plain);
     total += plain.length;
   }
@@ -197,7 +222,8 @@ async function* decryptChunkedStream(stream, password) {
   }
   try {
     const magic = await readExact(8);
-    if (!hasChunkMagic(magic)) throw new Error("Unsupported OPFS stream format");
+    const format = getChunkFormat(magic);
+    if (!format) throw new Error("Unsupported OPFS stream format");
     const salt = await readExact(16);
     const key = await deriveKey(password, salt);
     let chunkIndex = 0;
@@ -209,8 +235,9 @@ async function* decryptChunkedStream(stream, password) {
       const cipher = await readExact(size + 16);
       const aad = new Uint8Array(4);
       new DataView(aad.buffer).setUint32(0, chunkIndex++, false);
-      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, key, cipher);
-      yield new Uint8Array(plain);
+      let plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, key, cipher));
+      if (format === 2) plain = await decompressFromStorage(plain);
+      yield plain;
     }
   } finally {
     try { reader.releaseLock(); } catch (_) {}
@@ -398,15 +425,14 @@ export async function putFile(path, content, meta = {}) {
   if (streamBlob && streamBlob.size > OPFS_CHUNK_SIZE * 2 && navigator.storage?.getDirectory) {
     const record = {
       path, size: streamBlob.size, mime: meta.mime || streamBlob.type || guessMime(path),
-      modified: Date.now(), ...meta, storage: "opfs-chunked", encryption: "aes-gcm-chunked-v1"
+      modified: Date.now(), ...meta, storage: "opfs-chunked", encryption: "aes-gcm-chunked-v2",
+      compression: "adaptive-per-4MiB-chunk"
     };
-    try {
-      await encryptBlobToOPFS(path, streamBlob, currentPassword);
-      await putFileRecord(record);
-      return record;
-    } catch (error) {
-      console.warn("[n3xn] Chunked OPFS write failed; using compatibility path", error);
-    }
+    // Do not silently fall back to a full-memory encryption/IDB write for a
+    // large payload if OPFS fails; report the failure instead of freezing.
+    await encryptBlobToOPFS(path, streamBlob, currentPassword);
+    await putFileRecord(record);
+    return record;
   }
 
   let data;
@@ -423,14 +449,16 @@ export async function putFile(path, content, meta = {}) {
     data = new TextEncoder().encode(JSON.stringify(content));
   }
 
-  const encrypted = await encrypt(data, currentPassword);
+  const packed = await compressForStorage(data, getCompressionLevel());
+  const encrypted = await encrypt(packed.data, currentPassword);
   const record = {
     path,
     size: data.length,
     mime: meta.mime || guessMime(path),
     modified: Date.now(),
     ...meta,
-    storage: "opfs"
+    storage: "opfs",
+    compression: packed.compressed ? "adaptive-" + packed.algorithm : "adaptive-none"
   };
 
   if (navigator.storage?.getDirectory) {

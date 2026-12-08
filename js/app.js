@@ -1,5 +1,5 @@
 /**
- * n3xn Virtual FileSystem v2 — Main Application
+ * n3xn Virtual FileSystem v4 — Main Application
  */
 
 import * as db from "./db.js";

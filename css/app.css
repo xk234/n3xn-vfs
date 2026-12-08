@@ -1146,3 +1146,80 @@
   border-bottom: none;
   border-left: 2px solid #00f3ff;
 }
+
+
+/* ===== VS Code-style permanent workspace ===== */
+.workspace {
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+}
+.activity-bar {
+  width: 48px;
+  flex: 0 0 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 8px 0;
+  background: #181818;
+  border-right: 1px solid #303030;
+  z-index: 2;
+}
+.activity-item {
+  height: 44px;
+  width: 100%;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: #858585;
+  font: 20px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.activity-item:hover { color: #fff; background: #242424; }
+.activity-item.active { color: #fff; border-left-color: #fff; }
+.activity-spacer { flex: 1; }
+.main-layout.explorer-mode .sidebar,
+.main-layout.editing-mode .sidebar {
+  width: 250px;
+  flex: 0 0 250px;
+  border-right: 1px solid #303030;
+}
+.main-layout.explorer-mode .editor-area,
+.main-layout.editing-mode .editor-area {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.editor-area { background: #1e1e1e; }
+.editor-toolbar { background: #252526; border-color: #333; }
+.tabs { background: #252526; }
+.tab { border-right-color: #333; }
+.tab.active { background: #1e1e1e; border-top: 1px solid #007acc; }
+.sidebar { background: #252526; border-color: #333; }
+.sidebar-header { color: #cccccc; border-color: #333; }
+.file-tree { padding: 6px 0; }
+.tree-item { border-radius: 0; }
+.tree-item.active { background: #37373d; text-shadow: none; }
+.terminal-panel { background: #1e1e1e; border-top: 1px solid #333; }
+.terminal-header { background: #1e1e1e; border-color: #333; }
+.statusbar { background: #007acc; color: #fff; }
+.statusbar span { color: #fff; }
+#monaco-container { background: #1e1e1e; }
+.empty-state {
+  position: absolute;
+  inset: 35px 0 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  color: #858585;
+  pointer-events: none;
+}
+@media (max-width: 700px) {
+  .activity-bar { width: 40px; flex-basis: 40px; }
+  .main-layout.explorer-mode .sidebar,
+  .main-layout.editing-mode .sidebar { width: 190px; flex-basis: 190px; }
+  .topbar { gap: 6px; padding: 0 6px; }
+  .user-area { gap: 4px; }
+}

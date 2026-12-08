@@ -35,17 +35,43 @@ function applyDevicePasswordSavePreference() {
   if (toggle) toggle.checked = allowed;
   const loginForm = document.getElementById("login-form");
   const createForm = document.getElementById("create-form");
-  if (loginForm) loginForm.autocomplete = allowed ? "on" : "off";
-  if (createForm) createForm.autocomplete = allowed ? "on" : "off";
-  const setAutocomplete = (id, value) => {
-    const el = document.getElementById(id);
-    if (el) el.autocomplete = allowed ? value : "off";
+  [loginForm, createForm].forEach((form) => {
+    if (form) form.setAttribute("autocomplete", allowed ? "on" : "off");
+  });
+  const configure = (id, options) => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    if (allowed) {
+      input.type = options.enabledType;
+      input.setAttribute("autocomplete", options.enabledAutocomplete);
+      input.setAttribute("name", options.enabledName);
+      input.style.webkitTextSecurity = "";
+      input.readOnly = false;
+      input.removeAttribute("data-n3xn-no-save");
+    } else {
+      // Chromium may ignore autocomplete=off on credential forms. Avoid
+      // password-type controls and conventional credential field names.
+      input.type = "text";
+      input.setAttribute("autocomplete", "off");
+      input.removeAttribute("name");
+      input.style.webkitTextSecurity = "disc";
+      input.setAttribute("data-n3xn-no-save", "1");
+      input.setAttribute("spellcheck", "false");
+      input.setAttribute("autocapitalize", "off");
+      input.readOnly = true;
+      if (!input.__n3xnNoSaveBound) {
+        input.__n3xnNoSaveBound = true;
+        const unlock = () => { if (!isDevicePasswordSaveAllowed()) input.readOnly = false; };
+        input.addEventListener("pointerdown", unlock);
+        input.addEventListener("focus", unlock);
+      }
+    }
   };
-  setAutocomplete("account-select", "username");
-  setAutocomplete("login-password", "current-password");
-  setAutocomplete("new-username", "username");
-  setAutocomplete("new-password", "new-password");
-  setAutocomplete("new-password2", "new-password");
+  configure("account-select", { enabledType: "text", enabledAutocomplete: "username", enabledName: "username" });
+  configure("login-password", { enabledType: "password", enabledAutocomplete: "current-password", enabledName: "password" });
+  configure("new-username", { enabledType: "text", enabledAutocomplete: "username", enabledName: "username" });
+  configure("new-password", { enabledType: "password", enabledAutocomplete: "new-password", enabledName: "new-password" });
+  configure("new-password2", { enabledType: "password", enabledAutocomplete: "new-password", enabledName: "confirm-password" });
 }
 
 const passwordSaveToggle = document.getElementById("allow-device-password-save");
@@ -217,7 +243,23 @@ document.getElementById("json-import").onchange = async (e) => {
 
 // ========== BOOT ==========
 
+// Keep DevTools entry points singular across repeated application boots.
+function normalizeDevtoolsControls() {
+  for (const selector of ['#btn-eruda', '[data-ide-action="eruda"]']) {
+    const nodes = Array.from(document.querySelectorAll(selector));
+    nodes.slice(1).forEach((node) => node.remove());
+  }
+  let keptLegacy = false;
+  for (const button of document.querySelectorAll("button")) {
+    const label = (button.textContent || "").replace(/\s+/g, " ").trim();
+    if (label !== "⌘ DevTools" || button.id === "btn-eruda") continue;
+    if (keptLegacy) button.remove();
+    else keptLegacy = true;
+  }
+}
+
 async function bootApp() {
+  normalizeDevtoolsControls();
   showApp();
   await fs.loadTree();
   // Ensure tree matches stored files

@@ -1,10 +1,10 @@
 /**
- * n3xn VFS v3.0.11-beta
+ * n3xn VFS v3.0.14-beta
  */
-export const VERSION = "3.0.11-beta";
+export const VERSION = "3.0.14-beta";
 export const VERSION_LABEL = "v" + VERSION;
 export const CODENAME =
-  "VS Code explorer · polished modals · FS bridge sync";
+  "Password manager opt-in · PWA-only cloak · auth forms";
 
 export function applyVersionToDom() {
   document.querySelectorAll(".n3xn-version, #n3xn-version").forEach((el) => {

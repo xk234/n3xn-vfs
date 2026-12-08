@@ -1,5 +1,5 @@
 /**
- * n3xn VFS v2 — Encrypted IndexedDB + localStorage accounts
+ * n3xn VFS v4 — OPFS encrypted file payloads + IndexedDB metadata + localStorage account index
  */
 
 import { encrypt, decrypt, toBase64, fromBase64, hashPassword, verifyPassword } from "./crypto.js";
@@ -175,6 +175,9 @@ export async function login(username, password) {
   db = await openDB(username);
   currentUser = username;
   currentPassword = password;
+  // Request persistent origin storage where the browser allows it. This is a
+  // best-effort durability hint, not a guarantee against user/site-data deletion.
+  try { await navigator.storage?.persist?.(); } catch (_) {}
   // OPFS is the primary encrypted file payload store. Migrate old IDB records
   // in place after authentication; retain the old record if migration fails.
   try {
@@ -204,6 +207,9 @@ export async function putFile(path, content, meta = {}) {
   let data;
   if (typeof content === "string") {
     data = new TextEncoder().encode(content);
+  } else if (typeof Blob !== "undefined" && content instanceof Blob) {
+    data = new Uint8Array(await content.arrayBuffer());
+    if (!meta.mime && content.type) meta = { ...meta, mime: content.type };
   } else if (content instanceof ArrayBuffer) {
     data = new Uint8Array(content);
   } else if (content instanceof Uint8Array) {
@@ -299,10 +305,13 @@ export async function listAllFiles() {
 
 export async function getStorageStatus() {
   let estimate = null;
+  let persisted = false;
   try { estimate = await navigator.storage?.estimate?.(); } catch (_) {}
+  try { persisted = !!(await navigator.storage?.persisted?.()); } catch (_) {}
   return {
     primary: "OPFS",
     supported: !!navigator.storage?.getDirectory,
+    persisted,
     account: currentUser,
     estimate,
     migration: typeof window !== "undefined" ? window.__n3xnStorageMigration || null : null

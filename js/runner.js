@@ -26,6 +26,7 @@ window.n3xn.perf = {
 
 import * as fs from "./fs.js";
 import { injectIntoHtml } from "./n3xn-devtools.js";
+import { createVfsFrame } from "../n3xn-cloak-privacy-tools/shell-frame.js";
 
 let previewVisible = false;
 const blobRegistry = []; // { url, path, mime, created }
@@ -223,6 +224,12 @@ function showPreview(innerHtml, title, blobUrl) {
   });
 }
 
+function showPreviewFrame(frame, title, blobUrl) {
+  showPreview("", title, blobUrl);
+  const body = document.querySelector("#preview-container .preview-body");
+  if (body) body.replaceChildren(frame);
+}
+
 export function hidePreview() {
   const container = document.getElementById("preview-container");
   const monaco = document.getElementById("monaco-container");
@@ -290,7 +297,8 @@ export async function runHtml(path) {
     console.warn("[n3xn] CDN offline rewrite skipped:", error);
   }
   const { url } = createBlobFromText(source, "text/html", "html-offline:" + path);
-  showPreview(iframeHtml(url), `HTML · ${path}`, url);
+  const frame = createVfsFrame({ src: url, title: `n3xn preview: ${path}`, allow: IFRAME_ALLOW });
+  showPreviewFrame(frame, `HTML · ${path}`, url);
   termPrint(`HTML preview (in-app): ${path}`, "ok");
   return url;
 }

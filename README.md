@@ -40,21 +40,21 @@ It is designed to be **local-first, extensible, and deployable as static web con
 
 > **Project status:** The version module currently identifies this update as **v4.0.0-beta**. This is beta software. Interfaces, commands, and features can change; check the current source and in-app help output when something differs from this guide.
 
-### Main-branch implementation snapshot
+### Implementation snapshot
 
 This README describes the v4.0.0-beta architecture update on the `vscode-ide-eruda-overhaul` branch. Runtime verification is still required before treating it as a stable release.
 
 | Area | What is present in the repository | Important qualification |
 |---|---|---|
 | Core application | Full `js/app.js` (~43 KB), plus the VFS, editor, terminal, runner, GitHub, collaboration, and media modules | File presence is not a guarantee that every UI path has been browser-tested |
-| Encrypted VFS | `js/db.js`, `js/crypto.js`, and `js/fs.js` | The existing v2-compatible storage format is the compatibility baseline |
+| Encrypted VFS | `js/db.js`, `js/crypto.js`, `js/fs.js`, and OPFS chunk streaming | OPFS stores encrypted payloads; IndexedDB holds metadata and legacy records migrate on login |
 | Compression | Separate `js/compress.js` N3C1 helper and settings controls | The current `db.js` does not import or call this helper; do not assume VFS records are compressed |
-| Themes and editor settings | `js/themes-catalog.js`, `js/settings-app.js`, `js/monaco-settings.js`, and `/settings/` | The theme catalog declares roughly 50 application/Monaco theme entries; verify a theme in the running app before relying on every editor color |
+| Themes and editor settings | `js/themes-catalog.js`, `js/settings-app.js`, `js/monaco-settings.js`, `css/crt-polish.css` | CRT Phosphor is the unified default; Monaco applies `n3xn-crt` before first paint |
 | CodeMirror | `js/codemirror-loader.js` | The loader dynamically imports CodeMirror modules; offline use depends on the service worker having cached the needed ESM dependencies |
 | Connectors | `/connectors/` and `js/connectors-app.js` | Connector values are currently stored in browser `localStorage` without encryption |
 | Anti-Blocksi | `js/anti-blocksi.js`, included by the main page and the Settings/Connectors pages | Experimental page-level behavior only; it is not a reliable way to defeat managed-device, browser, or network controls |
 | Minecraft | `mc/index.html` (~25.1 MB in the repository tree) and `js/minecraft.js` | The file is present; its runtime, offline behavior, and relay connectivity still need to be tested in the target browser |
-| Service worker | Root `sw.js`, with separate app/runtime/CDN cache logic and local dependency proxy paths | Offline availability depends on successful first-time downloads, cache quota, and browser retention |
+| Plugins | `js/plugin-system.js`, `plugins/`, and the Plugins Center | Built-ins and user-installed plugins run locally; plugins are trusted code, not sandboxed |\n| Service worker | Root `sw.js`, with shell/runtime/CDN cache logic and same-origin dependency proxy paths | Offline availability depends on successful first-time downloads, cache quota, and browser retention |
 
 **Version note:** `js/version.js`, the root page, Settings page, Connectors page, manifest, and service-worker shell cache are coordinated to `4.0.0-beta` / `n3xn-shell-v4-0-0` on this branch. The older package notes describe the v3 bootstrap and are not an installation guide for v4.
 

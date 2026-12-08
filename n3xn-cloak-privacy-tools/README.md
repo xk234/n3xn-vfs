@@ -57,3 +57,16 @@ Installed n3xn launches prefer the `fullscreen` display mode, then fall back to 
 The installed-app shell first navigates to a `blob:` top-level document, then probes PenguinProxy's `xd://` shell by attempting to gain and write its iframe document. If that runtime probe succeeds, the XD document hosts the existing nested srcdoc layers; if it fails, the shell falls back to a writable `about:blank` iframe. The actual n3xn application remains loaded from its HTTPS URL, preserving its service-worker, IndexedDB, and OPFS origin. Title and favicon updates are relayed to the blob top through `postMessage`, so they continue to work even if the XD layer has a distinct origin.
 
 The XD shell is a best-effort browser capability, not a platform-name assumption. Unsupported browsers retain the existing blob/iframe shell. The browser may ignore unsupported manifest display modes or launcher shortcuts. Runtime validation is still required on ChromeOS installed-app windows.
+
+
+## Adaptive OPFS compression and streaming writes
+
+New file saves compress before AES-GCM encryption. Small files use the adaptive N3C1 envelope; large Blob/File payloads are read and written in bounded 4 MiB OPFS chunks, with compression attempted independently for each chunk and skipped whenever the envelope would not reduce its size. New large-file writes use the N3XNCH02 chunk format. The reader continues to accept the previous N3XNCH01 format and legacy non-chunked encrypted records. Large files do not silently fall back to a full-memory IndexedDB write if OPFS is unavailable or a chunked write fails. The selected compression level is controlled by Settings → Storage compression, and save progress is emitted as `n3xn-storage-progress` events.
+
+## Static Scramjet offline proxy
+
+The repository vendors PenguinProxy's static Scramjet runtime files under `scramjet/`. The root service worker loads the Scramjet worker runtime, obtains the WASM asset from the pinned PenguinProxy source commit during installation, and serves the local WASM URL from Cache Storage. The optional browser-side API is exposed as `window.n3xnOfflineProxy` with `initialize()`, `setWisp()`, `createFrame(container, url, options)`, `openUrl(container, url, options)`, and `getStatus()`. It initializes lazily so ordinary VFS startup does not establish a Wisp connection.
+
+Scramjet rewrites proxied documents and subresource URLs into the same-origin `/__n3xn_scramjet__/` route. The root service worker caches successful rewritten HTML, JavaScript, CSS, JSON, image, font, and WASM responses in `n3xn-scramjet-offline-v1`; previously visited resources can replay offline. First-time navigation and uncached dynamic requests still require a working Wisp endpoint. WebSockets, authenticated/private APIs, live services, and resources that were never cached are not made offline automatically.
+
+The service worker also warms Eruda and JSZip independently of optional CDN settings, and caches public cross-origin static subresources from scripts, stylesheets, images, fonts, and workers for later offline use. This is a best-effort asset cache, not a universal cross-origin network bypass.

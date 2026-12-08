@@ -210,12 +210,21 @@ async function removeFromOPFS(path) {
   await dir.removeEntry(encodeOpfsSegment(parts[parts.length - 1]));
 }
 
-function getAllFileRecords() {
+function getNextFileRecord(afterPath = null) {
   if (!db) return Promise.reject(new Error("Not logged in"));
   return new Promise((resolve, reject) => {
-    const req = db.transaction(STORE_FILES, "readonly").objectStore(STORE_FILES).getAll();
-    req.onsuccess = () => resolve(req.result || []);
+    const tx = db.transaction(STORE_FILES, "readonly");
+    const store = tx.objectStore(STORE_FILES);
+    const req = afterPath
+      ? store.openCursor(IDBKeyRange.lowerBound(afterPath, true))
+      : store.openCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      resolve(cursor ? cursor.value : null);
+      // Do not continue: close this short transaction before OPFS I/O.
+    };
     req.onerror = () => reject(req.error);
+    tx.onerror = () => reject(tx.error);
   });
 }
 
@@ -232,18 +241,28 @@ function putFileRecord(record) {
    changing their AES-GCM format. The IDB record remains as a small index. */
 async function migrateLegacyFilesToOPFS() {
   if (!navigator.storage?.getDirectory) return { migrated: 0, skipped: true };
-  const records = await getAllFileRecords();
   let migrated = 0;
-  for (const record of records) {
-    if (!record || !record.data) continue;
+  let scanned = 0;
+  let lastPath = null;
+  while (true) {
+    // Pull one IDB record at a time. Never getAll() huge base64 payloads into
+    // memory together on low-RAM devices.
+    const record = await getNextFileRecord(lastPath);
+    if (!record) break;
+    lastPath = record.path;
+    scanned++;
+    if (!record.data) continue;
     const encrypted = fromBase64(record.data);
     await writeEncryptedToOPFS(record.path, encrypted);
     const next = { ...record, storage: "opfs" };
     delete next.data;
     await putFileRecord(next);
     migrated++;
+    if (typeof window !== "undefined") {
+      window.__n3xnStorageMigration = { migrated, scanned, skipped: false, running: true };
+    }
   }
-  return { migrated, skipped: false };
+  return { migrated, scanned, skipped: false, running: false };
 }
 
 export function getCurrentUser() {

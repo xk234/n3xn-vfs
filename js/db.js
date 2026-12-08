@@ -113,8 +113,11 @@ async function encryptBlobToOPFS(path, blob, password) {
     const packed = await compressForStorage(plain, getCompressionLevel());
     const payload = packed.data;
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const aad = new Uint8Array(4);
-    new DataView(aad.buffer).setUint32(0, chunkIndex++, false);
+    const aad = new Uint8Array(9);
+    const aadView = new DataView(aad.buffer);
+    aadView.setUint32(0, chunkIndex++, false);
+    aadView.setUint32(4, payload.length, false);
+    aad[8] = 2;
     const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, key, payload));
     const size = new Uint8Array(4);
     new DataView(size.buffer).setUint32(0, payload.length, false);
@@ -182,8 +185,13 @@ async function decryptEncryptedPayload(encrypted, password) {
     offset += 12;
     const cipher = encrypted.slice(offset, offset + size + 16);
     offset += size + 16;
-    const aad = new Uint8Array(4);
-    new DataView(aad.buffer).setUint32(0, chunkIndex++, false);
+    const aad = new Uint8Array(format === 2 ? 9 : 4);
+    const aadView = new DataView(aad.buffer);
+    aadView.setUint32(0, chunkIndex++, false);
+    if (format === 2) {
+      aadView.setUint32(4, size, false);
+      aad[8] = 2;
+    }
     let plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, key, cipher));
     if (format === 2) plain = await decompressFromStorage(plain);
     chunks.push(plain);
@@ -233,8 +241,13 @@ async function* decryptChunkedStream(stream, password) {
       if (size === 0) break;
       const iv = await readExact(12);
       const cipher = await readExact(size + 16);
-      const aad = new Uint8Array(4);
-      new DataView(aad.buffer).setUint32(0, chunkIndex++, false);
+      const aad = new Uint8Array(format === 2 ? 9 : 4);
+      const aadView = new DataView(aad.buffer);
+      aadView.setUint32(0, chunkIndex++, false);
+      if (format === 2) {
+        aadView.setUint32(4, size, false);
+        aad[8] = 2;
+      }
       let plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, key, cipher));
       if (format === 2) plain = await decompressFromStorage(plain);
       yield plain;

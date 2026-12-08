@@ -72,6 +72,12 @@ function applyPenguinDefaults() {
 }
 
 export async function openEruda() {
+  // The global PenguinProxy preload owns this document when it is present.
+  if (window.eruda && window.__penguinErudaReady) {
+    window.eruda.show();
+    window.__n3xnErudaVisible = true;
+    return window.eruda;
+  }
   if (window.eruda && window.__n3xnErudaReady) {
     window.eruda.show();
     return window.eruda;
@@ -106,7 +112,7 @@ export async function openEruda() {
 }
 
 export function toggleEruda() {
-  if (window.eruda && window.__n3xnErudaReady) {
+  if (window.eruda && (window.__n3xnErudaReady || window.__penguinErudaReady)) {
     if (window.__n3xnErudaVisible) {
       window.eruda.hide();
       window.__n3xnErudaVisible = false;

@@ -1,0 +1,156 @@
+/* n3xn VFS 4.0 — CRT phosphor motion and shell polish.
+   Kept CSS-only: no CDN, canvas loop, or runtime dependency. */
+
+:root {
+  --n3xn-ease: cubic-bezier(.22, 1, .36, 1);
+  --n3xn-fast: 140ms;
+  --n3xn-med: 240ms;
+  --n3xn-red-glow: 0 0 8px rgba(255,51,79,.28), 0 0 22px rgba(255,51,79,.10);
+  --n3xn-blue-glow: 0 0 8px rgba(40,107,255,.24), 0 0 22px rgba(40,107,255,.10);
+}
+
+html { background: #000; }
+body {
+  background:
+    radial-gradient(ellipse at 50% -20%, rgba(40,107,255,.09), transparent 55%),
+    radial-gradient(ellipse at 100% 100%, rgba(255,51,79,.055), transparent 42%),
+    #000;
+  color: var(--text, #f2f4f8);
+}
+
+button, input, select, textarea, .btn, .icon-btn,
+.topbar, .sidebar, .panel, .glow-box, .tree-item,
+.tab, .modal, .drawer, .status-bar {
+  transition:
+    color var(--n3xn-med) var(--n3xn-ease),
+    background-color var(--n3xn-med) var(--n3xn-ease),
+    border-color var(--n3xn-med) var(--n3xn-ease),
+    box-shadow var(--n3xn-med) var(--n3xn-ease),
+    transform var(--n3xn-med) var(--n3xn-ease),
+    opacity var(--n3xn-med) var(--n3xn-ease);
+}
+
+.btn, button.btn, .icon-btn {
+  border-color: var(--border, #252d3a);
+  background-image: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0));
+  will-change: transform;
+}
+.btn:hover, button.btn:hover, .icon-btn:hover {
+  border-color: var(--accent-red, #ff334f);
+  box-shadow: var(--n3xn-red-glow), inset 0 0 0 1px rgba(255,51,79,.08);
+  transform: translateY(-1px);
+}
+.btn:active, button.btn:active, .icon-btn:active {
+  transform: translateY(0) scale(.985);
+}
+.btn.primary, button.btn.primary {
+  color: #fff;
+  border-color: var(--accent-red, #ff334f);
+  background: linear-gradient(135deg, #b90f2c, #ff334f 65%, #d51e49);
+  box-shadow: 0 0 12px rgba(255,51,79,.18);
+  text-shadow: 0 1px 2px rgba(0,0,0,.65);
+}
+.btn.primary:hover, button.btn.primary:hover {
+  box-shadow: var(--n3xn-red-glow), var(--n3xn-blue-glow);
+}
+button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, a:focus-visible, .tree-item:focus-visible {
+  outline: 2px solid var(--accent-blue, #286bff);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(40,107,255,.14);
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent-blue, #286bff);
+  box-shadow: 0 0 0 1px rgba(40,107,255,.28), 0 0 14px rgba(40,107,255,.12);
+}
+::selection { color: #fff; background: rgba(255,51,79,.42); }
+
+.glow-box, .panel, .modal, .drawer {
+  border-color: var(--border, #252d3a);
+  box-shadow: 0 12px 40px rgba(0,0,0,.42), 0 0 0 1px rgba(255,255,255,.018);
+}
+.glow-box:hover, .panel:focus-within {
+  border-color: rgba(40,107,255,.45);
+  box-shadow: 0 12px 42px rgba(0,0,0,.5), var(--n3xn-blue-glow);
+}
+
+.topbar, .status-bar {
+  background: rgba(4,6,10,.92);
+  border-color: rgba(146,155,168,.18);
+  backdrop-filter: blur(12px) saturate(1.15);
+}
+.tree-item {
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.tree-item:hover {
+  background: rgba(40,107,255,.09);
+  border-color: rgba(40,107,255,.22);
+}
+.tree-item.active {
+  background: rgba(255,51,79,.10);
+  border-color: rgba(255,51,79,.42);
+  box-shadow: inset 2px 0 #ff334f, 0 0 12px rgba(255,51,79,.08);
+}
+
+#monaco-container {
+  background: #000 !important;
+  contain: layout paint style;
+}
+#monaco-container .monaco-editor,
+#monaco-container .monaco-editor-background,
+#monaco-container .margin {
+  background-color: #000 !important;
+}
+.monaco-editor .cursor {
+  filter: drop-shadow(0 0 4px rgba(255,51,79,.8));
+}
+.monaco-editor .current-line {
+  border-color: rgba(40,107,255,.14) !important;
+}
+.monaco-editor .suggest-widget,
+.monaco-editor .monaco-hover,
+.monaco-editor .parameter-hints-widget {
+  border: 1px solid #303b4d !important;
+  box-shadow: 0 12px 32px rgba(0,0,0,.65), var(--n3xn-blue-glow) !important;
+}
+.monaco-editor .minimap {
+  opacity: .82;
+}
+.monaco-editor .minimap:hover { opacity: 1; }
+
+.screen:not(.hidden) { animation: n3xn-screen-in 260ms var(--n3xn-ease) both; }
+@keyframes n3xn-screen-in {
+  from { opacity: .72; transform: translateY(4px) scale(.998); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes n3xn-crt-breathe {
+  0%, 100% { box-shadow: var(--n3xn-red-glow); }
+  50% { box-shadow: var(--n3xn-red-glow), var(--n3xn-blue-glow); }
+}
+.logo { text-shadow: 0 0 8px rgba(255,255,255,.35), 0 0 22px rgba(255,51,79,.22); }
+.logo span { color: var(--accent-blue, #286bff); text-shadow: var(--n3xn-blue-glow); }
+.n3xn-version {
+  color: var(--text-dim, #929ba8);
+  border: 1px solid rgba(146,155,168,.22);
+  border-radius: 3px;
+  padding: 2px 5px;
+}
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: #030406; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #343d4c, #1b222d);
+  border: 2px solid #030406;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover { background: #ff334f; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}

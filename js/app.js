@@ -19,10 +19,44 @@ async function loadMonacoSettings() {
 
 // ========== AUTH ==========
 
+const PASSWORD_SAVE_KEY = "n3xn_allow_device_password_save";
+
+function isDevicePasswordSaveAllowed() {
+  try { return localStorage.getItem(PASSWORD_SAVE_KEY) === "1"; } catch (_) { return false; }
+}
+
+function applyDevicePasswordSavePreference() {
+  const allowed = isDevicePasswordSaveAllowed();
+  const toggle = document.getElementById("allow-device-password-save");
+  if (toggle) toggle.checked = allowed;
+  const loginForm = document.getElementById("login-form");
+  const createForm = document.getElementById("create-form");
+  if (loginForm) loginForm.autocomplete = allowed ? "on" : "off";
+  if (createForm) createForm.autocomplete = allowed ? "on" : "off";
+  const setAutocomplete = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.autocomplete = allowed ? value : "off";
+  };
+  setAutocomplete("account-select", "username");
+  setAutocomplete("login-password", "current-password");
+  setAutocomplete("new-username", "username");
+  setAutocomplete("new-password", "new-password");
+  setAutocomplete("new-password2", "new-password");
+}
+
+const passwordSaveToggle = document.getElementById("allow-device-password-save");
+if (passwordSaveToggle) {
+  passwordSaveToggle.addEventListener("change", () => {
+    try { localStorage.setItem(PASSWORD_SAVE_KEY, passwordSaveToggle.checked ? "1" : "0"); } catch (_) {}
+    applyDevicePasswordSavePreference();
+  });
+}
+
 function showAuth() {
   document.getElementById("auth-screen").classList.remove("hidden");
   document.getElementById("app-screen").classList.add("hidden");
   refreshAccountList();
+  applyDevicePasswordSavePreference();
 }
 
 function showApp() {
@@ -69,7 +103,7 @@ document.getElementById("btn-show-login").onclick = () => {
   document.getElementById("auth-error").textContent = "";
 };
 
-document.getElementById("btn-create").onclick = async () => {
+async function handleCreateSubmit() {
   const user = document.getElementById("new-username").value.trim();
   const pass = document.getElementById("new-password").value;
   const pass2 = document.getElementById("new-password2").value;
@@ -94,9 +128,9 @@ document.getElementById("btn-create").onclick = async () => {
   } catch (e) {
     err.textContent = e.message;
   }
-};
+}
 
-document.getElementById("btn-login").onclick = async () => {
+async function handleLoginSubmit() {
   const user = document.getElementById("account-select").value;
   const pass = document.getElementById("login-password").value;
   const err = document.getElementById("auth-error");
@@ -111,10 +145,15 @@ document.getElementById("btn-login").onclick = async () => {
   } catch (e) {
     err.textContent = e.message;
   }
-};
+}
 
-document.getElementById("login-password").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") document.getElementById("btn-login").click();
+document.getElementById("create-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  handleCreateSubmit();
+});
+document.getElementById("login-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  handleLoginSubmit();
 });
 
 document.getElementById("btn-logout").onclick = () => {

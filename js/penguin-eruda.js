@@ -21,13 +21,24 @@
   const onError = (event) => {
     if (event && event.target && event.target !== win) {
       const target = event.target;
-      push("error", ["Resource load failed:", target.src || target.href || target.outerHTML || target.nodeName]);
+      const args = ["Resource load failed:", target.src || target.href || target.outerHTML || target.nodeName];
+      if (active) push("error", args);
+      else try { consoleObject.error.apply(consoleObject, args); } catch (_) {}
       return;
     }
-    push("error", [event && (event.error || event.message) || "Unknown window error", event && event.filename, event && event.lineno, event && event.colno]);
+    if (active) push("error", [event && (event.error || event.message) || "Unknown window error", event && event.filename, event && event.lineno, event && event.colno]);
+    // Runtime exceptions are also captured by Eruda's catchGlobalErr hook.
   };
-  const onRejection = (event) => push("error", ["Unhandled promise rejection:", event && event.reason]);
-  const onCsp = (event) => push("warn", ["Content Security Policy:", event.violatedDirective, event.blockedURI, event.sourceFile, event.lineNumber]);
+  const onRejection = (event) => {
+    const args = ["Unhandled promise rejection:", event && event.reason];
+    if (active) push("error", args);
+    else try { consoleObject.error.apply(consoleObject, args); } catch (_) {}
+  };
+  const onCsp = (event) => {
+    const args = ["Content Security Policy:", event.violatedDirective, event.blockedURI, event.sourceFile, event.lineNumber];
+    if (active) push("warn", args);
+    else try { consoleObject.warn.apply(consoleObject, args); } catch (_) {}
+  };
   win.addEventListener("error", onError, true);
   win.addEventListener("unhandledrejection", onRejection);
   win.addEventListener("securitypolicyviolation", onCsp);
@@ -39,9 +50,6 @@
       queue.splice(0).forEach((entry) => {
         try { const method = consoleObject[entry.level] || consoleObject.log; if (typeof method === "function") method.apply(consoleObject, entry.args); } catch (_) {}
       });
-      win.removeEventListener("error", onError, true);
-      win.removeEventListener("unhandledrejection", onRejection);
-      win.removeEventListener("securitypolicyviolation", onCsp);
     },
     restoreToNative() {
       active = false;

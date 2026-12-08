@@ -189,6 +189,7 @@ export async function writeFile(path, content, meta = {}) {
   node.type = "file";
   node.modified = Date.now();
   if (typeof content === "string") node.size = new TextEncoder().encode(content).length;
+  else if (typeof Blob !== "undefined" && content instanceof Blob) node.size = content.size;
   else if (content instanceof Uint8Array) node.size = content.length;
   else if (content instanceof ArrayBuffer) node.size = content.byteLength;
   else if (content && content.byteLength != null) node.size = content.byteLength;

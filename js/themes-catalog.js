@@ -820,7 +820,11 @@ export function applyAppTheme(id) {
 
 export function loadSavedAppTheme() {
   let id = "crt-phosphor";
-  try { id = localStorage.getItem("n3xn_app_theme") || id; } catch (_) {}
+  try {
+    id = localStorage.getItem("n3xn_app_theme") || id;
+    // v3's n3xn-dark was the stock theme, not an explicit user selection.
+    if (id === "n3xn-dark") id = "crt-phosphor";
+  } catch (_) {}
   return applyAppTheme(id);
 }
 

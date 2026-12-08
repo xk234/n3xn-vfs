@@ -11,7 +11,7 @@ function offlineCdnUrl(providerPath) {
   // when the rewritten HTML is opened as blob: or rendered through srcdoc.
   const origin = globalThis.location && globalThis.location.origin;
   if (!origin || origin === "null") return null;
-  return origin.replace(/\\/$/, "") + "/__cdn__/" + providerPath.replace(/^\\/+/, "");
+  return origin.replace(/\/$/, "") + "/__cdn__/" + providerPath.replace(/^\/+/, "");
 }
 
 function cdn(path) {
@@ -49,7 +49,7 @@ export function rewriteCdnImports(src) {
   // root-relative URL is not reliably resolvable from blob: and srcdoc bases.
   const absolutePrefix = offlineCdnUrl("");
   if (absolutePrefix) {
-    s = s.replace(/(["'=(\\s])\\/\\_\\_cdn\\_\\_\\//g, (match, lead) =>
+    s = s.replace(/(["'=(\s])\/__cdn__\//g, (match, lead) =>
       lead + absolutePrefix
     );
   }

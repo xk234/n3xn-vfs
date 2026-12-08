@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>n3xn Virtual FileSystem v4.0.0-beta</title>
+  <title>n3xn Virtual FileSystem v4.0.1-beta</title>
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -58,12 +58,12 @@
         <form id="login-form" autocomplete="off">
           <div class="form-group">
             <label for="account-select">Account</label>
-            <input type="text" id="account-select" name="username" list="account-options" placeholder="Choose or enter username" autocomplete="off" required />
+            <input type="text" id="account-select" list="account-options" placeholder="Choose or enter username" autocomplete="off" required />
             <datalist id="account-options"></datalist>
           </div>
           <div class="form-group">
             <label for="login-password">Password</label>
-            <input type="password" id="login-password" name="password" placeholder="Enter password" autocomplete="off" required />
+            <input type="text" id="login-password" placeholder="Enter password" autocomplete="off" style="-webkit-text-security:disc" data-n3xn-no-save="1" required />
           </div>
           <button id="btn-login" type="submit" class="btn primary">Sign In</button>
           <button id="btn-show-create" type="button" class="btn ghost">Create New Account</button>
@@ -75,15 +75,15 @@
         <form id="create-form" autocomplete="off">
           <div class="form-group">
             <label for="new-username">Username</label>
-            <input type="text" id="new-username" name="username" placeholder="Choose username" autocomplete="off" required />
+            <input type="text" id="new-username" placeholder="Choose username" autocomplete="off" required />
           </div>
           <div class="form-group">
             <label for="new-password">Password</label>
-            <input type="password" id="new-password" name="new-password" placeholder="Strong password" autocomplete="off" required />
+            <input type="text" id="new-password" placeholder="Strong password" autocomplete="off" style="-webkit-text-security:disc" data-n3xn-no-save="1" required />
           </div>
           <div class="form-group">
             <label for="new-password2">Confirm Password</label>
-            <input type="password" id="new-password2" name="confirm-password" placeholder="Confirm" autocomplete="off" required />
+            <input type="text" id="new-password2" placeholder="Confirm" autocomplete="off" style="-webkit-text-security:disc" data-n3xn-no-save="1" required />
           </div>
           <button id="btn-create" type="submit" class="btn primary">Create Account</button>
           <button id="btn-show-login" type="button" class="btn ghost">Back to Sign In</button>

@@ -719,20 +719,22 @@ async function downloadPath(path) {
       const file = await fs.readFileStream(path);
       const name = path.split("/").pop();
       // Prefer a direct stream to the user's chosen destination for large files.
+      let downloadStream = file.stream;
       if (file && typeof window.showSaveFilePicker === "function") {
         try {
           const handle = await window.showSaveFilePicker({ suggestedName: name });
           const writable = await handle.createWritable();
-          await file.stream.pipeTo(writable);
+          await downloadStream.pipeTo(writable);
           setStatus("Saved " + name + " from OPFS stream");
           return;
         } catch (pickerError) {
           if (pickerError && pickerError.name === "AbortError") return;
+          downloadStream = (await fs.readFileStream(path)).stream;
         }
       }
       // Fallback for browsers without the File System Access API.
       const chunks = [];
-      const reader = file.stream.getReader();
+      const reader = downloadStream.getReader();
       while (true) {
         const part = await reader.read();
         if (part.done) break;

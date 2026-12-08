@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.16-beta — adaptive OPFS + Scramjet offline resource replay */
-const SHELL = "n3xn-shell-v4-0-16";
+/* n3xn VFS SW v4.0.17-beta — adaptive OPFS + Scramjet offline resource replay */
+const SHELL = "n3xn-shell-v4-0-17";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";

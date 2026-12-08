@@ -4,6 +4,7 @@ const SHELL = "n3xn-shell-v4-0-10";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
+const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
 const PREFIX = "/__monaco__/";
 const PY_PREFIX = "/__pyodide__/";
 const CDN_PREFIX = "/__cdn__/";
@@ -232,7 +233,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL, MONACO, PYODIDE_CACHE, CDN_CACHE]);
+      const keep = new Set([SHELL, MONACO, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE]);
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
       await loadFlags();
@@ -730,7 +731,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    if (isCacheableExternalAsset(req, url)) {
+      event.respondWith(offlineExternalAsset(req, event));
+    }
+    return;
+  }
 
   if (url.pathname.endsWith("/sw.js") || url.pathname === "/sw.js") {
     event.respondWith(
@@ -903,6 +909,44 @@ async function pyodideProxy(req, url) {
         headers: { "Content-Type": "application/javascript" },
       })
     );
+  }
+}
+
+function isCacheableExternalAsset(req, url) {
+  if (req.method !== "GET" || req.credentials === "include") return false;
+  if (!["script", "style", "image", "font", "worker", "sharedworker"].includes(req.destination)) return false;
+  if (/[?&](?:token|access_token|auth|signature|sig|key)=/i.test(url.search)) return false;
+  return true;
+}
+
+async function offlineExternalAsset(req, event) {
+  const cache = await caches.open(OFFLINE_ASSET_CACHE);
+  const hit = await cache.match(req);
+  if (hit) {
+    // Stale-while-revalidate: preserve instant/offline use, refresh when online.
+    event.waitUntil((async () => {
+      try {
+        const fresh = await fetch(req);
+        if (!fresh.ok || fresh.headers.get("Cache-Control")?.match(/(?:no-store|private)/i)) return;
+        const length = Number(fresh.headers.get("Content-Length") || 0);
+        if (length > 32 * 1024 * 1024) return;
+        await cache.put(req, fresh.clone());
+      } catch (_) {}
+    })());
+    return hit;
+  }
+  try {
+    const response = await fetch(req);
+    if (response.ok && !response.headers.get("Cache-Control")?.match(/(?:no-store|private)/i)) {
+      const length = Number(response.headers.get("Content-Length") || 0);
+      if (length <= 32 * 1024 * 1024) await cache.put(req, response.clone());
+    }
+    return response;
+  } catch (_) {
+    return new Response("/* n3xn offline asset unavailable: " + url.hostname + " */", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Offline-Miss": "1" }
+    });
   }
 }
 

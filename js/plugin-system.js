@@ -108,7 +108,8 @@ export async function bootLocalPlugins(appContext = {}) {
   bootPromise = (async () => {
     const builtins = [
       ["crt-visual", () => import("../plugins/crt-visual.js")],
-      ["monaco-workbench", () => import("../plugins/monaco-workbench.js")]
+      ["monaco-workbench", () => import("../plugins/monaco-workbench.js")],
+      ["p5-runtime", () => import("../plugins/p5-runtime.js")]
     ];
     for (const [id, load] of builtins) {
       try {
@@ -221,6 +222,12 @@ export function openPluginManager(fs) {
 }
 
 export const pluginAPI = {
-  bootLocalPlugins, getPlugins, installLocalPlugin, removeLocalPlugin, openPluginManager
+  bootLocalPlugins, getPlugins, installLocalPlugin, removeLocalPlugin, openPluginManager,
+  runCommand(id, ...args) {
+    const command = commands.get(String(id));
+    if (!command) throw new Error("Unknown n3xn command: " + id);
+    return command.handler(...args);
+  },
+  listCommands() { return [...commands.values()].map(({ id, pluginId, label }) => ({ id, pluginId, label: label || id })); }
 };
 if (typeof window !== "undefined") window.__n3xnPlugins = pluginAPI;

@@ -48,7 +48,14 @@ async function waitForServiceWorkerControl() {
 }
 
 export async function initialize({ wisp = DEFAULT_WISP } = {}) {
-  if (initPromise && activeWisp === wisp) return initPromise;
+  if (controller && bareMuxConnection) {
+    if (activeWisp !== wisp) {
+      await bareMuxConnection.setTransport(EPOXY_URL, [{ wisp }]);
+      activeWisp = wisp;
+    }
+    return controller;
+  }
+  if (initPromise) return initPromise;
   initPromise = (async () => {
     await waitForServiceWorkerControl();
     await loadScramjetBundle();

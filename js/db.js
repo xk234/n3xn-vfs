@@ -47,6 +47,24 @@ async function writeEncryptedToOPFS(path, bytes) {
   }
 }
 
+async function writeBase64ToOPFS(path, base64) {
+  const handle = await opfsFileHandle(path, true);
+  const writable = await handle.createWritable({ keepExistingData: false });
+  const sliceSize = 4 * 1024 * 1024; // divisible by four for base64 boundaries
+  try {
+    for (let offset = 0; offset < base64.length; offset += sliceSize) {
+      const binary = atob(base64.slice(offset, offset + sliceSize));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      await writable.write(bytes);
+    }
+    await writable.close();
+  } catch (error) {
+    try { await writable.abort(); } catch (_) {}
+    throw error;
+  }
+}
+
 async function readEncryptedFromOPFS(path) {
   const handle = await opfsFileHandle(path, false);
   const file = await handle.getFile();
@@ -252,8 +270,7 @@ async function migrateLegacyFilesToOPFS() {
     lastPath = record.path;
     scanned++;
     if (!record.data) continue;
-    const encrypted = fromBase64(record.data);
-    await writeEncryptedToOPFS(record.path, encrypted);
+    await writeBase64ToOPFS(record.path, record.data);
     const next = { ...record, storage: "opfs" };
     delete next.data;
     await putFileRecord(next);

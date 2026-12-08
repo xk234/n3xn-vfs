@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>n3xn Virtual FileSystem v4.0.1-beta</title>
+  <title>n3xn Virtual FileSystem v4.0.2-beta</title>
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -13,6 +13,8 @@
   <link rel="icon" href="icons/icon-192.png" type="image/png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <script src="js/console-capture.js" data-n3xn="safe"></script>
+  <!-- Capture diagnostics before app/third-party scripts; Eruda initializes hidden. -->
+  <script src="js/penguin-eruda.js" data-penguin-eruda-host="1"></script>
   <script src="js/anti-blocksi.js" data-n3xn="safe"></script>
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/app.css" />
@@ -38,12 +40,11 @@
     })();
   </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="js/penguin-eruda.js" data-penguin-eruda-host="1" defer></script>
 </head>
 <body>
   <div id="auth-screen" class="screen">
     <div class="auth-container glow-box">
-      <h1 class="logo">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.0-beta</small></h1>
+      <h1 class="logo">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.2-beta</small></h1>
       <p class="subtitle" style="font-size:12px;opacity:.8">Recommended: <strong>install as ChromeOS / PWA app</strong> so Anti-Blocksi can block extension surfaces (Blocksi not welcome).</p>
       <p class="subtitle">Encrypted Virtual Filesystem — Local Only</p>
       <button type="button" id="btn-install-pwa" class="btn ghost small hidden" style="margin:8px auto;display:none">Install / Add to ChromeOS</button>

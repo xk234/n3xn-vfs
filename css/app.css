@@ -1223,3 +1223,12 @@
   .topbar { gap: 6px; padding: 0 6px; }
   .user-area { gap: 4px; }
 }
+
+.welcome-content { width: min(560px, 90%); text-align: center; padding: 36px 20px; }
+.welcome-mark { color: #d7eaff; font: 700 34px/1 system-ui, sans-serif; letter-spacing: -2px; opacity: .85; margin-bottom: 24px; }
+.welcome-content h2 { color: #e7e7e7; font: 400 22px/1.4 system-ui, sans-serif; }
+.welcome-subtitle { color: #999; margin-top: 8px; font: 13px system-ui, sans-serif; }
+.welcome-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 28px 0; pointer-events: auto; }
+.welcome-actions .btn { font: 13px system-ui, sans-serif; padding: 9px 15px; }
+.welcome-shortcuts { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; color: #858585; font: 11px system-ui, sans-serif; }
+.welcome-shortcuts kbd { border: 1px solid #4a4a4a; border-radius: 3px; padding: 2px 5px; color: #ccc; background: #2d2d2d; }

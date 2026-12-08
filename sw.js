@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v3.0.0-beta — shell + Monaco/CDN/Pyodide + settings/connectors/mc */
-const SHELL = "n3xn-shell-v3-0-2";
+/* n3xn VFS SW v3.0.14-beta — shell + Monaco/CDN/Pyodide + settings/connectors/mc */
+const SHELL = "n3xn-shell-v3-0-14";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
@@ -77,6 +77,7 @@ const SHELL_URLS = [
   "./js/n3-site.js",
   "./js/n3xn-config.js",
   "./js/n3xn-devtools.js",
+  "./js/penguin-eruda.js",
   "./js/nexc.js",
   "./js/nmath.js",
   "./js/performance.js",

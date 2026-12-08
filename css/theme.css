@@ -1,23 +1,28 @@
 /* n3xn VFS v2 — Seraph-inspired dark theme with true white glows */
 
 :root {
-  --bg: #050508;
-  --bg-panel: #0a0a0f;
-  --bg-elevated: #0f0f16;
-  --border: #1a1a28;
-  --border-glow: rgba(255, 255, 255, 0.15);
-  --text: #e8e8f0;
-  --text-dim: #8888a0;
-  --accent: #ffffff;
-  --accent-dim: rgba(255, 255, 255, 0.6);
-  --glow: 0 0 12px rgba(255, 255, 255, 0.25), 0 0 30px rgba(255, 255, 255, 0.08);
-  --glow-strong: 0 0 20px rgba(255, 255, 255, 0.4), 0 0 50px rgba(255, 255, 255, 0.15);
-  --error: #ff4466;
-  --success: #44ff88;
-  --font-ui: "JetBrains Mono", "Share Tech Mono", monospace;
-  --font-pixel: "Sixtyfour", monospace;
-  --radius: 4px;
-  --transition: 0.18s ease;
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-panel: #080b12;
+  --bg-elevated: #101722;
+  --border: #252d3a;
+  --border-glow: rgba(255, 51, 79, 0.42);
+  --text: #f2f4f8;
+  --text-dim: #929ba8;
+  --accent: #ff334f;
+  --accent-dim: rgba(255, 51, 79, 0.72);
+  --accent-red: #ff334f;
+  --accent-blue: #286bff;
+  --phosphor-white: #f2f4f8;
+  --crt-grey: #929ba8;
+  --glow: 0 0 10px rgba(255, 51, 79, 0.24), 0 0 24px rgba(40, 107, 255, 0.13);
+  --glow-strong: 0 0 16px rgba(255, 51, 79, 0.42), 0 0 38px rgba(40, 107, 255, 0.2);
+  --error: #ff334f;
+  --success: #f2f4f8;
+  --font-ui: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  --font-pixel: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --radius: 5px;
+  --transition: 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 * {
@@ -135,8 +140,8 @@ input, select, textarea {
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: var(--accent-dim);
-  box-shadow: 0 0 0 1px rgba(255,255,255,0.1);
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 1px rgba(40,107,255,0.22), 0 0 12px rgba(40,107,255,0.12);
 }
 
 label {

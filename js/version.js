@@ -1,10 +1,10 @@
 /**
- * n3xn VFS v4.0.2-beta
+ * n3xn VFS v4.0.3-beta
  */
-export const VERSION = "4.0.2-beta";
+export const VERSION = "4.0.3-beta";
 export const VERSION_LABEL = "v" + VERSION;
 export const CODENAME =
-  "CRT phosphor · local plugin host · OPFS primary filesystem · early offline Eruda";
+  "CRT phosphor · local plugin host · OPFS primary filesystem · early offline Eruda · unified diagnostic stream";
 
 export function applyVersionToDom() {
   document.querySelectorAll(".n3xn-version, #n3xn-version").forEach((el) => {

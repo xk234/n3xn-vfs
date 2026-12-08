@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>n3xn Virtual FileSystem v3.0.3-beta</title>
+  <title>n3xn Virtual FileSystem v3.0.12-beta</title>
   <meta name="theme-color" content="#0a0a0f" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -45,40 +45,51 @@
 <body>
   <div id="auth-screen" class="screen">
     <div class="auth-container glow-box">
-      <h1 class="logo">n3xn <span>VFS</span> <small class="n3xn-version">v3.0.3-beta</small></h1>
+      <h1 class="logo">n3xn <span>VFS</span> <small class="n3xn-version">v3.0.12-beta</small></h1>
       <p class="subtitle" style="font-size:12px;opacity:.8">Recommended: <strong>install as ChromeOS / PWA app</strong> so Anti-Blocksi can block extension surfaces (Blocksi not welcome).</p>
       <p class="subtitle">Encrypted Virtual Filesystem — Local Only</p>
       <button type="button" id="btn-install-pwa" class="btn ghost small hidden" style="margin:8px auto;display:none">Install / Add to ChromeOS</button>
 
+      <label class="check-row" for="allow-device-password-save" style="justify-content:center;margin:12px 0">
+        <input type="checkbox" id="allow-device-password-save" />
+        Allow this device to save passwords
+      </label>
+      <p class="subtitle" style="font-size:11px;margin:0 0 12px">Off by default. When enabled, Chrome / Google Password Manager may offer to save n3xn credentials.</p>
+
       <div id="login-view">
-        <div class="form-group">
-          <label>Account</label>
-          <select id="account-select"></select>
-        </div>
-        <div class="form-group">
-          <label>Password</label>
-          <input type="password" id="login-password" placeholder="Enter password" autocomplete="current-password" />
-        </div>
-        <button id="btn-login" class="btn primary">Sign In</button>
-        <button id="btn-show-create" class="btn ghost">Create New Account</button>
-        <button id="btn-import-accounts" class="btn ghost">Import Accounts / Full Export</button>
+        <form id="login-form" autocomplete="off">
+          <div class="form-group">
+            <label for="account-select">Account</label>
+            <input type="text" id="account-select" name="username" list="account-options" placeholder="Choose or enter username" autocomplete="off" required />
+            <datalist id="account-options"></datalist>
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" name="password" placeholder="Enter password" autocomplete="off" required />
+          </div>
+          <button id="btn-login" type="submit" class="btn primary">Sign In</button>
+          <button id="btn-show-create" type="button" class="btn ghost">Create New Account</button>
+          <button id="btn-import-accounts" type="button" class="btn ghost">Import Accounts / Full Export</button>
+        </form>
       </div>
 
       <div id="create-view" class="hidden">
-        <div class="form-group">
-          <label>Username</label>
-          <input type="text" id="new-username" placeholder="Choose username" />
-        </div>
-        <div class="form-group">
-          <label>Password</label>
-          <input type="password" id="new-password" placeholder="Strong password" />
-        </div>
-        <div class="form-group">
-          <label>Confirm Password</label>
-          <input type="password" id="new-password2" placeholder="Confirm" />
-        </div>
-        <button id="btn-create" class="btn primary">Create Account</button>
-        <button id="btn-show-login" class="btn ghost">Back to Sign In</button>
+        <form id="create-form" autocomplete="off">
+          <div class="form-group">
+            <label for="new-username">Username</label>
+            <input type="text" id="new-username" name="username" placeholder="Choose username" autocomplete="off" required />
+          </div>
+          <div class="form-group">
+            <label for="new-password">Password</label>
+            <input type="password" id="new-password" name="new-password" placeholder="Strong password" autocomplete="off" required />
+          </div>
+          <div class="form-group">
+            <label for="new-password2">Confirm Password</label>
+            <input type="password" id="new-password2" name="confirm-password" placeholder="Confirm" autocomplete="off" required />
+          </div>
+          <button id="btn-create" type="submit" class="btn primary">Create Account</button>
+          <button id="btn-show-login" type="button" class="btn ghost">Back to Sign In</button>
+        </form>
       </div>
 
       <p id="auth-error" class="error"></p>
@@ -87,7 +98,7 @@
 
   <div id="app-screen" class="screen hidden">
     <header class="topbar">
-      <div class="brand">n3xn <span>VFS</span> <small class="n3xn-version">v3.0.3-beta</small></div>
+      <div class="brand">n3xn <span>VFS</span> <small class="n3xn-version">v3.0.12-beta</small></div>
       <div class="path-bar">
         <span id="current-path">/</span>
       </div>

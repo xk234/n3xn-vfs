@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.9-beta — required offline dependency warmup + adaptive OPFS storage */
-const SHELL = "n3xn-shell-v4-0-9";
+const SHELL = "n3xn-shell-v4-0-10";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";

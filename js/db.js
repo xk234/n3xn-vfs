@@ -87,18 +87,31 @@ async function encryptBlobToOPFS(path, blob, password) {
     await writable.write(OPFS_CHUNK_MAGIC);
     await writable.write(salt);
     const reader = blob.stream().getReader();
-    let pending = new Uint8Array(0);
+    const parts = [];
+    let buffered = 0;
+    let firstOffset = 0;
+    const take = (length) => {
+      const out = new Uint8Array(length);
+      let written = 0;
+      while (written < length) {
+        const first = parts[0];
+        const count = Math.min(length - written, first.length - firstOffset);
+        out.set(first.subarray(firstOffset, firstOffset + count), written);
+        written += count;
+        firstOffset += count;
+        buffered -= count;
+        if (firstOffset >= first.length) { parts.shift(); firstOffset = 0; }
+      }
+      return out;
+    };
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      pending = concatBytes(pending, value instanceof Uint8Array ? value : new Uint8Array(value));
-      while (pending.length >= OPFS_CHUNK_SIZE) {
-        const chunk = pending.slice(0, OPFS_CHUNK_SIZE);
-        pending = pending.slice(OPFS_CHUNK_SIZE);
-        await writeChunk(chunk);
-      }
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      if (chunk.length) { parts.push(chunk); buffered += chunk.length; }
+      while (buffered >= OPFS_CHUNK_SIZE) await writeChunk(take(OPFS_CHUNK_SIZE));
     }
-    if (pending.length) await writeChunk(pending);
+    if (buffered) await writeChunk(take(buffered));
     await writable.write(new Uint8Array([0, 0, 0, 0]));
     await writable.close();
   } catch (error) {

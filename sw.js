@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v3.0.14-beta — shell + Monaco/CDN/Pyodide + settings/connectors/mc */
-const SHELL = "n3xn-shell-v3-0-14";
+/* n3xn VFS SW v4.0.0-beta — shell + Monaco/CDN/Pyodide + settings/connectors/mc */
+const SHELL = "n3xn-shell-v4-0-0";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
@@ -43,12 +43,16 @@ const SHELL_URLS = [
   "./n3xn-lang-highlights.js",
   "./css/theme.css",
   "./css/app.css",
+  "./css/crt-polish.css",
   "./css/devtools.css",
   "./devtools.js",
   "./devtools.css",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./js/app.js",
+  "./js/plugin-system.js",
+  "./plugins/crt-visual.js",
+  "./plugins/monaco-workbench.js",
   "./js/anti-blocksi.js",
   "./js/version.js",
   "./js/compress.js",
@@ -67,6 +71,7 @@ const SHELL_URLS = [
   "./js/db.js",
   "./js/editor.js",
   "./js/fs.js",
+  "./js/opfs-storage.js",
   "./js/game-runner.js",
   "./js/github.js",
   "./js/html-visual.js",

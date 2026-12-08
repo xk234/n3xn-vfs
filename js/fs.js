@@ -324,8 +324,9 @@ export async function importFiles(files, targetDir = "/") {
       }
     }
 
-    const buffer = await file.arrayBuffer();
-    await writeFile(dest, buffer, { mime: file.type || undefined });
+    // Pass the original File/Blob through so large imports can stream into
+    // chunk-encrypted OPFS instead of materializing a second full-size buffer.
+    await writeFile(dest, file, { mime: file.type || undefined });
   }
 }
 

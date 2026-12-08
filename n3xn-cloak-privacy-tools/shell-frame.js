@@ -12,7 +12,7 @@ export function createVfsFrame({
   src,
   title = "n3xn VFS preview",
   allow = DEFAULT_ALLOW,
-  referrerPolicy = "strict-origin-when-cross-origin",
+  referrerPolicy = "no-referrer",
   allowFullscreen = true,
   loading = "eager",
   className = "preview-iframe",

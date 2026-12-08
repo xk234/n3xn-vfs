@@ -223,3 +223,9 @@ input:focus, select:focus, textarea:focus {
 a { color: #6fa0ff; }
 a:hover { color: #ff667a; text-shadow: 0 0 8px rgba(255,51,79,.25); }
 .badge, .chip, .tag { border-color: rgba(146,155,168,.28); }
+
+.storage-status {
+  margin-top: 10px; padding: 11px 12px; color: #f2f4f8;
+  background: #05070c; border: 1px solid #303b4d; border-left: 3px solid #286bff;
+  border-radius: 5px; font-size: 11px; line-height: 1.7;
+}

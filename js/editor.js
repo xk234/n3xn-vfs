@@ -1,5 +1,5 @@
 /**
- * n3xn VFS v2 — Monaco Editor integration
+ * n3xn VFS v4 — Monaco Editor integration
  * Supports all Monaco themes, settings, large files
  */
 

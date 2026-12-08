@@ -4,6 +4,7 @@
   const consoleObject = win.console;
   const methods = ["log","info","warn","error","debug","trace","dir","dirxml","table","assert","group","groupCollapsed","groupEnd","count","countReset","time","timeEnd","timeLog","clear"];
   const originals = {};
+  const captureWrappers = {};
   const queue = [];
   let active = true;
   const push = (level, args) => { if (active) try { queue.push({ level, args: Array.from(args || []), time: Date.now() }); } catch (_) {} };
@@ -12,10 +13,11 @@
       const original = consoleObject[name];
       if (typeof original !== "function") return;
       originals[name] = original.bind(consoleObject);
-      consoleObject[name] = function (...args) {
+      captureWrappers[name] = function (...args) {
         if (name === "assert" && args[0]) return;
         push(name, name === "assert" ? args.slice(1) : args);
       };
+      consoleObject[name] = captureWrappers[name];
     } catch (_) {}
   });
   const onError = (event) => {
@@ -46,14 +48,14 @@
     queue,
     flush() {
       active = false;
-      methods.forEach((name) => { try { if (originals[name]) consoleObject[name] = originals[name]; } catch (_) {} });
+      methods.forEach((name) => { try { if (originals[name] && consoleObject[name] === captureWrappers[name]) consoleObject[name] = originals[name]; } catch (_) {} });
       queue.splice(0).forEach((entry) => {
         try { const method = consoleObject[entry.level] || consoleObject.log; if (typeof method === "function") method.apply(consoleObject, entry.args); } catch (_) {}
       });
     },
     restoreToNative() {
       active = false;
-      methods.forEach((name) => { try { if (originals[name]) consoleObject[name] = originals[name]; } catch (_) {} });
+      methods.forEach((name) => { try { if (originals[name] && consoleObject[name] === captureWrappers[name]) consoleObject[name] = originals[name]; } catch (_) {} });
       queue.splice(0).forEach((entry) => { try { if (originals[entry.level]) originals[entry.level].apply(consoleObject, entry.args); } catch (_) {} });
       win.removeEventListener("error", onError, true);
       win.removeEventListener("unhandledrejection", onRejection);

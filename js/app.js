@@ -11,6 +11,10 @@ import * as runner from "./runner.js";
 import * as media from "./media-editor.js";
 import * as htmlVisual from "./html-visual.js";
 import * as eruda from "./eruda.js";
+import { loadSavedAppTheme } from "./themes-catalog.js";
+
+// Apply the saved shell theme before any app screen or editor is initialized.
+loadSavedAppTheme();
 
 // Optional modules — dynamic so a missing/CDN MIME failure cannot blank the auth UI
 async function loadMonacoSettings() {

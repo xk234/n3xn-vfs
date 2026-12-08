@@ -269,7 +269,6 @@
       try { window.n3xnDeviceSupport = await getDeviceSupport(); }
       catch (error) { console.warn("[n3xn] device diagnostics unavailable:", error); }
       import("./js/app.js").catch((error) => console.error("[n3xn] app startup failed:", error));
-      import("./js/app-window-notice.js").catch((error) => console.warn("[n3xn] app-mode notice unavailable:", error));
     }
   </script>
 

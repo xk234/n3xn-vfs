@@ -45,25 +45,54 @@
       "name": "n3xn Workspace",
       "short_name": "Workspace",
       "description": "Open your n3xn VFS workspace",
-      "url": "./"
+      "url": "./",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Python Studio",
       "short_name": "Python",
       "description": "Open Python WebAssembly Studio",
-      "url": "./python/"
+      "url": "./python/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Dreamland Studio",
       "short_name": "Dreamland",
       "description": "Open Dreamland Studio",
-      "url": "./dreamland/"
+      "url": "./dreamland/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Settings",
       "short_name": "Settings",
       "description": "Manage n3xn settings and themes",
-      "url": "./settings/"
+      "url": "./settings/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
-  ]
+  ],
+  "id": "./"
 }

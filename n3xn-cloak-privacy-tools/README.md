@@ -26,6 +26,7 @@ import {
   getDeviceSupport,
   getAppMode,
   getPrivacyStatus,
+  launchBlobTopShell,
   createVfsFrame
 } from "./n3xn-cloak-privacy-tools/index.js";
 
@@ -35,6 +36,7 @@ const [device, appMode] = await Promise.all([
 ]);
 
 console.log({ device, appMode, privacy: getPrivacyStatus() });
+// In installed app mode, launchBlobTopShell({ appMode }) creates the blob top shell.
 const frame = createVfsFrame({ src: URL.createObjectURL(new Blob(["<h1>Hello</h1>"], {
   type: "text/html"
 })) });

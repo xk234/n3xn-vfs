@@ -89,6 +89,16 @@
   flex-shrink: 0;
 }
 
+
+/* Keep n3xn controls clear of native PWA window buttons when the browser
+   exposes Window Controls Overlay. Other display modes are unchanged. */
+@media (display-mode: window-controls-overlay) {
+  .topbar {
+    padding-left: max(12px, env(titlebar-area-x, 12px));
+    padding-right: max(12px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+  }
+}
+
 /* ===== MAIN LAYOUT ===== */
 /* Default: explorer fills the screen. When editing, switches to side-by-side. */
 .main-layout {

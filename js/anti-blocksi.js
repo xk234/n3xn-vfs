@@ -56,13 +56,13 @@
   }
 
   function cloakMode() {
+    // Tab cloaking is reserved for a real installed app window.
+    // Normal browser tabs must never be redirected through blob/about:blank.
+    if (!isInstalledApp()) return "off";
     try {
-      if (isInstalledApp()) {
-        var forced = localStorage.getItem("n3xn_cloak_mode");
-        if (forced === "off") return "off";
-        return "always";
-      }
-      return localStorage.getItem("n3xn_cloak_mode") || "always";
+      var forced = localStorage.getItem("n3xn_cloak_mode");
+      if (forced === "off") return "off";
+      return "always";
     } catch (e) {
       return "always";
     }

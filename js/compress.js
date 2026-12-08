@@ -84,7 +84,7 @@ export async function compressForStorage(u8, level) {
   try {
     const body = await transform(input, CompressionStream, cfg.format);
     // Never expand
-    if (body.length >= input.length) {
+    if (body.length + 8 >= input.length) {
       return { data: input, compressed: false, algorithm: null, ratio: 1 };
     }
     const header = new Uint8Array(8);

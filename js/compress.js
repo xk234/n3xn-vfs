@@ -1,9 +1,9 @@
 
 /**
- * n3xn VFS v3 — optional powerful compression (N3C1)
+ * n3xn VFS v3 — adaptive per-save/per-chunk compression (N3C1)
  *
  * SAFETY CONTRACT (must never break v2 data):
- * - Default level is "off" (byte-identical to pure AES path when integrated opt-in only).
+ * - Default level is "balanced"; compression is applied before encryption and kept only when smaller.
  * - decompressFromStorage: if payload is not N3C1, return bytes unchanged.
  * - decompress never throws to caller for plain blobs; failures fall back to raw.
  * - compress only wraps when level != off AND size >= threshold AND CompressionStream exists.
@@ -22,7 +22,7 @@ export const LEVELS = {
 
 const MIN_BYTES = 96;
 
-let current = "off";
+let current = "balanced";
 try {
   const s = localStorage.getItem("n3xn_compress_level");
   if (s && LEVELS[s]) current = s;
@@ -111,7 +111,7 @@ export async function decompressFromStorage(u8) {
   try {
     const input = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8);
     if (!isCompressedBlob(input)) return input;
-    if (typeof DecompressionStream === "undefined") return input;
+    if (typeof DecompressionStream === "undefined") throw new Error("This browser cannot decompress n3xn-compressed storage payloads");
     const fmt = input[4] === 2 ? "gzip" : "deflate";
     return await transform(input.subarray(8), DecompressionStream, fmt);
   } catch (e) {

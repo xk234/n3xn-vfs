@@ -16,7 +16,9 @@ controls, or promise that a session is unobservable.
   `navigator.standalone` compatibility fallback used by iOS Safari.
 - `privacy-tools.js` — privacy signal reporting and URL redaction for logs.
 - `shell-frame.js` — reusable iframe construction and same-origin metadata
-  inspection for n3xn's own VFS previews.
+  inspection for n3xn VFS previews.
+- `cloak-shell.js` — PenguinProxy-style nested blob-top shell for installed app
+  mode, with live title/favicon synchronization from the real HTTPS app frame.
 - `index.js` — aggregate exports.
 
 ## Example
@@ -26,7 +28,8 @@ import {
   getDeviceSupport,
   getAppMode,
   getPrivacyStatus,
-  launchBlobTopShell,
+  activatePenguinStyleCloakShell,
+  cloakShellResult,
   createVfsFrame
 } from "./n3xn-cloak-privacy-tools/index.js";
 
@@ -36,7 +39,8 @@ const [device, appMode] = await Promise.all([
 ]);
 
 console.log({ device, appMode, privacy: getPrivacyStatus() });
-// In installed app mode, launchBlobTopShell({ appMode }) creates the blob top shell.
+// cloakShellResult is evaluated on import and activates the blob shell only in installed app mode.
+console.log("Cloak shell:", cloakShellResult);
 const frame = createVfsFrame({ src: URL.createObjectURL(new Blob(["<h1>Hello</h1>"], {
   type: "text/html"
 })) });

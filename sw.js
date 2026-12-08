@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.7-beta — early Eruda capture + mandatory offline debugger bundle */
-const SHELL = "n3xn-shell-v4-0-8";
+/* n3xn VFS SW v4.0.9-beta — required offline dependency warmup + adaptive OPFS storage */
+const SHELL = "n3xn-shell-v4-0-9";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
@@ -9,6 +9,7 @@ const PY_PREFIX = "/__pyodide__/";
 const CDN_PREFIX = "/__cdn__/";
 const CDN = "https://cdn.jsdelivr.net/";
 const ERUDA_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
+const JSZIP_BUNDLE_URL = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
 const VER = "monaco-editor@0.52.0";
 
 // Relay service-worker diagnostics into each controlled page so Eruda can display them.
@@ -219,8 +220,8 @@ self.addEventListener("install", (event) => {
       await warmN3xnChat();
       await warmMinecraftOffline();
       await warmExternal();
-      // Core diagnostics must be available offline even if optional CDN caching is disabled.
-      await warmEruda();
+      // Required runtime dependencies are warmed regardless of optional CDN/React settings.
+      await Promise.all([warmEruda(), warmJsZip()]);
       // Pyodide last (largest) — still default on
       await warmPyodide();
       await self.skipWaiting();
@@ -500,6 +501,25 @@ async function warmEruda() {
   }
 }
 
+async function warmJsZip() {
+  const cache = await caches.open(CDN_CACHE);
+  if (await cache.match(JSZIP_BUNDLE_URL)) return true;
+  try {
+    const response = await fetch(JSZIP_BUNDLE_URL, { mode: "cors", credentials: "omit", cache: "reload" });
+    if (!response.ok) throw new Error("JSZip bundle HTTP " + response.status);
+    const source = await response.arrayBuffer();
+    if (source.byteLength < 10000) throw new Error("JSZip bundle was incomplete");
+    await cache.put(JSZIP_BUNDLE_URL, new Response(source, {
+      status: 200,
+      headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }
+    }));
+    return true;
+  } catch (error) {
+    console.warn("[n3xn sw] JSZip offline warm failed:", error);
+    return false;
+  }
+}
+
 async function warmExternal() {
   if (!offlineCdn && !offlineReact) return;
   const cache = await caches.open(CDN_CACHE);
@@ -692,8 +712,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Eruda is mandatory core functionality; never bypass its offline cache.
-  if (url.href === ERUDA_BUNDLE_URL) {
+  // Eruda and JSZip are mandatory core dependencies; never bypass their offline caches.
+  if (url.href === ERUDA_BUNDLE_URL || url.href === JSZIP_BUNDLE_URL) {
     event.respondWith(cacheThenNetwork(CDN_CACHE, req, url, true));
     return;
   }

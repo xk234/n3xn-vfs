@@ -195,6 +195,9 @@ export function renderSettingsUI(root) {
     "<div class=\"settings-grid\" id=\"cm-checks\"></div>" +
     "<button type=\"button\" class=\"btn primary\" id=\"btn-save-cm\">Apply CodeMirror settings</button>" +
     "<button type=\"button\" class=\"btn\" id=\"btn-reset-cm\">Reset CM defaults</button></section>" +
+    "<section class=\"settings-section\" id=\"sec-storage\"><h2>Filesystem storage</h2>" +
+    "<p class=\"muted\">Encrypted file payloads: OPFS · Account and filesystem metadata: IndexedDB · Account index: LocalStorage.</p>" +
+    "<div id=\"opfs-status\" class=\"storage-status\">Checking local storage support…</div></section>" +
     "<section class=\"settings-section\" id=\"sec-compress\"><h2>Storage compression</h2>" +
     "<p class=\"muted\">Default off.</p><select id=\"compress-level\"></select></section>" +
     "<section class=\"settings-section\" id=\"sec-security\"><h2>Credential security</h2>" +
@@ -243,6 +246,29 @@ export function renderSettingsUI(root) {
     check("c-fold", "Fold gutter", c.foldGutter) +
     check("c-auto", "Autocompletion", c.autocompletion) +
     check("c-dark", "Dark theme", c.dark);
+
+  const opfsStatus = root.querySelector("#opfs-status");
+  import("./db.js").then((storageDb) => storageDb.getStorageStatus()).then((status) => {
+    if (!opfsStatus) return;
+    const fmt = (bytes) => {
+      if (!Number.isFinite(bytes)) return "unknown";
+      const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+      let n = bytes, i = 0;
+      while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+      return n.toFixed(i ? 1 : 0) + " " + units[i];
+    };
+    const usage = status.estimate ? fmt(status.estimate.usage || 0) : "unknown";
+    const quota = status.estimate ? fmt(status.estimate.quota || 0) : "unknown";
+    const migration = status.migration;
+    opfsStatus.textContent =
+      (status.supported ? "OPFS available" : "OPFS unavailable — IndexedDB compatibility fallback") +
+      " · " + usage + " used / " + quota + " estimated" +
+      " · persistent storage " + (status.persisted ? "granted" : "not granted");
+    if (migration && migration.migrated) opfsStatus.textContent += " · migrated " + migration.migrated + " legacy files";
+    if (migration && migration.error) opfsStatus.textContent += " · migration pending";
+  }).catch(() => {
+    if (opfsStatus) opfsStatus.textContent = "Storage status unavailable";
+  });
 
   const sel = root.querySelector("#compress-level");
   Object.entries(LEVELS).forEach(([k, v]) => {

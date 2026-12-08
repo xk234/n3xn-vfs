@@ -108,8 +108,9 @@ export async function compressForStorage(u8, level) {
 
 /** Safe: non-N3C1 bytes returned as-is. Never throws. */
 export async function decompressFromStorage(u8) {
+  let input;
   try {
-    const input = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8);
+    input = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8);
     if (!isCompressedBlob(input)) return input;
     if (typeof DecompressionStream === "undefined") throw new Error("This browser cannot decompress n3xn-compressed storage payloads");
     const fmt = input[4] === 2 ? "gzip" : "deflate";

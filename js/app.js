@@ -10,6 +10,7 @@ import * as ed from "./editor.js";
 import * as runner from "./runner.js";
 import * as media from "./media-editor.js";
 import * as htmlVisual from "./html-visual.js";
+import * as eruda from "./eruda.js";
 
 // Optional modules — dynamic so a missing/CDN MIME failure cannot blank the auth UI
 async function loadMonacoSettings() {
@@ -745,6 +746,32 @@ if (msBtn) {
     }
   };
 }
+
+// PenguinProxy-compatible Eruda; it is lazy-loaded and remains hidden until requested.
+const erudaBtn = document.getElementById("btn-eruda");
+if (erudaBtn) {
+  erudaBtn.onclick = async () => {
+    try {
+      await eruda.toggleEruda();
+      setStatus("Eruda DevTools");
+    } catch (error) {
+      console.error("[n3xn Eruda]", error);
+      setStatus("Eruda failed: " + (error.message || error));
+    }
+  };
+}
+
+// Activity bar shortcuts reuse the existing, working IDE controls.
+document.querySelectorAll("[data-ide-action]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const action = button.dataset.ideAction;
+    if (action === "explorer") document.querySelector(".sidebar")?.classList.remove("hidden");
+    if (action === "terminal") document.getElementById("btn-toggle-term")?.click();
+    if (action === "eruda") document.getElementById("btn-eruda")?.click();
+    if (action === "settings") document.getElementById("btn-monaco-settings")?.click();
+    document.querySelectorAll("[data-ide-action]").forEach((item) => item.classList.toggle("active", item === button));
+  });
+});
 
 // Surface load errors instead of a silent blank UI
 window.addEventListener("unhandledrejection", (e) => {

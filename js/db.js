@@ -422,6 +422,10 @@ export async function putFile(path, content, meta = {}) {
     const encoded = new TextEncoder().encode(content);
     if (encoded.byteLength > OPFS_CHUNK_SIZE * 2) streamBlob = new Blob([encoded], { type: "text/plain;charset=utf-8" });
   }
+  if (streamBlob && streamBlob.size > OPFS_CHUNK_SIZE * 2 && !navigator.storage?.getDirectory) {
+    throw new Error("This file is too large for the safe IndexedDB fallback. Enable OPFS or use a browser with OPFS support.");
+  }
+
   if (streamBlob && streamBlob.size > OPFS_CHUNK_SIZE * 2 && navigator.storage?.getDirectory) {
     const record = {
       path, size: streamBlob.size, mime: meta.mime || streamBlob.type || guessMime(path),
@@ -580,7 +584,9 @@ export async function getStorageStatus() {
     persisted,
     account: currentUser,
     estimate,
-    migration: typeof window !== "undefined" ? window.__n3xnStorageMigration || null : null
+    migration: typeof window !== "undefined" ? window.__n3xnStorageMigration || null : null,
+    compression: getCompressionLevel(),
+    activeWrite: typeof window !== "undefined" ? window.__n3xnStorageProgress || null : null
   };
 }
 

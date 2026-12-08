@@ -194,10 +194,13 @@ export function renderSettingsUI(root) {
     "<button type=\"button\" class=\"btn\" id=\"btn-reset-cm\">Reset CM defaults</button></section>" +
     "<section class=\"settings-section\" id=\"sec-compress\"><h2>Storage compression</h2>" +
     "<p class=\"muted\">Default off.</p><select id=\"compress-level\"></select></section>" +
+    "<section class=\"settings-section\" id=\"sec-security\"><h2>Credential security</h2>" +
+    "<label class=\"check-row\"><input type=\"checkbox\" id=\"allow-device-password-save-settings\"/> Allow this device to save passwords</label>" +
+    "<p class=\"muted\">Off by default. When enabled, supported browsers may offer to save n3xn login credentials. n3xn never stores your browser-saved credentials.</p></section>" +
     "<section class=\"settings-section\" id=\"sec-cloak\"><h2>Anti-Blocksi / cloak mode</h2>" +
-    "<p class=\"muted\">Default is always blob-cloak. Change if needed.</p>" +
-    "<select id=\"cloak-mode\"><option value=\"always\">Always blob-cloak</option>" +
-    "<option value=\"on-detect\">On Blocksi detect</option><option value=\"off\">Off (strip only)</option></select></section>" +
+    "<p class=\"muted\">Cloaking runs only inside an installed PWA app window. Normal browser tabs are never cloaked.</p>" +
+    "<select id=\"cloak-mode\"><option value=\"always\">Always cloak in installed app</option>" +
+    "<option value=\"on-detect\">On Blocksi detect (installed app)</option><option value=\"off\">Off</option></select></section>" +
     "<section class=\"settings-section\" id=\"sec-mc\"><h2>Links</h2>" +
     "<a class=\"btn primary\" href=\"/mc/index.html\">Minecraft</a> " +
     "<a class=\"btn primary\" href=\"/jspaint/\">JSPaint</a> " +
@@ -246,6 +249,16 @@ export function renderSettingsUI(root) {
     if (k === compress) o.selected = true;
     sel.appendChild(o);
   });
+
+  const passwordSaveToggle = root.querySelector("#allow-device-password-save-settings");
+  try {
+    passwordSaveToggle.checked = localStorage.getItem("n3xn_allow_device_password_save") === "1";
+  } catch (_) {
+    passwordSaveToggle.checked = false;
+  }
+  passwordSaveToggle.onchange = () => {
+    try { localStorage.setItem("n3xn_allow_device_password_save", passwordSaveToggle.checked ? "1" : "0"); } catch (_) {}
+  };
 
   const cloakSel = root.querySelector("#cloak-mode");
   try {

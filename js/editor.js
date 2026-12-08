@@ -107,30 +107,45 @@ export function initEditor() {
       });
     }
 
-    try {
-      monaco.editor.defineTheme("n3xn-dark", N3XN_THEME);
-      monaco.editor.setTheme("n3xn-dark");
-    } catch (_) {}
-    import("./monaco-settings.js")
-      .then((ms) => ms.defineExtraThemes())
-      .catch(() => {});
+    // Load Monaco Settings BEFORE editor creation. This removes the first-paint
+    // mismatch where the editor briefly used n3xn-dark and Settings replaced it later.
+    const monacoSettings = await import("./monaco-settings.js");
+    monacoSettings.defineExtraThemes();
+    const startupSettings = await monacoSettings.getSettingsForPath(null);
+    const startupTheme = startupSettings.theme || "n3xn-crt";
 
     if (!editor) {
       editor = monaco.editor.create(document.getElementById("monaco-container"), {
         value: "",
         language: "plaintext",
-        theme: "n3xn-dark",
-        fontFamily: "'JetBrains Mono', 'Share Tech Mono', monospace",
-        fontSize: 13,
-        lineHeight: 20,
-        minimap: { enabled: true },
+        theme: startupTheme,
+        fontFamily: startupSettings.fontFamily || "'JetBrains Mono', 'Share Tech Mono', ui-monospace, monospace",
+        fontSize: Number(startupSettings.fontSize) || 14,
+        lineHeight: 23,
+        minimap: { enabled: startupSettings.minimap !== false },
         automaticLayout: true,
         scrollBeyondLastLine: false,
-        wordWrap: "off",
-        tabSize: 2,
-        renderWhitespace: "selection",
-        cursorBlinking: "smooth",
+        wordWrap: startupSettings.wordWrap || "off",
+        tabSize: Number(startupSettings.tabSize) || 2,
+        renderWhitespace: startupSettings.renderWhitespace || "selection",
+        cursorBlinking: startupSettings.cursorBlinking || "smooth",
+        cursorStyle: startupSettings.cursorStyle || "line",
+        cursorWidth: Number(startupSettings.cursorWidth) || 2,
         smoothScrolling: true,
+        mouseWheelZoom: true,
+        bracketPairColorization: { enabled: true },
+        guides: { bracketPairs: true, indentation: true, highlightActiveIndentation: true },
+        renderLineHighlight: "all",
+        stickyScroll: { enabled: true },
+        padding: { top: 12, bottom: 18 },
+        folding: true,
+        foldingHighlight: true,
+        glyphMargin: true,
+        links: true,
+        matchBrackets: "always",
+        suggest: { preview: true, showWords: true },
+        quickSuggestions: { other: true, comments: false, strings: true },
+        inlineSuggest: { enabled: true },
         largeFileOptimizations: true,
       });
 
@@ -146,6 +161,9 @@ export function initEditor() {
       window.__n3xnEditor = editor;
     }
 
+    // Apply the exact same settings object used for first paint, including UI
+    // chrome, caret effects, transitions and per-editor options.
+    monacoSettings.applySettings(startupSettings);
     monacoReady = true;
     try {
       const cl = await import("./custom-languages.js");

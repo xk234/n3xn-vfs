@@ -96,6 +96,7 @@
       document.getElementById("n3xn-console"),
     ];
 
+    if (window.__n3xnShowConsoleOutput !== true) return;
     for (var h = 0; h < hosts.length; h++) {
       var el = hosts[h];
       if (!el) continue;
@@ -191,6 +192,16 @@
     if (!(r instanceof Error)) r = new Error(fmtArg(r));
     handle("error", ["Unhandled rejection", r]);
   });
+
+  // Forward service-worker diagnostics into the page console, where Eruda can collect them.
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.addEventListener("message", function (event) {
+      var data = event && event.data;
+      if (!data || data.type !== "N3XN_SW_LOG") return;
+      var method = console[data.level] || console.log;
+      try { method.call(console, "[n3xn service worker]", ...(data.args || [])); } catch (_) {}
+    });
+  }
 
   window.__n3xnConsole = {
     buffer: buffer,

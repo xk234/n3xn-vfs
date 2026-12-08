@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.3-beta — early Eruda capture + mandatory offline debugger bundle */
-const SHELL = "n3xn-shell-v4-0-3";
+/* n3xn VFS SW v4.0.4-beta — early Eruda capture + mandatory offline debugger bundle */
+const SHELL = "n3xn-shell-v4-0-4";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
@@ -55,6 +55,13 @@ let offlineCdn = true;
 const SHELL_URLS = [
   "./",
   "./index.html",
+  "./theme/",
+  "./theme/index.html",
+  "./theme/theme.css",
+  "./theme/theme.js",
+  "./theme.html",
+  "./js/account-theme-bridge.js",
+  "./js/app-window-notice.js",
   "./explorer/index.html",
   "./V0RT3X_chat.html",
   "./n3xn-ai.html",

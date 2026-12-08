@@ -6,26 +6,53 @@
 import * as fs from "./fs.js";
 import { createBlobFromText } from "./runner.js";
 
+function offlineCdnUrl(providerPath) {
+  // Always emit an absolute same-origin URL. Relative /__cdn__/ paths break
+  // when the rewritten HTML is opened as blob: or rendered through srcdoc.
+  const origin = globalThis.location && globalThis.location.origin;
+  if (!origin || origin === "null") return null;
+  return origin.replace(/\\/$/, "") + "/__cdn__/" + providerPath.replace(/^\\/+/, "");
+}
+
 function cdn(path) {
   // path like npm/kaboom@3000.0.0/dist/kaboom.js
   const controlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-  if (controlled) return "/__cdn__/jsdelivr/" + path;
-  return "https://cdn.jsdelivr.net/" + path;
+  return (controlled && offlineCdnUrl("jsdelivr/" + path)) ||
+    "https://cdn.jsdelivr.net/" + path;
 }
 
 function esm(path) {
   const controlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-  if (controlled) return "/__cdn__/esm/" + path;
-  return "https://esm.sh/" + path;
+  return (controlled && offlineCdnUrl("esm/" + path)) ||
+    "https://esm.sh/" + path;
 }
 
-/** Rewrite common CDN imports in user HTML/JS to offline proxy when possible */
+/** Rewrite common CDN imports to absolute, current-origin offline proxy URLs. */
 export function rewriteCdnImports(src) {
   let s = String(src || "");
   if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) return s;
-  s = s.replace(/https:\/\/cdn\.jsdelivr\.net\//g, "/__cdn__/jsdelivr/");
-  s = s.replace(/https:\/\/esm\.sh\//g, "/__cdn__/esm/");
-  s = s.replace(/https:\/\/cdnjs\.cloudflare\.com\//g, "/__cdn__/cdnjs/");
+
+  const mappings = [
+    ["https://cdn.jsdelivr.net/", "jsdelivr/"],
+    ["https://esm.sh/", "esm/"],
+    ["https://cdnjs.cloudflare.com/", "cdnjs/"],
+    ["https://fonts.googleapis.com/", "gfonts/"],
+    ["https://fonts.gstatic.com/", "gstatic/"],
+  ];
+  for (const [remote, provider] of mappings) {
+    const localBase = offlineCdnUrl(provider);
+    if (!localBase) continue;
+    s = s.split(remote).join(localBase);
+  }
+
+  // Normalize proxy URLs already present in source too. In particular, a
+  // root-relative URL is not reliably resolvable from blob: and srcdoc bases.
+  const absolutePrefix = offlineCdnUrl("");
+  if (absolutePrefix) {
+    s = s.replace(/(["'=(\\s])\\/\\_\\_cdn\\_\\_\\//g, (match, lead) =>
+      lead + absolutePrefix
+    );
+  }
   return s;
 }
 

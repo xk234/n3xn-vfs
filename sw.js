@@ -53,6 +53,7 @@ const SHELL_URLS = [
   "./js/plugin-system.js",
   "./plugins/crt-visual.js",
   "./plugins/monaco-workbench.js",
+  "./plugins/p5-runtime.js",
   "./js/anti-blocksi.js",
   "./js/version.js",
   "./js/compress.js",
@@ -148,7 +149,6 @@ const EXTERNAL_CORE = [
   "https://esm.sh/react@18.3.1?dev",
   "https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.css",
   "https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.js",
-  "https://fonts.googleapis.com/css2?family=Sixtyfour&family=JetBrains+Mono:wght@400;500;700&family=Share+Tech+Mono&display=swap",
   "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js",
   /* game / teaching packs — offline via /__cdn__/ */
   "https://cdn.jsdelivr.net/npm/kaboom@3000.1.17/dist/kaboom.js",

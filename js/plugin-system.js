@@ -59,9 +59,10 @@ function apiFor(pluginId) {
 
 function attachEditorActions() {
   const editor = window.__n3xnEditor;
-  if (!editor || editor.__n3xnPluginActionsReady) return;
-  editor.__n3xnPluginActionsReady = true;
+  if (!editor) return;
+  const attached = editor.__n3xnPluginActionIds || (editor.__n3xnPluginActionIds = new Set());
   editorActions.forEach((action) => {
+    if (attached.has(action.id)) return;
     try {
       editor.addAction({
         id: action.id,
@@ -71,6 +72,7 @@ function attachEditorActions() {
         contextMenuOrder: action.contextMenuOrder || 1,
         run: (ed) => action.run(ed, context)
       });
+      attached.add(action.id);
     } catch (error) {
       console.warn("[n3xn plugin] Could not attach editor action", action.id, error);
     }

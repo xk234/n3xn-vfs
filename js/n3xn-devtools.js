@@ -84,7 +84,7 @@ const PENGUIN_ERUDA_SRC = new URL("./penguin-eruda.js", import.meta.url).href;
 function injectPenguinEruda(html) {
   let out = String(html || "");
   if (/data-penguin-eruda(?:\s|=|>)/i.test(out)) return out;
-  const tag = `<script src="${PENGUIN_ERUDA_SRC}" data-penguin-eruda="1" defer></script>\n`;
+  const tag = `<script src="${PENGUIN_ERUDA_SRC}" data-penguin-eruda="1"></script>\n`;
   if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tag + "</head>");
   else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, (match) => match + "\n" + tag);
   else out = tag + out;

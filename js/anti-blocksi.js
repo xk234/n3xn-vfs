@@ -1,5 +1,5 @@
 /**
- * n3xn VFS v3.0.13-beta — Anti-Blocksi
+ * n3xn VFS v3.0.14-beta — Anti-Blocksi
  * Modes: always | on-detect | off
  * Installed app / standalone → force always cloak (+ about:blank if blob blocked)
  */

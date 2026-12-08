@@ -1,5 +1,5 @@
 /**
- * n3xn VFS v2 — Monaco + UI cursor/caret settings
+ * n3xn VFS v4 — CRT Monaco + UI cursor/caret settings
  * Themes, presets, custom mouse cursors, text carets, multi-frame caret animation,
  * experimental transitions (selection/highlight boxes), IndexedDB persistence.
  */

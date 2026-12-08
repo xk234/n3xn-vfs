@@ -52,7 +52,7 @@ export function initTerminal() {
   loadCustomCommands();
 }
 
-let consoleBridgeOn = true;
+let consoleBridgeOn = false;
 let _origConsole = null;
 
 function installConsoleBridge() {
@@ -91,6 +91,8 @@ function installConsoleBridge() {
 }
 
 function print(text, cls = "out") {
+  // Mirror terminal output into Eruda without flooding the visible n3xn terminal.
+  try { console.info("[n3xn terminal:" + cls + "]", String(text)); } catch (_) {}
   const el = outputEl();
   const line = document.createElement("div");
   line.className = cls;
@@ -152,6 +154,7 @@ async function onKey(e) {
 
 window.__n3xnExecTerm = run;
 async function run(line) {
+  try { console.info("[n3xn command]", String(line)); } catch (_) {}
   let parts = parseArgs(line);
   let cmd = parts[0];
   let args = parts.slice(1);
@@ -1139,9 +1142,11 @@ async function cmdLogs(args) {
   const sub = (args[0] || "status").toLowerCase();
   if (sub === "on") {
     consoleBridgeOn = true;
+    window.__n3xnShowConsoleOutput = true;
     print("Console → terminal ON", "ok");
   } else if (sub === "off") {
     consoleBridgeOn = false;
+    window.__n3xnShowConsoleOutput = false;
     print("Console → terminal OFF", "ok");
   } else if (sub === "copy") {
     const el = outputEl();
@@ -2814,8 +2819,11 @@ async function toggleTermMulti() {
   __termMulti = !__termMulti;
   if (!__termMulti) {
     const host = document.getElementById("term-monaco-host");
+    if (__termMonaco) { try { __termMonaco.dispose(); } catch (_) {} }
     if (host) host.remove();
     if (input) input.style.display = "";
+    row.style.flexDirection = "";
+    row.style.alignItems = "";
     __termMonaco = null;
     return;
   }
@@ -2834,6 +2842,11 @@ async function toggleTermMulti() {
   const monaco = window.monaco;
   if (!monaco) {
     print("Monaco not ready", "err");
+    __termMulti = false;
+    if (input) input.style.display = "";
+    row.style.flexDirection = "";
+    row.style.alignItems = "";
+    host.remove();
     return;
   }
   if (__termMonaco) {

@@ -761,6 +761,11 @@ if (erudaBtn) {
   };
 }
 
+// Welcome-screen actions intentionally reuse the existing file/import flows.
+document.getElementById("welcome-new-file")?.addEventListener("click", () => document.getElementById("btn-new-file")?.click());
+document.getElementById("welcome-import")?.addEventListener("click", () => document.getElementById("btn-import")?.click());
+document.getElementById("welcome-github")?.addEventListener("click", () => document.getElementById("btn-github")?.click());
+
 // Activity bar shortcuts reuse the existing, working IDE controls.
 document.querySelectorAll("[data-ide-action]").forEach((button) => {
   button.addEventListener("click", () => {

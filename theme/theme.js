@@ -1,0 +1,15 @@
+import * as db from "../js/db.js";
+import { APP_THEMES } from "../js/themes-catalog.js";
+const $=id=>document.getElementById(id);
+const KEYS=["--bg","--bg2","--panel","--border","--text","--muted","--accent","--danger","--ok"];
+let current=null,theme={...APP_THEMES["crt-phosphor"].vars},preset="crt-phosphor";
+const accounts=db.listAccounts();$("user").innerHTML=accounts.map(a=>'<option value="'+String(a.username).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'">'+String(a.username).replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</option>').join("");
+function apply(){for(const [k,v] of Object.entries(theme))document.documentElement.style.setProperty(k,v);document.body.style.background=theme["--bg"];document.body.style.color=theme["--text"];for(const el of document.querySelectorAll(".panel")){el.style.background=theme["--panel"];el.style.borderColor=theme["--border"]}for(const el of document.querySelectorAll("button:not(.secondary)"))el.style.background=theme["--accent"]}
+function render(){ $("fields").replaceChildren();for(const key of KEYS){const label=document.createElement("label");label.textContent=key.replace("--","").replace(/-/g," ");const input=document.createElement("input");input.type="color";input.value=/^#[0-9a-f]{6}$/i.test(theme[key]||"")?theme[key]:"#888888";input.addEventListener("input",()=>{theme[key]=input.value;apply()});label.append(input);$("fields").append(label)}apply()}
+function usePreset(id){const item=APP_THEMES[id];if(!item)return;preset=id;theme={...item.vars};render()}
+for(const [id,item] of Object.entries(APP_THEMES)){const b=document.createElement("button");b.textContent=item.label;b.addEventListener("click",()=>usePreset(id));$("presets").append(b)}
+$("login").addEventListener("submit",async e=>{e.preventDefault();$("auth-status").textContent="Signing in…";try{await db.login($("user").value,$("password").value);current=db.getCurrentUser();const saved=await db.getMeta("n3xn.accountTheme.v1");if(saved&&saved.vars){theme={...APP_THEMES["crt-phosphor"].vars,...saved.vars};preset=saved.preset||"custom"}else theme={...APP_THEMES["crt-phosphor"].vars};localStorage.setItem("n3xn_theme_active_account",current);localStorage.setItem("n3xn_theme_"+encodeURIComponent(current),JSON.stringify({vars:theme,preset}));$("auth").classList.add("hidden");$("editor").classList.remove("hidden");$("account-label").textContent=current;render();}catch(err){$("auth-status").textContent=err.message}});
+$("save").addEventListener("click",async()=>{try{const data={version:1,preset,vars:theme,updated:Date.now()};await db.setMeta("n3xn.accountTheme.v1",data);localStorage.setItem("n3xn_theme_active_account",current);localStorage.setItem("n3xn_theme_"+encodeURIComponent(current),JSON.stringify(data));$("save-status").textContent="Saved to account "+current+"."; }catch(e){$("save-status").textContent="Save failed: "+e.message}});
+$("reset").addEventListener("click",()=>usePreset("crt-phosphor"));
+$("logout").addEventListener("click",()=>{db.logout();current=null;$("editor").classList.add("hidden");$("auth").classList.remove("hidden");$("password").value="";$("save-status").textContent=""});
+usePreset("crt-phosphor");

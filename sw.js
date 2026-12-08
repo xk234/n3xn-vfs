@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.13-beta — adaptive OPFS + Scramjet offline resource replay */
-const SHELL = "n3xn-shell-v4-0-13";
+/* n3xn VFS SW v4.0.14-beta — adaptive OPFS + Scramjet offline resource replay */
+const SHELL = "n3xn-shell-v4-0-14";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
@@ -1023,9 +1023,9 @@ async function offlineExternalAsset(req, event) {
   const hit = await cache.match(req);
   try {
     const response = await fetch(req);
-    if (response.ok && !response.headers.get("Cache-Control")?.match(/(?:no-store|private)/i)) {
+    if ((response.ok || response.type === "opaque") && (response.type === "opaque" || !response.headers.get("Cache-Control")?.match(/(?:no-store|private)/i))) {
       const length = Number(response.headers.get("Content-Length") || 0);
-      if (length <= 32 * 1024 * 1024) {
+      if (response.type === "opaque" || length <= 32 * 1024 * 1024) {
         try { await cache.put(req, response.clone()); } catch (error) {
           console.debug("[n3xn sw] External asset cache write skipped:", error);
         }

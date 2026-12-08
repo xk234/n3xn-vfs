@@ -2,6 +2,7 @@ import { fetchTemplateManifest, fetchTemplateFiles, loadInitialFiles, saveFiles 
 import { initMonaco, getOrCreateModel, disposeModel } from "./monaco.js";
 import { initCompiler, bundleProject } from "./compiler.js";
 import "../../js/account-theme-bridge.js";
+import "../../js/app-window-notice.js";
 
 const BASE_URL = new URL("../", import.meta.url).href;
 const MONACO_MIN = BASE_URL + "__monaco__/npm/monaco-editor@0.52.0/min";

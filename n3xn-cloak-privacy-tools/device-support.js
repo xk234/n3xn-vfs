@@ -35,7 +35,7 @@ export function getDeviceSupportSync() {
   const isChromium = /chrome|chromium|crios|edg\//i.test(ua) && !/firefox|fxios|opr\//i.test(ua);
   const isFirefox = /firefox|fxios/i.test(ua);
   const isSafari = /safari/i.test(ua) && !isChromium && !isFirefox;
-  const displayModes = ["standalone", "minimal-ui", "fullscreen", "browser"];
+  const displayModes = ["fullscreen", "window-controls-overlay", "standalone", "minimal-ui", "browser"];
   const displayModeSupport = Object.fromEntries(displayModes.map((mode) => [
     mode, safeMatchMedia("(display-mode: " + mode + ")")
   ]));
@@ -55,6 +55,8 @@ export function getDeviceSupportSync() {
       ...displayModeSupport,
       standalone: displayModeSupport.standalone || navigator.standalone === true,
       fullscreenElement: !!document.fullscreenElement,
+      windowControlsOverlayAPI: !!navigator.windowControlsOverlay?.getTitlebarAreaRect,
+      windowControlsOverlayVisible: !!navigator.windowControlsOverlay?.visible,
       fullscreenAPI: !!document.documentElement?.requestFullscreen,
       visualViewport: has(globalThis.visualViewport),
     },

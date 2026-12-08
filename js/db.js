@@ -74,9 +74,12 @@ async function encryptBlobToOPFS(path, blob, password) {
   const key = await deriveKey(password, salt);
   const handle = await opfsFileHandle(path, true);
   const writable = await handle.createWritable({ keepExistingData: false });
+  let chunkIndex = 0;
   const writeChunk = async (plain) => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
+    const aad = new Uint8Array(4);
+    new DataView(aad.buffer).setUint32(0, chunkIndex++, false);
+    const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, key, plain));
     const size = new Uint8Array(4);
     new DataView(size.buffer).setUint32(0, plain.length, false);
     await writable.write(size);
@@ -126,6 +129,7 @@ async function decryptEncryptedPayload(encrypted, password) {
   const key = await deriveKey(password, salt);
   const chunks = [];
   let total = 0;
+  let chunkIndex = 0;
   let offset = 24;
   while (offset + 4 <= encrypted.length) {
     const size = new DataView(encrypted.buffer, encrypted.byteOffset + offset, 4).getUint32(0, false);
@@ -136,7 +140,9 @@ async function decryptEncryptedPayload(encrypted, password) {
     offset += 12;
     const cipher = encrypted.slice(offset, offset + size + 16);
     offset += size + 16;
-    const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher));
+    const aad = new Uint8Array(4);
+    new DataView(aad.buffer).setUint32(0, chunkIndex++, false);
+    const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, key, cipher));
     chunks.push(plain);
     total += plain.length;
   }
@@ -176,13 +182,16 @@ async function* decryptChunkedStream(stream, password) {
     if (!hasChunkMagic(magic)) throw new Error("Unsupported OPFS stream format");
     const salt = await readExact(16);
     const key = await deriveKey(password, salt);
+    let chunkIndex = 0;
     while (true) {
       const sizeBytes = await readExact(4);
       const size = new DataView(sizeBytes.buffer, sizeBytes.byteOffset, 4).getUint32(0, false);
       if (size === 0) break;
       const iv = await readExact(12);
       const cipher = await readExact(size + 16);
-      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+      const aad = new Uint8Array(4);
+      new DataView(aad.buffer).setUint32(0, chunkIndex++, false);
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, key, cipher);
       yield new Uint8Array(plain);
     }
   } finally {

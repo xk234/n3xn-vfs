@@ -203,10 +203,9 @@ export function renderSettingsUI(root) {
     "<section class=\"settings-section\" id=\"sec-security\"><h2>Credential security</h2>" +
     "<label class=\"check-row\"><input type=\"checkbox\" id=\"allow-device-password-save-settings\"/> Allow this device to save passwords</label>" +
     "<p class=\"muted\">Off by default. When enabled, supported browsers may offer to save n3xn login credentials. n3xn never stores your browser-saved credentials.</p></section>" +
-    "<section class=\"settings-section\" id=\"sec-cloak\"><h2>Anti-Blocksi / cloak mode</h2>" +
-    "<p class=\"muted\">Cloaking runs only inside an installed PWA app window. Normal browser tabs are never cloaked.</p>" +
-    "<select id=\"cloak-mode\"><option value=\"always\">Always cloak in installed app</option>" +
-    "<option value=\"on-detect\">On Blocksi detect (installed app)</option><option value=\"off\">Off</option></select></section>" +
+    "<section class=\"settings-section\" id=\"sec-cloak\"><h2>Privacy & device compatibility</h2>" +
+    "<p class=\"muted\">n3xn detects actual browser capabilities and installed-app display mode. It does not disguise the page or bypass browser/device-management controls.</p>" +
+    "<div id=\"n3xn-device-status\" class=\"storage-status\">Checking browser capabilities…</div></section>" +
     "<section class=\"settings-section\" id=\"sec-mc\"><h2>Links</h2>" +
     "<a class=\"btn primary\" href=\"/mc/index.html\">Minecraft</a> " +
     "<a class=\"btn primary\" href=\"/jspaint/\">JSPaint</a> " +
@@ -289,15 +288,26 @@ export function renderSettingsUI(root) {
     try { localStorage.setItem("n3xn_allow_device_password_save", passwordSaveToggle.checked ? "1" : "0"); } catch (_) {}
   };
 
-  const cloakSel = root.querySelector("#cloak-mode");
-  try {
-    cloakSel.value = localStorage.getItem("n3xn_cloak_mode") || "always";
-  } catch (_) {
-    cloakSel.value = "always";
+  const deviceStatus = root.querySelector("#n3xn-device-status");
+  if (deviceStatus) {
+    import("../n3xn-cloak-privacy-tools/device-support.js")
+      .then(({ getDeviceSupport }) => import("../n3xn-cloak-privacy-tools/app-mode.js")
+        .then(({ getAppMode }) => Promise.all([getDeviceSupport(), Promise.resolve(getAppMode())])))
+      .then(([support, mode]) => {
+        const platform = support.platform?.name || "Unknown";
+        const flags = [
+          "Display mode: " + mode.displayMode,
+          "OPFS: " + (support.apis.opfs ? "available" : "unavailable"),
+          "IndexedDB: " + (support.apis.indexedDB ? "available" : "unavailable"),
+          "Service worker: " + (support.apis.serviceWorker ? "available" : "unavailable"),
+          "File System Access: " + (support.apis.fileSystemAccess ? "available" : "unavailable"),
+          "Touch input: " + (support.input.touch ? "available" : "not detected"),
+          "Secure context: " + (support.environment.secureContext ? "yes" : "no")
+        ];
+        deviceStatus.textContent = platform + " · " + flags.join(" · ");
+      })
+      .catch(() => { deviceStatus.textContent = "Capability detection unavailable in this browser."; });
   }
-  cloakSel.onchange = () => {
-    try { localStorage.setItem("n3xn_cloak_mode", cloakSel.value); } catch (_) {}
-  };
 
   const pr = root.querySelector("#preset-row");
   Object.entries(PRESETS).forEach(([id, p]) => {

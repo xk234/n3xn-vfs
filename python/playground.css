@@ -18,3 +18,6 @@ body[data-theme="light"] .file-item{color:#334155}body[data-theme="light"] .file
 #graphics-panel:fullscreen{display:flex!important;flex-direction:column;width:100vw;height:100vh;background:#080d17}
 #graphics-panel:fullscreen #graphics-canvas{flex:1;width:100%;height:calc(100% - 70px);max-height:none;aspect-ratio:auto;object-fit:contain;margin:0 auto;border:0;border-radius:0}
 #graphics-panel:fullscreen .graphics-hint{flex:0 0 auto}
+
+/* Shared n3xn account theme; Monaco editor colors remain controlled by its own selector. */
+body{background:var(--bg)!important;color:var(--text)!important}.topbar,.sidebar,.output-pane,.output-tabs,.output-panel,.console-toolbar,.editor-heading,.editor-status,.side-heading,.side-footer{background:var(--panel)!important;color:var(--text)!important;border-color:var(--border)!important}.file-item{color:var(--muted)!important}.file-item.active,.tab.active{background:var(--bg2)!important;color:var(--accent)!important}.status,.nav{color:var(--muted)!important}button.primary{background:var(--accent)!important;color:var(--bg)!important;border-color:var(--accent)!important}input,select,textarea{background:var(--bg2)!important;color:var(--text)!important;border-color:var(--border)!important}#console-out{background:var(--bg)!important;color:var(--text)!important}

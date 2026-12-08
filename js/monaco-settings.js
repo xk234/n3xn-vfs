@@ -134,6 +134,29 @@ export function defineExtraThemes() {
   if (!window.monaco) return;
   const defs = [
     [
+      "n3xn-dark",
+      {
+        base: "vs-dark", inherit: true,
+        rules: [
+          { token: "comment", foreground: "6A6A80", fontStyle: "italic" },
+          { token: "keyword", foreground: "FFFFFF" },
+          { token: "string", foreground: "A0A0C0" },
+          { token: "number", foreground: "C0C0E0" }
+        ],
+        colors: {
+          "editor.background": "#050508",
+          "editor.foreground": "#E8E8F0",
+          "editor.lineHighlightBackground": "#0F0F16",
+          "editorCursor.foreground": "#FFFFFF",
+          "editor.selectionBackground": "#FFFFFF22",
+          "editorLineNumber.foreground": "#44445A",
+          "editorLineNumber.activeForeground": "#8888A0",
+          "editorWidget.background": "#0A0A0F",
+          "editorWidget.border": "#1A1A28"
+        }
+      }
+    ],
+    [
       "n3xn-crt",
       {
         base: "vs-dark",

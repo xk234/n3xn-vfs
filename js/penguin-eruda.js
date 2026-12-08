@@ -633,6 +633,7 @@ function installPenguinEruda(doc, openPanel = false) {
           win.__penguinErudaReady = true;
           return true;
         } catch (error) {
+          if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.restoreToNative();
           console.warn("[Penguin Pop Out] Eruda initialization failed:", error);
           return false;
         }
@@ -693,6 +694,7 @@ function installPenguinEruda(doc, openPanel = false) {
       script.onerror = () => {
         win.__penguinErudaLoading = false;
         releaseBundleUrl();
+        if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.restoreToNative();
         console.warn("[Penguin Pop Out] Eruda blob script could not execute in the page frame.");
       };
       const parent = doc.head || doc.documentElement;
@@ -704,6 +706,7 @@ function installPenguinEruda(doc, openPanel = false) {
       parent.appendChild(script);
     }).catch((error) => {
       win.__penguinErudaLoading = false;
+      if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.restoreToNative();
       console.warn("[Penguin Pop Out] Could not load Eruda bundle:", error);
     });
     return true;

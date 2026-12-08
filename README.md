@@ -7,7 +7,7 @@
 
 **An encrypted, local-first virtual filesystem and browser-based developer workspace — with a terminal, code editor, multi-language runners, GitHub tools, offline-oriented caching, and optional real-time collaboration.**
 
-[![Version](https://img.shields.io/badge/version-3.0.9--beta-7c3aed?style=for-the-badge)](https://github.com/xk234/n3xn-vfs)
+[![Version](https://img.shields.io/badge/version-4.0.0--beta-7c3aed?style=for-the-badge)](https://github.com/xk234/n3xn-vfs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-browser-0ea5e9?style=for-the-badge)](https://github.com/xk234/n3xn-vfs)
 [![Deploy](https://img.shields.io/badge/deploy-static%20hosting-f59e0b?style=for-the-badge)](#-deployment)
@@ -38,11 +38,11 @@ The project brings together tools that are usually separate:
 
 It is designed to be **local-first, extensible, and deployable as static web content**. Network-dependent tools are optional; they are not the same thing as the core local filesystem.
 
-> **Project status:** The version module currently identifies the application as **v3.0.9-beta**. This is beta software. Interfaces, commands, and features can change; check the current source and in-app help output when something differs from this guide.
+> **Project status:** The version module currently identifies this update as **v4.0.0-beta**. This is beta software. Interfaces, commands, and features can change; check the current source and in-app help output when something differs from this guide.
 
 ### Main-branch implementation snapshot
 
-This README is written against the repository's current `main` tree, not against an older package description or an earlier v3 experiment. A source-tree inspection on 2026-11-12 found the full-size application core alongside the newer v3 modules and pages.
+This README describes the v4.0.0-beta architecture update on the `vscode-ide-eruda-overhaul` branch. Runtime verification is still required before treating it as a stable release.
 
 | Area | What is present in the repository | Important qualification |
 |---|---|---|
@@ -56,11 +56,20 @@ This README is written against the repository's current `main` tree, not against
 | Minecraft | `mc/index.html` (~25.1 MB in the repository tree) and `js/minecraft.js` | The file is present; its runtime, offline behavior, and relay connectivity still need to be tested in the target browser |
 | Service worker | Root `sw.js`, with separate app/runtime/CDN cache logic and local dependency proxy paths | Offline availability depends on successful first-time downloads, cache quota, and browser retention |
 
-**Version-label caveat:** `js/version.js` currently exports `3.0.9-beta`, but several other files still contain older labels (including the root page, Settings page, Connectors page, manifest, package notes, and service-worker cache/comment identifiers). The badge above follows `js/version.js`; the repository still needs a coordinated version-label/cache-name cleanup. Do not use an old page title or cache key as the authoritative release version.
+**Version note:** `js/version.js`, the root page, Settings page, Connectors page, manifest, and service-worker shell cache are coordinated to `4.0.0-beta` / `n3xn-shell-v4-0-0` on this branch. The older package notes describe the v3 bootstrap and are not an installation guide for v4.
 
 **Repository shape:** the root is a static-site deployment; there is no root `functions/` directory in the current tree. The repository also contains dedicated `explorer/`, `cloaker/`, `settings/`, `connectors/`, and `mc/` pages, plus a substantial `jspaint/` subtree.
 
 
+
+## v4.0.0-beta architecture update
+
+- **CRT Phosphor theme:** unified black, red, blue, grey, and white palette; app theme tokens now bridge to legacy shell CSS variables. Monaco registers and applies the matching `n3xn-crt` theme before the editor's first paint.
+- **Workbench polish:** lightweight CSS motion, keyboard focus states, editor surface tuning, and reduced-motion support. No permanent p5/canvas animation loop is required by the core UI.
+- **Local plugin host:** built-in CRT and Monaco Workbench plugins plus an optional p5.js runtime. User-installed `.js` / `.mjs` plugins are stored inside the encrypted VFS under `/.n3xn/plugins/` and loaded from local OPFS-backed files. Plugins execute with app privileges; install only trusted code.
+- **OPFS-first file payloads:** encrypted file contents are stored in the Origin Private File System. IndexedDB retains per-account metadata and the filesystem index; LocalStorage retains the account index and small preferences. Existing encrypted IndexedDB file records are migrated after successful login without changing their encryption payload.
+- **Large-file path:** payloads larger than 8 MiB can be encrypted in bounded 4 MiB AES-GCM chunks into OPFS, with a streaming read API. Browser quota and memory limits still apply; this does not mean storage is literally unlimited.
+- **Compatibility:** browsers without OPFS, or writes that cannot be completed in OPFS, retain an IndexedDB compatibility fallback. Service-worker shell assets include the CRT stylesheet and first-party plugin modules; p5.js remains optional and is served through the same-origin offline cache proxy.
 ## 🧭 Contents
 
 - [Highlights](#-highlights)

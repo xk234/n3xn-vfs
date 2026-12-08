@@ -11,6 +11,7 @@ import {
 } from "./pygame-host.js";
 import {unlockAudio,playGameSound,stopGameMusic} from "./audio.js";
 import {exportSingleHTML} from "./singlefile.js";
+import "../../js/account-theme-bridge.js";
 const $=id=>document.getElementById(id);
 const BASE=new URL("../",import.meta.url).href;
 const status=$("runtime-status"),consoleOut=$("console-out"),fileList=$("file-list"),canvas=$("graphics-canvas"),ctx=canvas.getContext("2d");

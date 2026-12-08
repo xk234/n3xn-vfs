@@ -12,7 +12,8 @@ const FILE_PREFIX = "monaco_file:";
 const STYLE_ID = "n3xn-cursor-caret-css";
 
 const THEMES = {
-  "n3xn-dark": "n3xn Dark (default)",
+  "n3xn-crt": "n3xn CRT Phosphor (default)",
+  "n3xn-dark": "n3xn Dark",
   "vs-dark": "VS Dark",
   "hc-black": "High Contrast Black",
   cyberpunk: "Cyberpunk",
@@ -40,7 +41,7 @@ const CURSOR_PRESETS = {
 };
 
 const DEFAULTS = {
-  theme: "n3xn-dark",
+  theme: "n3xn-crt",
   fontSize: 13,
   fontFamily: "'JetBrains Mono', 'Share Tech Mono', monospace",
   wordWrap: "off",
@@ -63,21 +64,21 @@ const DEFAULTS = {
   mouseCursorCustomUrl: "", // when preset is custom
 
   // Text caret (insertion caret) colors / glow
-  caretColorMonaco: "#00f3ff",
-  caretColorTerminal: "#00f3ff",
-  caretColorInputs: "#c084fc",
+  caretColorMonaco: "#ff334f",
+  caretColorTerminal: "#ff334f",
+  caretColorInputs: "#286bff",
   caretGlow: true,
-  caretGlowColor: "#00f3ff",
+  caretGlowColor: "#ff334f",
   caretGlowBlur: 8,
 
   // Multi-frame caret animation (CSS keyframes)
   caretAnimEnabled: false,
   caretAnimDurationMs: 600,
   caretAnimFrames: [
-    { color: "#00f3ff", scaleY: 1, opacity: 1 },
-    { color: "#c084fc", scaleY: 1.15, opacity: 0.85 },
-    { color: "#4ade80", scaleY: 1, opacity: 1 },
-    { color: "#00f3ff", scaleY: 0.9, opacity: 0.7 },
+    { color: "#ff334f", scaleY: 1, opacity: 1 },
+    { color: "#286bff", scaleY: 1.12, opacity: 0.9 },
+    { color: "#f2f4f8", scaleY: 1, opacity: 1 },
+    { color: "#ff334f", scaleY: 0.92, opacity: 0.8 },
   ],
 
   // Experimental: CSS transitions on Monaco surfaces
@@ -92,32 +93,32 @@ const DEFAULTS = {
   caretBlockPixelSize: 2,
 
   // Full UI / selection chrome (free-form CSS values)
-  uiSelection: "rgba(0, 243, 255, 0.35)",
+  uiSelection: "rgba(255, 51, 79, 0.30)",
   uiSelectionColor: "#ffffff",
-  uiBg: "#0a0a0f",
-  uiBgPanel: "rgba(13, 17, 30, 0.92)",
-  uiBgInput: "#05070f",
-  uiBgButton: "linear-gradient(180deg, #1a1a28 0%, #0d0d14 100%)",
-  uiBgButtonHover: "linear-gradient(180deg, #2a2a40 0%, #1a1a28 100%)",
-  uiBgButtonActive: "linear-gradient(180deg, #0d0d14 0%, #1a1a28 100%)",
-  uiColor: "#e2e8f0",
-  uiColorMuted: "#94a3b8",
-  uiColorAccent: "#00f3ff",
-  uiBorderColor: "#1e293b",
-  uiBorderColorHover: "#00f3ff88",
-  uiBorderColorFocus: "#00f3ff",
+  uiBg: "#000000",
+  uiBgPanel: "rgba(8, 11, 18, 0.96)",
+  uiBgInput: "#000000",
+  uiBgButton: "linear-gradient(180deg, #111722 0%, #05070b 100%)",
+  uiBgButtonHover: "linear-gradient(180deg, #18243a 0%, #101722 100%)",
+  uiBgButtonActive: "linear-gradient(180deg, #05070b 0%, #111722 100%)",
+  uiColor: "#f2f4f8",
+  uiColorMuted: "#929ba8",
+  uiColorAccent: "#ff334f",
+  uiBorderColor: "#252d3a",
+  uiBorderColorHover: "#ff334f99",
+  uiBorderColorFocus: "#ff334f",
   uiBorderWidth: "1px",
   uiBorderStyle: "solid",
   uiBorderRadius: "6px",
   uiBackgroundClip: "border-box",
   uiBoxShadow: "0 0 0 1px rgba(255,255,255,0.04), 0 8px 24px rgba(0,0,0,0.45)",
-  uiBoxShadowHover: "0 0 12px rgba(0, 243, 255, 0.25), 0 8px 24px rgba(0,0,0,0.5)",
-  uiBoxShadowActive: "0 0 4px rgba(0, 243, 255, 0.4) inset",
+  uiBoxShadowHover: "0 0 12px rgba(255, 51, 79, 0.25), 0 0 22px rgba(40,107,255,0.12), 0 8px 24px rgba(0,0,0,0.62)",
+  uiBoxShadowActive: "0 0 5px rgba(255, 51, 79, 0.35) inset",
   uiTextShadow: "none",
-  uiTextShadowHover: "0 0 8px rgba(0, 243, 255, 0.5)",
-  uiMonacoSelection: "rgba(0, 243, 255, 0.28)",
-  uiMonacoSelectionHighlight: "rgba(192, 132, 252, 0.22)",
-  uiMonacoLineHighlight: "rgba(255, 255, 255, 0.04)",
+  uiTextShadowHover: "0 0 8px rgba(255, 51, 79, 0.45)",
+  uiMonacoSelection: "rgba(255, 51, 79, 0.28)",
+  uiMonacoSelectionHighlight: "rgba(40, 107, 255, 0.20)",
+  uiMonacoLineHighlight: "rgba(40, 107, 255, 0.075)",
   uiCustomCss: "",
 };
 
@@ -132,6 +133,53 @@ function getEditor() {
 export function defineExtraThemes() {
   if (!window.monaco) return;
   const defs = [
+    [
+      "n3xn-crt",
+      {
+        base: "vs-dark",
+        inherit: true,
+        rules: [
+          { token: "", foreground: "F2F4F8" },
+          { token: "comment", foreground: "77818F", fontStyle: "italic" },
+          { token: "keyword", foreground: "FF334F", fontStyle: "bold" },
+          { token: "keyword.control", foreground: "FF334F", fontStyle: "bold" },
+          { token: "string", foreground: "6FA0FF" },
+          { token: "string.escape", foreground: "FFFFFF" },
+          { token: "number", foreground: "FF667A" },
+          { token: "constant", foreground: "FFFFFF" },
+          { token: "type", foreground: "AAB4C2" },
+          { token: "function", foreground: "FFFFFF" },
+          { token: "delimiter", foreground: "929BA8" },
+          { token: "operator", foreground: "6FA0FF" }
+        ],
+        colors: {
+          "editor.background": "#000000",
+          "editor.foreground": "#F2F4F8",
+          "editorLineNumber.foreground": "#667080",
+          "editorLineNumber.activeForeground": "#FFFFFF",
+          "editorCursor.foreground": "#FF334F",
+          "editor.selectionBackground": "#FF334F45",
+          "editor.inactiveSelectionBackground": "#286BFF2B",
+          "editor.lineHighlightBackground": "#286BFF16",
+          "editorIndentGuide.background1": "#242B36",
+          "editorIndentGuide.activeBackground1": "#286BFF88",
+          "editorBracketMatch.background": "#286BFF25",
+          "editorBracketMatch.border": "#286BFFAA",
+          "editorWidget.background": "#080B12",
+          "editorWidget.border": "#303B4D",
+          "editorSuggestWidget.background": "#080B12",
+          "editorSuggestWidget.border": "#303B4D",
+          "editorSuggestWidget.selectedBackground": "#286BFF35",
+          "editorHoverWidget.background": "#080B12",
+          "editorHoverWidget.border": "#303B4D",
+          "minimap.background": "#000000",
+          "scrollbarSlider.background": "#929BA833",
+          "scrollbarSlider.hoverBackground": "#FF334F66",
+          "scrollbarSlider.activeBackground": "#FF334F99",
+          "editorGutter.background": "#000000"
+        }
+      }
+    ],
     [
       "cyberpunk",
       {
@@ -285,7 +333,7 @@ function framesToKeyframes(frames) {
   return list
     .map((f, i) => {
       const pct = Math.round((i / Math.max(n - 1, 1)) * 100);
-      const color = f.color || "#00f3ff";
+      const color = f.color || "#ff334f";
       const op = f.opacity != null ? f.opacity : 1;
       const sy = f.scaleY != null ? f.scaleY : 1;
       return `${pct}% { caret-color: ${color}; background-color: ${color}; opacity: ${op}; transform: scaleY(${sy}); }`;

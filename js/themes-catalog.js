@@ -5,6 +5,26 @@
  */
 
 export const APP_THEMES = {
+  "crt-phosphor": {
+    label: "CRT Phosphor",
+    vars: {
+      "--bg": "#000000",
+      "--bg2": "#05070c",
+      "--panel": "#080b12",
+      "--border": "#202733",
+      "--text": "#f2f4f8",
+      "--muted": "#929ba8",
+      "--accent": "#ff334f",
+      "--danger": "#ff334f",
+      "--ok": "#ffffff",
+      "--accent-blue": "#286bff",
+      "--accent-red": "#ff334f",
+      "--phosphor": "#e8edf5",
+      "--glow-red": "rgba(255, 38, 68, .38)",
+      "--glow-blue": "rgba(40, 107, 255, .32)"
+    },
+    monaco: "n3xn-crt"
+  },
   "n3xn-dark": {
     label: "n3xn Dark",
     vars: {
@@ -775,26 +795,32 @@ export const APP_THEMES = {
 export const THEME_IDS = Object.keys(APP_THEMES);
 
 export function applyAppTheme(id) {
-  const t = APP_THEMES[id] || APP_THEMES["n3xn-dark"];
+  const t = APP_THEMES[id] || APP_THEMES["crt-phosphor"];
   const root = document.documentElement;
-  Object.entries(t.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+  const v = t.vars || {};
+  Object.entries(v).forEach(([k, value]) => root.style.setProperty(k, value));
+  // Bridge the catalog's compact tokens to the legacy shell's CSS variables.
+  const aliases = {
+    "--bg-panel": v["--panel"] || v["--bg2"] || v["--bg"] || "#080b12",
+    "--bg-elevated": v["--bg2"] || v["--panel"] || "#0c111b",
+    "--text-dim": v["--muted"] || "#929ba8",
+    "--accent-dim": v["--accent"] || "#ff334f",
+    "--border-glow": v["--accent"] || "#ff334f",
+    "--glow": "0 0 10px " + (v["--glow-red"] || "rgba(255,51,79,.28)") + ", 0 0 24px " + (v["--glow-blue"] || "rgba(40,107,255,.18)"),
+    "--glow-strong": "0 0 14px " + (v["--glow-red"] || "rgba(255,51,79,.4)") + ", 0 0 34px " + (v["--glow-blue"] || "rgba(40,107,255,.24)")
+  };
+  Object.entries(aliases).forEach(([k, value]) => root.style.setProperty(k, value));
+  root.dataset.n3xnTheme = id;
+  try { localStorage.setItem("n3xn_app_theme", id); } catch (_) {}
   try {
-    localStorage.setItem("n3xn_app_theme", id);
-  } catch (_) {}
-  try {
-    if (window.monaco && t.monaco) {
-      // ensure custom themes registered by settings
-      window.monaco.editor.setTheme(t.monaco);
-    }
+    if (window.monaco && t.monaco) window.monaco.editor.setTheme(t.monaco);
   } catch (_) {}
   return t;
 }
 
 export function loadSavedAppTheme() {
-  let id = "n3xn-dark";
-  try {
-    id = localStorage.getItem("n3xn_app_theme") || id;
-  } catch (_) {}
+  let id = "crt-phosphor";
+  try { id = localStorage.getItem("n3xn_app_theme") || id; } catch (_) {}
   return applyAppTheme(id);
 }
 

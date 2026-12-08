@@ -269,6 +269,19 @@ export function renderSettingsUI(root) {
     if (opfsStatus) opfsStatus.textContent = "Storage status unavailable";
   });
 
+  if (opfsStatus) {
+    window.addEventListener("n3xn-storage-progress", (event) => {
+      const p = event.detail || {};
+      const mb = (Number(p.completed || 0) / 1048576).toFixed(1);
+      const total = (Number(p.total || 0) / 1048576).toFixed(1);
+      opfsStatus.textContent = p.phase === "saved"
+        ? "Last file saved: " + p.path + " · " + total + " MiB"
+        : p.phase === "error"
+          ? "Storage write failed: " + p.path
+          : "Compressing + encrypting " + p.path + " · " + mb + " / " + total + " MiB (" + (p.percent || 0) + "%)";
+    });
+  }
+
   const sel = root.querySelector("#compress-level");
   Object.entries(LEVELS).forEach(([k, v]) => {
     const o = document.createElement("option");

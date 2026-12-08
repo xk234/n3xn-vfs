@@ -716,12 +716,34 @@ async function downloadPath(path) {
       a.download = (path.split("/").pop() || "export") + ".zip";
       a.click();
     } else {
-      const f = await fs.readFile(path);
-      const blob = new Blob([f.content], { type: f.mime || "application/octet-stream" });
+      const file = await fs.readFileStream(path);
+      const name = path.split("/").pop();
+      // Prefer a direct stream to the user's chosen destination for large files.
+      if (file && typeof window.showSaveFilePicker === "function") {
+        try {
+          const handle = await window.showSaveFilePicker({ suggestedName: name });
+          const writable = await handle.createWritable();
+          await file.stream.pipeTo(writable);
+          setStatus("Saved " + name + " from OPFS stream");
+          return;
+        } catch (pickerError) {
+          if (pickerError && pickerError.name === "AbortError") return;
+        }
+      }
+      // Fallback for browsers without the File System Access API.
+      const chunks = [];
+      const reader = file.stream.getReader();
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        chunks.push(part.value);
+      }
+      const blob = new Blob(chunks, { type: file.mime || "application/octet-stream" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = path.split("/").pop();
+      a.download = name;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
   } catch (e) {
     setStatus("Download error: " + e.message);

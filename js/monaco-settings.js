@@ -192,13 +192,13 @@ export function defineExtraThemes() {
           { token: "number", foreground: "bd93f9" },
         ],
         colors: {
-          "editor.background": "#0d111e",
-          "editor.foreground": "#e2e8f0",
-          "editor.lineHighlightBackground": "#1e293b80",
-          "editorCursor.foreground": "#00f3ff",
-          "editor.selectionBackground": "#00f3ff33",
+          "editor.background": "#080b12",
+          "editor.foreground": "#f2f4f8",
+          "editor.lineHighlightBackground": "#252d3a80",
+          "editorCursor.foreground": "#ff334f",
+          "editor.selectionBackground": "#ff334f33",
           "editorLineNumber.foreground": "#334155",
-          "editorLineNumber.activeForeground": "#00f3ff",
+          "editorLineNumber.activeForeground": "#ff334f",
         },
       },
     ],
@@ -271,7 +271,7 @@ function builtInPresets() {
       theme: "cyberpunk",
       fontSize: 14,
       mouseCursorMonaco: "neon",
-      caretColorMonaco: "#00f3ff",
+      caretColorMonaco: "#ff334f",
       caretAnimEnabled: true,
       experimentalTransitions: true,
     },
@@ -480,7 +480,7 @@ export function applyUiChromeCss(settings) {
     document.head.appendChild(el);
   }
 
-  const br = `${s.uiBorderWidth || "1px"} ${s.uiBorderStyle || "solid"} ${s.uiBorderColor || "#1e293b"}`;
+  const br = `${s.uiBorderWidth || "1px"} ${s.uiBorderStyle || "solid"} ${s.uiBorderColor || "#252d3a"}`;
   const radius = s.uiBorderRadius || "6px";
   const clip = s.uiBackgroundClip || "border-box";
 
@@ -671,7 +671,7 @@ export function closeSettingsDrawer() {
 }
 
 function fieldStyle() {
-  return "width:100%;margin-bottom:10px;background:#05070f;border:1px solid #1e293b;color:#eee;padding:6px;box-sizing:border-box";
+  return "width:100%;margin-bottom:10px;background:#05070f;border:1px solid #252d3a;color:#eee;padding:6px;box-sizing:border-box";
 }
 
 function ensurePanel() {
@@ -686,10 +686,10 @@ function ensurePanel() {
     .join("");
 
   panel.innerHTML = `
-    <div style="width:360px;max-width:100%;height:100%;background:#0d111e;border-left:1px solid #1e293b;
-      display:flex;flex-direction:column;font-size:12px;color:#e2e8f0;overflow:hidden">
-      <div style="padding:12px 14px;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center">
-        <strong style="color:#00f3ff">Monaco & Cursor Settings</strong>
+    <div style="width:360px;max-width:100%;height:100%;background:#080b12;border-left:1px solid #252d3a;
+      display:flex;flex-direction:column;font-size:12px;color:#f2f4f8;overflow:hidden">
+      <div style="padding:12px 14px;border-bottom:1px solid #252d3a;display:flex;justify-content:space-between;align-items:center">
+        <strong style="color:#ff334f">Monaco & Cursor Settings</strong>
         <button type="button" id="ms-close" style="background:none;border:none;color:#aaa;font-size:18px;cursor:pointer">×</button>
       </div>
       <div style="flex:1;overflow-y:auto;padding:12px 14px">
@@ -699,7 +699,7 @@ function ensurePanel() {
           <option value="file">This file only → IndexedDB</option>
         </select>
 
-        <div style="color:#00f3ff;font-weight:600;margin:8px 0 6px">Editor</div>
+        <div style="color:#ff334f;font-weight:600;margin:8px 0 6px">Editor</div>
         <label style="color:#888">Theme</label>
         <select id="ms-theme" style="${fs}"></select>
         <label style="color:#888">Font size</label>
@@ -715,7 +715,7 @@ function ensurePanel() {
         <label style="color:#888">Tab size</label>
         <input id="ms-tabsize" type="number" min="1" max="8" style="${fs}" />
 
-        <div style="color:#00f3ff;font-weight:600;margin:12px 0 6px">Monaco text caret</div>
+        <div style="color:#ff334f;font-weight:600;margin:12px 0 6px">Monaco text caret</div>
         <label style="color:#888">Caret blink</label>
         <select id="ms-cursor-blink" style="${fs}">
           <option value="blink">blink</option>
@@ -749,14 +749,14 @@ function ensurePanel() {
         <label style="color:#888"><input type="checkbox" id="ms-pixel-caret" /> Pixelated caret (crisp block edges)</label>
         <label style="color:#888"><input type="checkbox" id="ms-pixel-cursor" /> Pixelated mouse cursor rendering</label>
 
-        <div style="color:#00f3ff;font-weight:600;margin:12px 0 6px">Multi-frame caret animation</div>
+        <div style="color:#ff334f;font-weight:600;margin:12px 0 6px">Multi-frame caret animation</div>
         <label style="color:#888"><input type="checkbox" id="ms-caret-anim" /> Enable frame animation</label>
         <label style="color:#888">Duration (ms)</label>
         <input id="ms-caret-anim-ms" type="number" min="100" max="5000" style="${fs}" />
         <label style="color:#888">Frames JSON (color, scaleY, opacity)</label>
         <textarea id="ms-caret-frames" rows="5" style="${fs};font-family:monospace;font-size:11px"></textarea>
 
-        <div style="color:#00f3ff;font-weight:600;margin:12px 0 6px">Mouse cursor (CSS)</div>
+        <div style="color:#ff334f;font-weight:600;margin:12px 0 6px">Mouse cursor (CSS)</div>
         <p style="color:#666;margin:0 0 8px;font-size:11px">Monaco, terminal, and UI buttons use separate cursors.</p>
         <label style="color:#888">Monaco editor</label>
         <select id="ms-mouse-monaco" style="${fs}">${cursorOpts}</select>
@@ -767,7 +767,7 @@ function ensurePanel() {
         <label style="color:#888">Custom cursor URL (when preset = custom)</label>
         <input id="ms-mouse-custom" type="text" placeholder="https://…/cursor.png or data:…" style="${fs}" />
 
-        <div style="color:#fbbf24;font-weight:600;margin:12px 0 6px">Experimental</div>
+        <div style="color:#ff334f;font-weight:600;margin:12px 0 6px">Experimental</div>
         <label style="color:#888"><input type="checkbox" id="ms-exp-trans" /> CSS transitions on caret / selection / line highlight</label>
         <label style="color:#888">Transition ms</label>
         <input id="ms-trans-ms" type="number" min="0" max="2000" style="${fs}" />
@@ -777,7 +777,7 @@ function ensurePanel() {
         <input id="ms-trans-targets" type="text" style="${fs}" />
 
 
-        <div style="color:#c084fc;font-weight:600;margin:12px 0 6px">Selection &amp; Monaco highlights</div>
+        <div style="color:#286bff;font-weight:600;margin:12px 0 6px">Selection &amp; Monaco highlights</div>
         <label style="color:#888">Page ::selection background</label>
         <input id="ms-ui-sel" type="text" placeholder="rgba(...) or #hex" style="${fs}" />
         <label style="color:#888">::selection text color</label>
@@ -789,7 +789,7 @@ function ensurePanel() {
         <label style="color:#888">Monaco line highlight</label>
         <input id="ms-ui-monaco-line" type="text" style="${fs}" />
 
-        <div style="color:#c084fc;font-weight:600;margin:12px 0 6px">Backgrounds (any CSS: color, gradient, image…)</div>
+        <div style="color:#286bff;font-weight:600;margin:12px 0 6px">Backgrounds (any CSS: color, gradient, image…)</div>
         <label style="color:#888">Page / body</label>
         <input id="ms-ui-bg" type="text" style="${fs}" />
         <label style="color:#888">Panels</label>
@@ -810,7 +810,7 @@ function ensurePanel() {
           <option value="text">text</option>
         </select>
 
-        <div style="color:#c084fc;font-weight:600;margin:12px 0 6px">Color / border</div>
+        <div style="color:#286bff;font-weight:600;margin:12px 0 6px">Color / border</div>
         <label style="color:#888">Text color</label>
         <input id="ms-ui-color" type="text" style="${fs}" />
         <label style="color:#888">Muted color</label>
@@ -830,7 +830,7 @@ function ensurePanel() {
         <label style="color:#888">Border radius</label>
         <input id="ms-ui-radius" type="text" style="${fs}" />
 
-        <div style="color:#c084fc;font-weight:600;margin:12px 0 6px">Shadows / glows (multi-layer CSS ok)</div>
+        <div style="color:#286bff;font-weight:600;margin:12px 0 6px">Shadows / glows (multi-layer CSS ok)</div>
         <label style="color:#888">box-shadow</label>
         <input id="ms-ui-shadow" type="text" style="${fs}" />
         <label style="color:#888">box-shadow :hover</label>
@@ -842,10 +842,10 @@ function ensurePanel() {
         <label style="color:#888">text-shadow :hover</label>
         <input id="ms-ui-tshadow-hover" type="text" style="${fs}" />
 
-        <div style="color:#c084fc;font-weight:600;margin:12px 0 6px">Custom CSS (anything)</div>
+        <div style="color:#286bff;font-weight:600;margin:12px 0 6px">Custom CSS (anything)</div>
         <textarea id="ms-ui-custom" rows="6" placeholder=".btn.primary { ... }" style="${fs};font-family:monospace;font-size:11px"></textarea>
 
-        <div style="color:#00f3ff;font-weight:600;margin:12px 0 6px">Presets</div>
+        <div style="color:#ff334f;font-weight:600;margin:12px 0 6px">Presets</div>
         <select id="ms-preset" style="${fs}"></select>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
           <button type="button" class="btn small" id="ms-load-preset">Load</button>
@@ -853,7 +853,7 @@ function ensurePanel() {
           <button type="button" class="btn small" id="ms-share-preset">Share WSS</button>
         </div>
       </div>
-      <div style="padding:12px;border-top:1px solid #1e293b;display:flex;gap:8px">
+      <div style="padding:12px;border-top:1px solid #252d3a;display:flex;gap:8px">
         <button type="button" class="btn primary" id="ms-apply" style="flex:1">Apply &amp; Save (IndexedDB)</button>
       </div>
     </div>
@@ -902,11 +902,11 @@ async function fillForm() {
   setVal("ms-cursor-blink", s.cursorBlinking || "smooth");
   setVal("ms-cursor-style", s.cursorStyle || "line");
   setVal("ms-cursor-width", s.cursorWidth || 2);
-  setVal("ms-caret-monaco", s.caretColorMonaco || "#00f3ff");
-  setVal("ms-caret-term", s.caretColorTerminal || "#00f3ff");
-  setVal("ms-caret-inputs", s.caretColorInputs || "#c084fc");
+  setVal("ms-caret-monaco", s.caretColorMonaco || "#ff334f");
+  setVal("ms-caret-term", s.caretColorTerminal || "#ff334f");
+  setVal("ms-caret-inputs", s.caretColorInputs || "#286bff");
   setVal("ms-caret-glow", s.caretGlow);
-  setVal("ms-caret-glow-color", s.caretGlowColor || "#00f3ff");
+  setVal("ms-caret-glow-color", s.caretGlowColor || "#ff334f");
   setVal("ms-caret-glow-blur", s.caretGlowBlur ?? 8);
   setVal("ms-pixel-caret", s.pixelatedCaret);
   setVal("ms-pixel-cursor", s.pixelatedCursor);

@@ -1,7 +1,7 @@
 /**
  * n3xn VFS v4.0.0-beta
  */
-export const VERSION = "4.0.0-beta";
+export const VERSION = "4.0.1-beta";
 export const VERSION_LABEL = "v" + VERSION;
 export const CODENAME =
   "CRT phosphor · local plugin host · OPFS primary filesystem";

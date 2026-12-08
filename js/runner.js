@@ -280,7 +280,16 @@ export async function runHtmlWindow(path) {
 
 /* ========== 2. HTML → in-app fullscreen-capable iframe ========== */
 export async function runHtml(path) {
-  const { url } = await createBlobFromPath(path, "text/html");
+  const f = await fs.readFile(path);
+  if (!f) throw new Error("File not found: " + path);
+  let source = f.text();
+  try {
+    const gr = await import("./game-runner.js");
+    source = gr.rewriteCdnImports(source);
+  } catch (error) {
+    console.warn("[n3xn] CDN offline rewrite skipped:", error);
+  }
+  const { url } = createBlobFromText(source, "text/html", "html-offline:" + path);
   showPreview(iframeHtml(url), `HTML · ${path}`, url);
   termPrint(`HTML preview (in-app): ${path}`, "ok");
   return url;

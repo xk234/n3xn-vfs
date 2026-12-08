@@ -332,10 +332,14 @@ export async function loadPresets() {
 export async function getSettingsForPath(path) {
   if (path) {
     try {
-      const fileSet = await db.getMeta(FILE_PREFIX + path);
+      const key = FILE_PREFIX + path;
+      const fileSet = await db.getMeta(key);
       if (fileSet) {
         const merged = { ...DEFAULTS, ...fileSet, _scope: "file" };
-        if (merged.theme === "n3xn-dark") merged.theme = "n3xn-crt";
+        if (merged.theme === "n3xn-dark" && !fileSet._n3xnThemeV4Migrated) {
+          merged.theme = "n3xn-crt";
+          await db.setMeta(key, { ...fileSet, theme: "n3xn-crt", _n3xnThemeV4Migrated: true });
+        }
         return merged;
       }
     } catch {}
@@ -344,7 +348,10 @@ export async function getSettingsForPath(path) {
     const g = await db.getMeta(GLOBAL_KEY);
     if (g) {
       const merged = { ...DEFAULTS, ...g, _scope: "global" };
-      if (merged.theme === "n3xn-dark") merged.theme = "n3xn-crt";
+      if (merged.theme === "n3xn-dark" && !g._n3xnThemeV4Migrated) {
+        merged.theme = "n3xn-crt";
+        await db.setMeta(GLOBAL_KEY, { ...g, theme: "n3xn-crt", _n3xnThemeV4Migrated: true });
+      }
       return merged;
     }
   } catch {}
@@ -658,7 +665,7 @@ export function applySettings(settings) {
 }
 
 export async function saveSettings(settings, { path = null, asGlobal = true } = {}) {
-  const clean = { ...settings };
+  const clean = { ...settings, _n3xnThemeV4Migrated: true };
   delete clean._scope;
   delete clean.name;
   if (asGlobal || !path) {

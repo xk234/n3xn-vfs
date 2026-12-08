@@ -193,6 +193,35 @@
     handle("error", ["Unhandled rejection", r]);
   });
 
+  // Mirror Fetch/XHR completion and main-thread long tasks into Eruda.
+  // Chrome DevTools protocol messages and extension isolated-world logs are not exposed to page JavaScript.
+  if (typeof PerformanceObserver === "function") {
+    try {
+      var networkObserver = new PerformanceObserver(function (list) {
+        list.getEntries().forEach(function (entry) {
+          if (entry.initiatorType !== "fetch" && entry.initiatorType !== "xmlhttprequest") return;
+          try {
+            console.debug("[n3xn network] finished", entry.initiatorType.toUpperCase(), entry.name,
+              Math.round(entry.duration) + "ms",
+              entry.transferSize ? entry.transferSize + " bytes transferred" : "size unavailable");
+          } catch (_) {}
+        });
+      });
+      networkObserver.observe({ type: "resource", buffered: true });
+      window.__n3xnNetworkObserver = networkObserver;
+    } catch (_) {}
+    try {
+      var taskObserver = new PerformanceObserver(function (list) {
+        list.getEntries().forEach(function (entry) {
+          if (entry.duration < 50) return;
+          try { console.warn("[n3xn performance] long task", Math.round(entry.duration) + "ms", entry.name || "main thread"); } catch (_) {}
+        });
+      });
+      taskObserver.observe({ type: "longtask", buffered: true });
+      window.__n3xnLongTaskObserver = taskObserver;
+    } catch (_) {}
+  }
+
   // Forward service-worker diagnostics into the page console, where Eruda can collect them.
   if (navigator.serviceWorker) {
     navigator.serviceWorker.addEventListener("message", function (event) {

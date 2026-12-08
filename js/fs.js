@@ -204,6 +204,15 @@ export async function readFile(path) {
   return db.getFile(path);
 }
 
+/** Streaming read path for large binary/text payloads; avoids materializing all bytes. */
+export async function readFileStream(path) {
+  path = normalize(path);
+  const node = getNode(path);
+  if (!node) throw new Error("No such file: " + path);
+  if (node.type === "dir") throw new Error("Is a directory");
+  return db.getFileStream(path);
+}
+
 export async function remove(path) {
   path = normalize(path);
   if (path === "/") throw new Error("Cannot remove root");

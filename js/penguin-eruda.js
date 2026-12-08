@@ -555,7 +555,7 @@ function installPenguinEruda(doc, openPanel = false) {
               tool: ["console", "elements", "network", "resources", "sources", "info", "snippets"],
               useShadowDom: true,
               autoScale: true,
-              defaults: { displaySize: 100, transparency: 1 },
+              defaults: { theme: "AMOLED", displaySize: 47, transparency: 0.84 },
             });
             win.__penguinErudaInitialized = true;
           }

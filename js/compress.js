@@ -77,7 +77,7 @@ export async function compressForStorage(u8, level) {
   const cfg = LEVELS[lv] || LEVELS.off;
   const input = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8);
 
-  if (!cfg.format || input.length < MIN_BYTES || typeof CompressionStream === "undefined") {
+  if (!cfg.format || input.length < MIN_BYTES || typeof CompressionStream === "undefined" || typeof DecompressionStream === "undefined") {
     return { data: input, compressed: false, algorithm: null, ratio: 1 };
   }
 

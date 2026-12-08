@@ -42,9 +42,9 @@
   },
   "shortcuts": [
     {
-      "name": "n3xn Workspace",
-      "short_name": "Workspace",
-      "description": "Open your n3xn VFS workspace",
+      "name": "Home",
+      "short_name": "Home",
+      "description": "Return to the n3xn home workspace",
       "url": "./",
       "icons": [
         {

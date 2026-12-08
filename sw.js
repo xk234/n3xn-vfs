@@ -1021,28 +1021,19 @@ function isCacheableExternalAsset(req, url) {
 async function offlineExternalAsset(req, event) {
   const cache = await caches.open(OFFLINE_ASSET_CACHE);
   const hit = await cache.match(req);
-  if (hit) {
-    // Stale-while-revalidate: preserve instant/offline use, refresh when online.
-    event.waitUntil((async () => {
-      try {
-        const fresh = await fetch(req);
-        if (!fresh.ok || fresh.headers.get("Cache-Control")?.match(/(?:no-store|private)/i)) return;
-        const length = Number(fresh.headers.get("Content-Length") || 0);
-        if (length > 32 * 1024 * 1024) return;
-        await cache.put(req, fresh.clone());
-      } catch (_) {}
-    })());
-    return hit;
-  }
   try {
     const response = await fetch(req);
     if (response.ok && !response.headers.get("Cache-Control")?.match(/(?:no-store|private)/i)) {
       const length = Number(response.headers.get("Content-Length") || 0);
-      if (length <= 32 * 1024 * 1024) await cache.put(req, response.clone());
+      if (length <= 32 * 1024 * 1024) {
+        try { await cache.put(req, response.clone()); } catch (error) {
+          console.debug("[n3xn sw] External asset cache write skipped:", error);
+        }
+      }
     }
     return response;
   } catch (_) {
-    return new Response("/* n3xn offline asset unavailable: " + url.hostname + " */", {
+    return hit || new Response("/* n3xn offline asset unavailable: " + new URL(req.url).hostname + " */", {
       status: 503,
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Offline-Miss": "1" }
     });

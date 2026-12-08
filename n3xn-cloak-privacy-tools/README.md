@@ -1,60 +1,50 @@
 # n3xn Cloak / Privacy Tools
 
-This folder is the cross-browser capability and app-shell foundation for n3xn.
+This folder contains n3xn's device-capability, privacy-diagnostic, VFS-frame,
+and installed-app shell helpers.
 
-The name is retained for project continuity, but these modules provide honest
-app-mode detection, privacy diagnostics, and robust VFS frame helpers. They do
-not disguise n3xn as another site, interfere with browser/device-management
-controls, or promise that a session is unobservable.
+The PenguinProxy-style shell is a presentation and frame architecture. It
+keeps n3xn branding, mirrors the real n3xn document title and favicon, and
+does not impersonate another site or bypass browser/device-management
+controls.
 
 ## Modules
 
 - `device-support.js` — browser/platform hints and feature detection for OPFS,
   IndexedDB, service workers, File System Access, input modes, display modes,
   WebCrypto, WebGL2, and related APIs.
-- `app-mode.js` — real display-mode detection via `matchMedia`, with the
-  `navigator.standalone` compatibility fallback used by iOS Safari.
+- `app-mode.js` — browser-reported display-mode detection via `matchMedia`,
+  with the `navigator.standalone` compatibility fallback for iOS Safari.
 - `privacy-tools.js` — privacy signal reporting and URL redaction for logs.
 - `shell-frame.js` — reusable iframe construction and same-origin metadata
-  inspection for n3xn VFS previews.
-- `cloak-shell.js` — PenguinProxy-style nested blob-top shell for installed app
-  mode, with live title/favicon synchronization from the real HTTPS app frame.
+  inspection for n3xn's own VFS previews.
+- `cloak-shell.js` — installed-app-only PenguinProxy-style shell. It turns the
+  top-level document into a `blob:` shell, recreates the nested same-origin
+  iframe structure, and synchronizes the real HTTPS app title and favicon.
 - `index.js` — aggregate exports.
 
-## Example
+## Startup behavior
 
-```js
-import {
-  getDeviceSupport,
-  getAppMode,
-  getPrivacyStatus,
-  activatePenguinStyleCloakShell,
-  cloakShellResult,
-  createVfsFrame
-} from "./n3xn-cloak-privacy-tools/index.js";
+The main `index.html` loads `cloak-shell.js` before the application bootstrap.
+In browser-reported installed/app display modes, the HTTPS entry document is
+replaced by a blob URL. The real HTTPS n3xn application then runs in the
+innermost frame. The embedded app is still served from the n3xn HTTPS origin,
+so its relative assets, service worker, OPFS, and IndexedDB continue to use
+that origin.
 
-const [device, appMode] = await Promise.all([
-  getDeviceSupport(),
-  Promise.resolve(getAppMode())
-]);
+The shell mirrors the embedded n3xn document's current title and favicon,
+including changes observed after the page loads. Cross-origin documents are
+not read.
 
-console.log({ device, appMode, privacy: getPrivacyStatus() });
-// cloakShellResult is evaluated on import and activates the blob shell only in installed app mode.
-console.log("Cloak shell:", cloakShellResult);
-const frame = createVfsFrame({ src: URL.createObjectURL(new Blob(["<h1>Hello</h1>"], {
-  type: "text/html"
-})) });
-document.querySelector("#preview").replaceChildren(frame);
-```
+## Compatibility and boundaries
 
-## Compatibility policy
-
-- Capability detection wins over OS-name assumptions.
-- Platform identification is a hint, never a security boundary.
-- Unsupported features remain false/unknown; no fake support flags.
-- Browser-only and installed-app modes remain distinct. The blob shell activates
-  only when the browser reports an installed-like display mode and only from an
-  HTTPS top-level entry document.
-- Cross-origin iframe metadata is not assumed to be readable. The cloak shell
-  mirrors metadata only from its same-origin n3xn application frame.
-- Wisp remains outside this module and is not a general-purpose proxy.
+- The shell activates only from an HTTPS top-level document in an
+  installed-like display mode.
+- Ordinary browser tabs remain on the normal HTTPS app entry point.
+- Nested app frames do not launch another shell.
+- Same-origin framing preserves n3xn's storage origin; it does not create
+  separate storage silos.
+- Cross-origin iframe metadata is not assumed to be readable.
+- Wisp remains separate from the shell and is not a shell dependency.
+- The shell does not include anti-close, anti-monitoring, webdriver-spoofing,
+  or content-removal scripts.

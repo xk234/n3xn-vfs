@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.2-beta — early Eruda capture + mandatory offline debugger bundle */
-const SHELL = "n3xn-shell-v4-0-2";
+/* n3xn VFS SW v4.0.3-beta — early Eruda capture + mandatory offline debugger bundle */
+const SHELL = "n3xn-shell-v4-0-3";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
@@ -10,6 +10,25 @@ const CDN_PREFIX = "/__cdn__/";
 const CDN = "https://cdn.jsdelivr.net/";
 const ERUDA_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
 const VER = "monaco-editor@0.52.0";
+
+// Relay service-worker diagnostics into each controlled page so Eruda can display them.
+(function installN3xnSwLogRelay() {
+  const native = {};
+  for (const level of ["log", "info", "warn", "error", "debug"]) {
+    native[level] = console[level].bind(console);
+    console[level] = (...args) => {
+      try {
+        self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+          for (const client of clients) client.postMessage({ type: "N3XN_SW_LOG", level, args: args.map((value) => {
+            try { return value instanceof Error ? { name: value.name, message: value.message, stack: value.stack } : typeof value === "object" ? JSON.parse(JSON.stringify(value)) : value; }
+            catch (_) { return String(value); }
+          }) });
+        });
+      } catch (_) {}
+      native[level](...args);
+    };
+  }
+})();
 const PY_VER = "v0.26.2";
 const PY_CDN = "https://cdn.jsdelivr.net/pyodide/" + PY_VER + "/full/";
 const VORTEX_GITHUB_URL =

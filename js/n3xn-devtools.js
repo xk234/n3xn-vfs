@@ -77,14 +77,27 @@ export async function getStandaloneScriptSource() {
   throw new Error("Could not load standalone DevTools script");
 }
 
+const PENGUIN_ERUDA_SRC = new URL("./penguin-eruda.js", import.meta.url).href;
+
+// Eruda is a baseline runtime tool, not an opt-in n3xn DevTools preference.
+// Inject it into every generated HTML document, including user-created VFS files.
+function injectPenguinEruda(html) {
+  let out = String(html || "");
+  if (/data-penguin-eruda(?:\\s|=|>)/i.test(out)) return out;
+  const tag = `<script src="${PENGUIN_ERUDA_SRC}" data-penguin-eruda="1" defer></script>\\n`;
+  if (/<\\/head>/i.test(out)) out = out.replace(/<\\/head>/i, tag + "</head>");
+  else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, (match) => match + "\\n" + tag);
+  else out = tag + out;
+  return out;
+}
+
 export function injectIntoHtml(html, meta = {}) {
+  const s = injectPenguinEruda(html);
+  let enableN3xnDevtools = false;
   try {
-    if (localStorage.getItem("n3xn_devtools_in_runners") !== "1") return String(html || "");
-  } catch (_) {
-    return String(html || "");
-  }
-  const s = String(html || "");
-  if (/data-n3xn-devtools=/.test(s)) return s;
+    enableN3xnDevtools = localStorage.getItem("n3xn_devtools_in_runners") === "1";
+  } catch (_) {}
+  if (!enableN3xnDevtools || /data-n3xn-devtools=/.test(s)) return s;
   const headBits = `
 <link rel="stylesheet" href="${CSS_SRC}" data-n3xn-devtools="css"
   onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.css'"/>

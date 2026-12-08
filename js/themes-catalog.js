@@ -822,8 +822,11 @@ export function loadSavedAppTheme() {
   let id = "crt-phosphor";
   try {
     id = localStorage.getItem("n3xn_app_theme") || id;
-    // v3's n3xn-dark was the stock theme, not an explicit user selection.
-    if (id === "n3xn-dark") id = "crt-phosphor";
+    // Migrate the old v3 stock theme exactly once; later explicit user choices persist.
+    if (localStorage.getItem("n3xn_theme_v4_migrated") !== "1") {
+      if (id === "n3xn-dark") id = "crt-phosphor";
+      localStorage.setItem("n3xn_theme_v4_migrated", "1");
+    }
   } catch (_) {}
   return applyAppTheme(id);
 }

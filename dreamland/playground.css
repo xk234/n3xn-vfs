@@ -44,3 +44,6 @@
   white-space: pre-wrap;
   opacity: 0.9;
 }
+
+/* Shared n3xn account theme (Monaco remains independently themed). */
+body{background:var(--bg)!important;color:var(--text)!important}.topbar,.sidebar,.console-bar{background:var(--panel)!important;color:var(--text)!important;border-color:var(--border)!important}.file-item{color:var(--muted)!important}.file-item.active{background:var(--bg2)!important;color:var(--accent)!important}.preview-pane{background:var(--bg2)!important}.badge{background:var(--bg2)!important;color:var(--accent)!important}button.primary{background:var(--accent)!important;color:var(--bg)!important;border-color:var(--accent)!important}

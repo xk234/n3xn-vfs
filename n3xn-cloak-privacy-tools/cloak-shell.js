@@ -3,7 +3,7 @@
  *
  * In browser-reported installed display modes, the HTTPS entry document
  * becomes a blob: top-level shell. The original HTTPS n3xn URL is loaded
- * through two same-origin nested frame layers so the app, service worker,
+ * through the same nested-frame layers used by the PenguinProxy pop-out shell so the app, service worker,
  * OPFS, IndexedDB, and its real origin remain intact.
  *
  * This ports the shell/framing and live title/favicon synchronization only.
@@ -143,7 +143,8 @@ export function activatePenguinStyleCloakShell({
 
   const fallbackIcon = new URL("/icons/icon-192.png", location.origin).href;
   const wrapper = buildWrapperDocument(appUrl, fallbackIcon);
-  const wrapperAttribute = escapeAttribute(wrapper);
+  const nestedWrapper = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-wrapper{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head><body><iframe id="n3xn-wrapper" title="n3xn nested wrapper" srcdoc="${escapeAttribute(wrapper)}" sandbox="${escapeAttribute(SANDBOX)}" allow="${escapeAttribute(ALLOW)}" allowfullscreen referrerpolicy="no-referrer" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe></body></html>`;
+  const wrapperAttribute = escapeAttribute(nestedWrapper);
   const shellHtml = `<!doctype html>
 <html lang="en">
 <head>

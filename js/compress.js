@@ -115,6 +115,9 @@ export async function decompressFromStorage(u8) {
     const fmt = input[4] === 2 ? "gzip" : "deflate";
     return await transform(input.subarray(8), DecompressionStream, fmt);
   } catch (e) {
+    if (typeof input !== "undefined" && isCompressedBlob(input)) {
+      throw new Error("Compressed n3xn storage payload could not be decompressed: " + (e.message || e));
+    }
     console.warn("[n3xn decompress] pass-through raw:", e);
     try {
       return u8 instanceof Uint8Array ? u8 : new Uint8Array(u8);

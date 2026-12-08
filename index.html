@@ -39,7 +39,6 @@
     })();
   </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script type="module" src="./n3xn-cloak-privacy-tools/cloak-shell.js"></script>
 </head>
 <body>
   <div id="auth-screen" class="screen">
@@ -261,15 +260,17 @@
   <script type="module">
     import { getDeviceSupport } from "./n3xn-cloak-privacy-tools/device-support.js";
     import { getAppMode } from "./n3xn-cloak-privacy-tools/app-mode.js";
-    import { cloakShellResult } from "./n3xn-cloak-privacy-tools/cloak-shell.js";
+    import { launchBlobTopShell, isBlobShellFrame } from "./n3xn-cloak-privacy-tools/blob-shell.js";
 
     const appMode = getAppMode();
     window.n3xnAppMode = appMode;
-    if (!cloakShellResult.activated) {
+    const insideShell = isBlobShellFrame();
+    if (!insideShell && launchBlobTopShell({ appMode })) {
+      // Navigation to the blob-top shell has started; boot the app in its HTTPS frame.
+    } else {
       try { window.n3xnDeviceSupport = await getDeviceSupport(); }
       catch (error) { console.warn("[n3xn] device diagnostics unavailable:", error); }
       import("./js/app.js").catch((error) => console.error("[n3xn] app startup failed:", error));
-      import("./js/app-window-notice.js").catch((error) => console.warn("[n3xn] app-mode notice unavailable:", error));
     }
   </script>
 

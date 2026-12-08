@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.6-beta — early Eruda capture + mandatory offline debugger bundle */
-const SHELL = "n3xn-shell-v4-0-6";
+const SHELL = "n3xn-shell-v4-0-7";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
@@ -66,6 +66,7 @@ const SHELL_URLS = [
   "./n3xn-cloak-privacy-tools/app-mode.js",
   "./n3xn-cloak-privacy-tools/privacy-tools.js",
   "./n3xn-cloak-privacy-tools/shell-frame.js",
+  "./n3xn-cloak-privacy-tools/cloak-shell.js",
   "./n3xn-cloak-privacy-tools/index.js",
   "./explorer/index.html",
   "./V0RT3X_chat.html",

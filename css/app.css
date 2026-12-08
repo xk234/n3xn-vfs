@@ -514,6 +514,7 @@
 
 .terminal-panel.collapsed {
   height: 32px;
+  min-height: 32px;
 }
 
 .terminal-panel.collapsed .terminal-output,

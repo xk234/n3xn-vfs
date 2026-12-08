@@ -1,3 +1,59 @@
+/* Capture page diagnostics from the first possible moment and replay them into Eruda. */
+(function installN3xnDiagnosticCapture(win) {
+  if (!win || win.__n3xnDiagnosticCapture) return;
+  const consoleObject = win.console;
+  const methods = ["log","info","warn","error","debug","trace","dir","dirxml","table","assert","group","groupCollapsed","groupEnd","count","countReset","time","timeEnd","timeLog","clear"];
+  const originals = {};
+  const queue = [];
+  let active = true;
+  const push = (level, args) => { if (active) try { queue.push({ level, args: Array.from(args || []), time: Date.now() }); } catch (_) {} };
+  methods.forEach((name) => {
+    try {
+      const original = consoleObject[name];
+      if (typeof original !== "function") return;
+      originals[name] = original.bind(consoleObject);
+      consoleObject[name] = function (...args) {
+        if (name === "assert" && args[0]) return;
+        push(name, name === "assert" ? args.slice(1) : args);
+      };
+    } catch (_) {}
+  });
+  const onError = (event) => {
+    if (event && event.target && event.target !== win) {
+      const target = event.target;
+      push("error", ["Resource load failed:", target.src || target.href || target.outerHTML || target.nodeName]);
+      return;
+    }
+    push("error", [event && (event.error || event.message) || "Unknown window error", event && event.filename, event && event.lineno, event && event.colno]);
+  };
+  const onRejection = (event) => push("error", ["Unhandled promise rejection:", event && event.reason]);
+  const onCsp = (event) => push("warn", ["Content Security Policy:", event.violatedDirective, event.blockedURI, event.sourceFile, event.lineNumber]);
+  win.addEventListener("error", onError, true);
+  win.addEventListener("unhandledrejection", onRejection);
+  win.addEventListener("securitypolicyviolation", onCsp);
+  win.__n3xnDiagnosticCapture = {
+    queue,
+    flush() {
+      active = false;
+      methods.forEach((name) => { try { if (originals[name]) consoleObject[name] = originals[name]; } catch (_) {} });
+      queue.splice(0).forEach((entry) => {
+        try { const method = consoleObject[entry.level] || consoleObject.log; if (typeof method === "function") method.apply(consoleObject, entry.args); } catch (_) {}
+      });
+      win.removeEventListener("error", onError, true);
+      win.removeEventListener("unhandledrejection", onRejection);
+      win.removeEventListener("securitypolicyviolation", onCsp);
+    },
+    restoreToNative() {
+      active = false;
+      methods.forEach((name) => { try { if (originals[name]) consoleObject[name] = originals[name]; } catch (_) {} });
+      queue.splice(0).forEach((entry) => { try { if (originals[entry.level]) originals[entry.level].apply(consoleObject, entry.args); } catch (_) {} });
+      win.removeEventListener("error", onError, true);
+      win.removeEventListener("unhandledrejection", onRejection);
+      win.removeEventListener("securitypolicyviolation", onCsp);
+    }
+  };
+})(typeof window !== "undefined" ? window : null);
+
 /* Exact PenguinProxy Eruda customization port (xk234/PenguinProxy script.js). */
 function installPenguinEruda(doc, openPanel = false) {
   try {
@@ -498,13 +554,24 @@ function installPenguinEruda(doc, openPanel = false) {
         observer.observe(root, { childList: true, subtree: true });
       };
 
-      // Capture resource links before Eruda's own click handler. Fetch one
-      // selected resource at a time; browser CORS and proxy rules still apply.
+      // Resource rows open a snapshot of the actual live page. Never refetch
+      // the page or individual resources: that can return stale bytes or fail CORS.
+      const openLivePageSource = () => {
+        const doctype = doc.doctype
+          ? "<!DOCTYPE " + doc.doctype.name +
+            (doc.doctype.publicId ? ' PUBLIC "' + doc.doctype.publicId + '"' : "") +
+            (doc.doctype.systemId ? ' "' + doc.doctype.systemId + '"' : "") + ">"
+          : "";
+        const liveHtml = doctype + (doc.documentElement ? doc.documentElement.outerHTML : "");
+        sources._data = { type: "html", val: liveHtml, url: win.location.href, liveSnapshot: true };
+        sources._render();
+        win.eruda.show("sources");
+      };
       if (resources && resources._$el && resources._$el.get && !resources.__penguinMonacoLinks) {
         const resourceRoot = resources._$el.get(0);
         if (resourceRoot) {
           resources.__penguinMonacoLinks = true;
-          resourceRoot.addEventListener("click", async (event) => {
+          resourceRoot.addEventListener("click", (event) => {
             const link = event.target && event.target.closest
               ? event.target.closest(".eruda-js-link,.eruda-css-link")
               : null;
@@ -512,30 +579,7 @@ function installPenguinEruda(doc, openPanel = false) {
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
-            const url = link.href || link.getAttribute("href");
-            const type = link.classList.contains("eruda-css-link") ? "css" : "js";
-            const previousText = link.textContent;
-            link.textContent = "Loading source…";
-            try {
-              const response = await win.fetch(url, { credentials: "include" });
-              if (!response.ok) throw new Error("HTTP " + response.status + " " + response.statusText);
-              const sourceText = await response.text();
-              sources._data = { type, val: sourceText, url: response.url || url };
-              sources._render();
-              win.eruda.show("sources");
-            } catch (error) {
-              sources._data = {
-                type: "raw",
-                val: "Unable to read this resource in the page context.\n\nURL: " + url +
-                  "\n\nReason: " + (error && error.message ? error.message : error) +
-                  "\n\nThe browser's same-origin/CORS policy or the proxy may be blocking access. Monaco cannot bypass that restriction.",
-                url
-              };
-              sources._render();
-              win.eruda.show("sources");
-            } finally {
-              if (link.isConnected) link.textContent = previousText;
-            }
+            openLivePageSource();
           }, true);
         }
       }
@@ -558,7 +602,22 @@ function installPenguinEruda(doc, openPanel = false) {
               defaults: { theme: "AMOLED", displaySize: 47, transparency: 0.84 },
             });
             win.__penguinErudaInitialized = true;
+            const consoleTool = win.eruda.get && win.eruda.get("console");
+            if (consoleTool && consoleTool.config && consoleTool.config.set) {
+              const consoleDefaults = {
+                asyncRender: true, jsExecution: true, catchGlobalErr: true,
+                overrideConsole: true, displayIfErr: false, displayExtraInfo: true,
+                displayUnenumerable: true, displayGetterVal: true,
+                lazyEvaluation: true, maxLogNum: "infinite"
+              };
+              Object.keys(consoleDefaults).forEach((key) => consoleTool.config.set(key, consoleDefaults[key]));
+            }
+            const elementsTool = win.eruda.get && win.eruda.get("elements");
+            if (elementsTool && elementsTool.config && elementsTool.config.set) {
+              elementsTool.config.set("overrideEventTarget", true);
+            }
           }
+          if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.flush();
           // Deliberately do NOT call eruda.show(): the floating entry button
           // is the only control that should open the panel.
           installMonacoInConsole();

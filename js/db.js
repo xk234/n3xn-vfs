@@ -13,6 +13,93 @@ let db = null;
 let currentUser = null;
 let currentPassword = null;
 
+function encodeOpfsSegment(value) {
+  return encodeURIComponent(String(value)).replace(/\./g, "%2E");
+}
+
+async function opfsFileHandle(path, create = false) {
+  if (!navigator.storage || typeof navigator.storage.getDirectory !== "function") {
+    throw new Error("OPFS is not supported in this browser");
+  }
+  const parts = String(path).split("/").filter(Boolean);
+  if (!parts.length || parts.some((part) => part === "." || part === "..")) {
+    throw new Error("Invalid OPFS file path");
+  }
+  const root = await navigator.storage.getDirectory();
+  let dir = await root.getDirectoryHandle("n3xn-vfs", { create: true });
+  dir = await dir.getDirectoryHandle("accounts", { create: true });
+  dir = await dir.getDirectoryHandle(encodeOpfsSegment(currentUser), { create: true });
+  for (const part of parts.slice(0, -1)) {
+    dir = await dir.getDirectoryHandle(encodeOpfsSegment(part), { create });
+  }
+  return dir.getFileHandle(encodeOpfsSegment(parts[parts.length - 1]), { create });
+}
+
+async function writeEncryptedToOPFS(path, bytes) {
+  const handle = await opfsFileHandle(path, true);
+  const writable = await handle.createWritable({ keepExistingData: false });
+  try {
+    await writable.write(bytes);
+    await writable.close();
+  } catch (error) {
+    try { await writable.abort(); } catch (_) {}
+    throw error;
+  }
+}
+
+async function readEncryptedFromOPFS(path) {
+  const handle = await opfsFileHandle(path, false);
+  const file = await handle.getFile();
+  return new Uint8Array(await file.arrayBuffer());
+}
+
+async function removeFromOPFS(path) {
+  const parts = String(path).split("/").filter(Boolean);
+  if (!parts.length) return;
+  const root = await navigator.storage.getDirectory();
+  let dir = await root.getDirectoryHandle("n3xn-vfs");
+  dir = await dir.getDirectoryHandle("accounts");
+  dir = await dir.getDirectoryHandle(encodeOpfsSegment(currentUser));
+  for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(encodeOpfsSegment(part));
+  await dir.removeEntry(encodeOpfsSegment(parts[parts.length - 1]));
+}
+
+function getAllFileRecords() {
+  if (!db) return Promise.reject(new Error("Not logged in"));
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE_FILES, "readonly").objectStore(STORE_FILES).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function putFileRecord(record) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_FILES, "readwrite");
+    tx.objectStore(STORE_FILES).put(record);
+    tx.oncomplete = () => resolve(record);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/* Move legacy encrypted IndexedDB payloads to OPFS without decrypting or
+   changing their AES-GCM format. The IDB record remains as a small index. */
+async function migrateLegacyFilesToOPFS() {
+  if (!navigator.storage?.getDirectory) return { migrated: 0, skipped: true };
+  const records = await getAllFileRecords();
+  let migrated = 0;
+  for (const record of records) {
+    if (!record || !record.data) continue;
+    const encrypted = fromBase64(record.data);
+    await writeEncryptedToOPFS(record.path, encrypted);
+    const next = { ...record, storage: "opfs" };
+    delete next.data;
+    await putFileRecord(next);
+    migrated++;
+  }
+  return { migrated, skipped: false };
+}
+
 export function getCurrentUser() {
   return currentUser;
 }
@@ -88,6 +175,15 @@ export async function login(username, password) {
   db = await openDB(username);
   currentUser = username;
   currentPassword = password;
+  // OPFS is the primary encrypted file payload store. Migrate old IDB records
+  // in place after authentication; retain the old record if migration fails.
+  try {
+    const migration = await migrateLegacyFilesToOPFS();
+    if (typeof window !== "undefined") window.__n3xnStorageMigration = migration;
+  } catch (error) {
+    console.warn("[n3xn] OPFS migration deferred; legacy encrypted records remain safe", error);
+    if (typeof window !== "undefined") window.__n3xnStorageMigration = { migrated: 0, error: String(error) };
+  }
   return true;
 }
 
@@ -119,51 +215,60 @@ export async function putFile(path, content, meta = {}) {
   const encrypted = await encrypt(data, currentPassword);
   const record = {
     path,
-    data: toBase64(encrypted),
     size: data.length,
     mime: meta.mime || guessMime(path),
     modified: Date.now(),
     ...meta,
+    storage: "opfs"
   };
 
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_FILES, "readwrite");
-    tx.objectStore(STORE_FILES).put(record);
-    tx.oncomplete = () => resolve(record);
-    tx.onerror = () => reject(tx.error);
-  });
+  if (navigator.storage?.getDirectory) {
+    try {
+      await writeEncryptedToOPFS(path, encrypted);
+      await putFileRecord(record);
+      return record;
+    } catch (error) {
+      console.warn("[n3xn] OPFS write failed; preserving file in IndexedDB fallback", error);
+    }
+  }
+  // Compatibility fallback for browsers without OPFS or when quota is exhausted.
+  const legacyRecord = { ...record, storage: "idb-fallback", data: toBase64(encrypted) };
+  await putFileRecord(legacyRecord);
+  return legacyRecord;
 }
 
 export async function getFile(path) {
   if (!db || !currentPassword) throw new Error("Not logged in");
 
-  return new Promise(async (resolve, reject) => {
+  const records = await new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_FILES, "readonly");
     const req = tx.objectStore(STORE_FILES).get(path);
-    req.onsuccess = async () => {
-      const record = req.result;
-      if (!record) {
-        resolve(null);
-        return;
-      }
-      try {
-        const encrypted = fromBase64(record.data);
-        const plain = await decrypt(encrypted, currentPassword);
-        resolve({
-          ...record,
-          content: plain,
-          text: () => new TextDecoder().decode(plain),
-        });
-      } catch (e) {
-        reject(new Error("Decryption failed — wrong password or corrupted data"));
-      }
-    };
+    req.onsuccess = () => resolve(req.result || null);
     req.onerror = () => reject(req.error);
   });
+  if (!records) return null;
+  try {
+    const encrypted = records.data
+      ? fromBase64(records.data)
+      : await readEncryptedFromOPFS(path);
+    const plain = await decrypt(encrypted, currentPassword);
+    return {
+      ...records,
+      content: plain,
+      text: () => new TextDecoder().decode(plain),
+    };
+  } catch (error) {
+    throw new Error("Decryption/read failed — file is missing, corrupted, or the password is invalid: " + (error.message || error));
+  }
 }
 
 export async function deleteFile(path) {
   if (!db) throw new Error("Not logged in");
+  if (navigator.storage?.getDirectory) {
+    try { await removeFromOPFS(path); } catch (error) {
+      if (error && error.name !== "NotFoundError") throw error;
+    }
+  }
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_FILES, "readwrite");
     tx.objectStore(STORE_FILES).delete(path);
@@ -190,6 +295,18 @@ export async function listAllFiles() {
     };
     req.onerror = () => reject(req.error);
   });
+}
+
+export async function getStorageStatus() {
+  let estimate = null;
+  try { estimate = await navigator.storage?.estimate?.(); } catch (_) {}
+  return {
+    primary: "OPFS",
+    supported: !!navigator.storage?.getDirectory,
+    account: currentUser,
+    estimate,
+    migration: typeof window !== "undefined" ? window.__n3xnStorageMigration || null : null
+  };
 }
 
 export async function getMeta(key) {

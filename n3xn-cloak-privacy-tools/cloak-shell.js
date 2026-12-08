@@ -57,9 +57,16 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
   let observer=null;
 
   function setTopChrome(title,iconUrl){
-    try{
+    const message = {
+      type: "n3xn-cloak-chrome",
+      title: String(title || "n3xn VFS"),
+      iconUrl: String(iconUrl || fallback)
+    };
+    // postMessage works even when the optional xd:// document has a distinct origin.
+    try { window.top.postMessage(message, "*"); } catch (_) {}
+    try {
       const topDoc=window.top.document;
-      topDoc.title=String(title||"n3xn VFS");
+      topDoc.title=message.title;
       let icon=topDoc.querySelector("link#n3xn-cloak-icon");
       if(!icon){
         icon=topDoc.createElement("link");
@@ -67,7 +74,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
         icon.rel="icon";
         topDoc.head.appendChild(icon);
       }
-      icon.href=iconUrl||fallback;
+      icon.href=message.iconUrl;
       let shortcut=topDoc.querySelector("link#n3xn-cloak-shortcut-icon");
       if(!shortcut){
         shortcut=topDoc.createElement("link");
@@ -75,7 +82,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
         shortcut.rel="shortcut icon";
         topDoc.head.appendChild(shortcut);
       }
-      shortcut.href=iconUrl||fallback;
+      shortcut.href=message.iconUrl;
     }catch(error){
       console.debug("[n3xn cloak] top-level chrome sync deferred:",error);
     }
@@ -149,21 +156,83 @@ export function activatePenguinStyleCloakShell({
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>n3xn VFS</title>
 <link id="n3xn-cloak-icon" rel="icon" href="${escapeAttribute(fallbackIcon)}">
 <link id="n3xn-cloak-shortcut-icon" rel="shortcut icon" href="${escapeAttribute(fallbackIcon)}">
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
-#n3xn-cloak-layer{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
+#n3xn-xd-shell{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
 </style>
 </head>
 <body>
-<iframe id="n3xn-cloak-layer" title="n3xn shell" srcdoc="${wrapperAttribute}"
+<iframe id="n3xn-xd-shell" title="n3xn XD shell" src="xd://"
  sandbox="${escapeAttribute(SANDBOX)}" allow="${escapeAttribute(ALLOW)}"
  allowfullscreen referrerpolicy="no-referrer"
  style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>
+<script>
+(function(){
+  const shell=document.getElementById("n3xn-xd-shell");
+  const nestedMarkup=${JSON.stringify(nestedWrapper)};
+  let filled=false;
+  let attempts=0;
+  function fill(doc){
+    if(filled)return true;
+    if(!doc||!doc.documentElement)return false;
+    try{
+      doc.open();
+      doc.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-nested{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head><body><iframe id="n3xn-nested" title="n3xn nested shell" sandbox="${escapeAttribute(SANDBOX)}" allow="${escapeAttribute(ALLOW)}" allowfullscreen style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe></body></html>');
+      doc.close();
+      const nested=doc.getElementById("n3xn-nested");
+      if(!nested)return false;
+      nested.srcdoc=nestedMarkup;
+      filled=true;
+      window.__n3xnXDShellSupported=shell.getAttribute("src")==="xd://";
+      window.__n3xnXDShellActive=true;
+      return true;
+    }catch(error){
+      return false;
+    }
+  }
+  function probe(){
+    if(filled)return;
+    attempts++;
+    try{
+      const doc=shell.contentDocument||shell.contentWindow?.document;
+      if(fill(doc))return;
+    }catch(_){}
+    if(attempts<40){setTimeout(probe,25);return;}
+    // Match PenguinProxy: retain xd:// when writable; only recover through
+    // about:blank when the custom-scheme document cannot be gained.
+    if(shell.getAttribute("src")==="xd://"){
+      shell.addEventListener("load",()=>{
+        try{fill(shell.contentDocument||shell.contentWindow?.document);}catch(_){}
+      },{once:true});
+      shell.src="about:blank";
+    }
+  }
+  shell.addEventListener("load",probe);
+  setTimeout(probe,80);
+  window.addEventListener("message",function(event){
+    const data=event.data;
+    if(!data||data.type!=="n3xn-cloak-chrome")return;
+    document.title=String(data.title||"n3xn VFS");
+    let iconUrl="";
+    try{
+      const candidate=new URL(String(data.iconUrl||""),location.href);
+      if(["https:","data:","blob:"].includes(candidate.protocol))iconUrl=candidate.href;
+    }catch(_){}
+    if(iconUrl){
+      for(const id of ["n3xn-cloak-icon","n3xn-cloak-shortcut-icon"]){
+        let icon=document.getElementById(id);
+        if(!icon){icon=document.createElement("link");icon.id=id;icon.rel=id.endsWith("shortcut-icon")?"shortcut icon":"icon";document.head.appendChild(icon);}
+        icon.href=iconUrl;
+      }
+    }
+  });
+})();
+</script>
 </body>
 </html>`;
 

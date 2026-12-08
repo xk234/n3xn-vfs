@@ -1,10 +1,10 @@
 /**
- * n3xn VFS v4.0.5-beta
+ * n3xn VFS v4.0.6-beta
  */
-export const VERSION = "4.0.5-beta";
+export const VERSION = "4.0.6-beta";
 export const VERSION_LABEL = "v" + VERSION;
 export const CODENAME =
-  "CRT phosphor · account themes · modular Theme Studio · OPFS primary filesystem · unified diagnostics · blob-safe CDN offline URLs";
+  "CRT phosphor · account themes · modular Theme Studio · OPFS primary filesystem · unified diagnostics · blob-safe CDN offline URLs · device-aware app shell and privacy tools";
 
 export function applyVersionToDom() {
   document.querySelectorAll(".n3xn-version, #n3xn-version").forEach((el) => {

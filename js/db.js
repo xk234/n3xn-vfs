@@ -159,7 +159,7 @@ async function encryptBlobToOPFS(path, blob, password) {
     if (buffered) await writeChunk(take(buffered));
     await writable.write(new Uint8Array([0, 0, 0, 0]));
     await writable.close();
-    reportStorageProgress(path, blob.size, blob.size, "saved");
+    reportStorageProgress(path, blob.size, blob.size, "written");
   } catch (error) {
     try { await writable.abort(); } catch (_) {}
     reportStorageProgress(path, completed, blob.size, "error");
@@ -448,7 +448,14 @@ export async function putFile(path, content, meta = {}) {
     // Do not silently fall back to a full-memory encryption/IDB write for a
     // large payload if OPFS fails; report the failure instead of freezing.
     await encryptBlobToOPFS(path, streamBlob, currentPassword);
-    await putFileRecord(record);
+    try {
+      await putFileRecord(record);
+    } catch (error) {
+      try { await removeFromOPFS(path); } catch (_) {}
+      reportStorageProgress(path, streamBlob.size, streamBlob.size, "error");
+      throw error;
+    }
+    reportStorageProgress(path, streamBlob.size, streamBlob.size, "saved");
     return record;
   }
 

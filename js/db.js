@@ -148,15 +148,27 @@ async function decryptEncryptedPayload(encrypted, password) {
 
 async function* decryptChunkedStream(stream, password) {
   const reader = stream.getReader();
-  let buffered = new Uint8Array(0);
+  const parts = [];
+  let buffered = 0;
+  let firstOffset = 0;
   async function readExact(length) {
-    while (buffered.length < length) {
+    while (buffered < length) {
       const { value, done } = await reader.read();
       if (done) throw new Error("Unexpected end of encrypted OPFS stream");
-      buffered = concatBytes(buffered, value instanceof Uint8Array ? value : new Uint8Array(value));
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      if (chunk.length) { parts.push(chunk); buffered += chunk.length; }
     }
-    const out = buffered.slice(0, length);
-    buffered = buffered.slice(length);
+    const out = new Uint8Array(length);
+    let written = 0;
+    while (written < length) {
+      const first = parts[0];
+      const count = Math.min(length - written, first.length - firstOffset);
+      out.set(first.subarray(firstOffset, firstOffset + count), written);
+      written += count;
+      firstOffset += count;
+      buffered -= count;
+      if (firstOffset >= first.length) { parts.shift(); firstOffset = 0; }
+    }
     return out;
   }
   try {

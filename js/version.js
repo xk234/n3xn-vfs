@@ -1,10 +1,10 @@
 /**
- * n3xn VFS v3.0.14-beta
+ * n3xn VFS v4.0.0-beta
  */
 export const VERSION = "3.0.14-beta";
 export const VERSION_LABEL = "v" + VERSION;
 export const CODENAME =
-  "Password manager opt-in · PWA-only cloak · auth forms";
+  "CRT phosphor · local plugin host · OPFS primary filesystem";
 
 export function applyVersionToDom() {
   document.querySelectorAll(".n3xn-version, #n3xn-version").forEach((el) => {

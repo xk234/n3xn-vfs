@@ -9,7 +9,11 @@
   "background_color": "#05070f",
   "theme_color": "#000000",
   "lang": "en",
-  "categories": ["developer", "productivity", "utilities"],
+  "categories": [
+    "developer",
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -22,6 +26,44 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    }
+  ],
+  "display_override": [
+    "fullscreen",
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "launch_handler": {
+    "client_mode": [
+      "navigate-existing",
+      "auto"
+    ]
+  },
+  "shortcuts": [
+    {
+      "name": "n3xn Workspace",
+      "short_name": "Workspace",
+      "description": "Open your n3xn VFS workspace",
+      "url": "./"
+    },
+    {
+      "name": "Python Studio",
+      "short_name": "Python",
+      "description": "Open Python WebAssembly Studio",
+      "url": "./python/"
+    },
+    {
+      "name": "Dreamland Studio",
+      "short_name": "Dreamland",
+      "description": "Open Dreamland Studio",
+      "url": "./dreamland/"
+    },
+    {
+      "name": "Settings",
+      "short_name": "Settings",
+      "description": "Manage n3xn settings and themes",
+      "url": "./settings/"
     }
   ]
 }

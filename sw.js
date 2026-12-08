@@ -592,8 +592,13 @@ async function warmExternal() {
 
 async function fetchScramjetOffline(event) {
   const cache = await caches.open(SCRAMJET_CACHE);
-  const hit = await cache.match(event.request);
-  if (hit) return hit;
+  const isGet = event.request.method === "GET";
+  const requestUrl = new URL(event.request.url);
+  const privateRequest = event.request.headers.has("Authorization") || /[?&](?:token|access_token|auth|signature|sig|key)=/i.test(requestUrl.search);
+  if (isGet && !privateRequest) {
+    const hit = await cache.match(event.request);
+    if (hit) return hit;
+  }
   if (!scramjetWorker) return new Response("Scramjet worker bundle unavailable", { status: 503 });
   try {
     await scramjetWorker.loadConfig();
@@ -601,8 +606,9 @@ async function fetchScramjetOffline(event) {
     const response = await scramjetWorker.fetch(event);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
     const cacheControl = response.headers.get("Cache-Control") || "";
-    const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm|application\/json)/i.test(contentType);
-    if (response.status === 200 && cacheableType && !/(?:no-store|private)/i.test(cacheControl)) {
+    const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm)/i.test(contentType);
+    const publicJson = /application\/json/i.test(contentType) && /(?:public|immutable|max-age=)/i.test(cacheControl);
+    if (isGet && !privateRequest && response.status === 200 && (cacheableType || publicJson) && !/(?:no-store|private)/i.test(cacheControl)) {
       try { await cache.put(event.request, response.clone()); } catch (error) {
         console.debug("[n3xn sw] Scramjet response not cacheable:", error);
       }
@@ -619,8 +625,15 @@ async function fetchScramjetOffline(event) {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
   const url = new URL(req.url);
+
+  // Scramjet must receive non-GET requests too (forms and application APIs).
+  if (url.origin === self.location.origin && url.pathname.startsWith(SCRAMJET_PREFIX)) {
+    event.respondWith(fetchScramjetOffline(event));
+    return;
+  }
+
+  if (req.method !== "GET") return;
 
   if (url.origin === self.location.origin && url.href === SCRAMJET_WASM_LOCAL) {
     event.respondWith((async () => {

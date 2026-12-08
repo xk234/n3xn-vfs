@@ -39,6 +39,7 @@
     })();
   </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script type="module" src="./n3xn-cloak-privacy-tools/cloak-shell.js"></script>
 </head>
 <body>
   <div id="auth-screen" class="screen">
@@ -263,7 +264,6 @@
     import { getAppMode } from "./n3xn-cloak-privacy-tools/app-mode.js";
     window.n3xnDeviceSupport = await getDeviceSupport();
     window.n3xnAppMode = getAppMode();
-    import("./js/app-window-notice.js").catch((error) => console.warn("[n3xn] app-mode notice unavailable:", error));
   </script>
 
   <aside id="chat-sidebar" class="chat-sidebar collapsed" aria-label="Chat and voice">

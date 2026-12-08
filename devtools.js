@@ -1,6 +1,11 @@
 (() => {
   "use strict";
 
+  // The host may be requested by the top bar, activity bar, and auto-start
+  // preference. Treat the standalone script as a page-wide singleton.
+  if (window.__n3xnDevtoolsScriptStarted) return;
+  window.__n3xnDevtoolsScriptStarted = true;
+
   /*
    * n3xn DevTools — ChromeOS-style bottom dock
    * + blob URL cloaking

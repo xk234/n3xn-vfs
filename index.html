@@ -258,12 +258,22 @@
     try { applyVersionToDom(); } catch (_) {}
     try { loadSavedAppTheme(); } catch (_) {}
   </script>
-  <script type="module" src="js/app.js"></script>
   <script type="module">
     import { getDeviceSupport } from "./n3xn-cloak-privacy-tools/device-support.js";
     import { getAppMode } from "./n3xn-cloak-privacy-tools/app-mode.js";
-    window.n3xnDeviceSupport = await getDeviceSupport();
-    window.n3xnAppMode = getAppMode();
+    import { launchBlobTopShell, isBlobShellFrame } from "./n3xn-cloak-privacy-tools/blob-shell.js";
+
+    const appMode = getAppMode();
+    window.n3xnAppMode = appMode;
+    const insideShell = isBlobShellFrame();
+    if (!insideShell && appMode.installedLike && launchBlobTopShell({ appMode })) {
+      // The HTTPS app restarts in the innermost frame with the shell guard.
+    } else {
+      try { window.n3xnDeviceSupport = await getDeviceSupport(); }
+      catch (error) { console.warn("[n3xn] device diagnostics unavailable:", error); }
+      import("./js/app.js").catch((error) => console.error("[n3xn] app startup failed:", error));
+      import("./js/app-window-notice.js").catch((error) => console.warn("[n3xn] app-mode notice unavailable:", error));
+    }
   </script>
 
   <aside id="chat-sidebar" class="chat-sidebar collapsed" aria-label="Chat and voice">

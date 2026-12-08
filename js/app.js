@@ -231,6 +231,17 @@ async function bootApp() {
   }
   term.initTerminal();
   await ed.initEditor();
+  try {
+    const pluginHost = await import("./plugin-system.js");
+    await pluginHost.bootLocalPlugins({ fs, editor: ed, terminal: term, app: window });
+    const pluginButton = document.getElementById("btn-plugins");
+    if (pluginButton && !pluginButton.__n3xnBound) {
+      pluginButton.__n3xnBound = true;
+      pluginButton.addEventListener("click", () => pluginHost.openPluginManager(fs));
+    }
+  } catch (error) {
+    console.warn("[n3xn] Plugin host initialization failed", error);
+  }
   await refreshTree();
   window.refreshTree = refreshTree;
   window.__n3xnOpenFile = async (path) => {
@@ -350,7 +361,7 @@ async function refreshTree() {
   if (!root || !root.children) {
     root = { type: "dir", children: {} };
   }
-  const entries = Object.keys(root.children || {});
+  const entries = Object.keys(root.children || {}).filter((name) => name !== ".n3xn");
   if (entries.length === 0) {
     // Try rebuild from IndexedDB in case meta drifted
     try {
@@ -383,6 +394,7 @@ function renderNode(container, node, path, depth) {
 
   for (const [name, child] of entries) {
     if (!child) continue;
+    if (name === ".n3xn" && path === "/") continue; // Internal app/plugin data
     if (name === "collab" && path === "/") continue; // Collab FS only, not VFS
     if (name === ".n3xn-collab" && path === "/") continue; // internal IDB collab cache
     const full = path === "/" ? "/" + name : path + "/" + name;

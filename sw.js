@@ -64,6 +64,7 @@ const SHELL_URLS = [
   "./js/app-window-notice.js",
   "./n3xn-cloak-privacy-tools/device-support.js",
   "./n3xn-cloak-privacy-tools/app-mode.js",
+  "./n3xn-cloak-privacy-tools/blob-shell.js",
   "./n3xn-cloak-privacy-tools/privacy-tools.js",
   "./n3xn-cloak-privacy-tools/shell-frame.js",
   "./n3xn-cloak-privacy-tools/cloak-shell.js",

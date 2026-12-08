@@ -48,3 +48,12 @@ not read.
 - Wisp remains separate from the shell and is not a shell dependency.
 - The shell does not include anti-close, anti-monitoring, webdriver-spoofing,
   or content-removal scripts.
+
+
+## Immersive PWA and XD shell
+
+Installed n3xn launches prefer the `fullscreen` display mode, then fall back to `window-controls-overlay`, `standalone`, and `minimal-ui` according to browser support. The manifest includes launcher shortcuts for Workspace, Python Studio, Dreamland Studio, and Settings, plus a launch handler that prefers reusing an existing app window where supported.
+
+The installed-app shell first navigates to a `blob:` top-level document, then probes PenguinProxy's `xd://` shell by attempting to gain and write its iframe document. If that runtime probe succeeds, the XD document hosts the existing nested srcdoc layers; if it fails, the shell falls back to a writable `about:blank` iframe. The actual n3xn application remains loaded from its HTTPS URL, preserving its service-worker, IndexedDB, and OPFS origin. Title and favicon updates are relayed to the blob top through `postMessage`, so they continue to work even if the XD layer has a distinct origin.
+
+The XD shell is a best-effort browser capability, not a platform-name assumption. Unsupported browsers retain the existing blob/iframe shell. The browser may ignore unsupported manifest display modes or launcher shortcuts. Runtime validation is still required on ChromeOS installed-app windows.

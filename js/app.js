@@ -998,6 +998,15 @@ function setStatus(msg) {
   document.getElementById("status-msg").textContent = msg;
 }
 
+window.addEventListener("n3xn-storage-progress", (event) => {
+  const progress = event.detail || {};
+  const path = String(progress.path || "file");
+  const percent = Number.isFinite(progress.percent) ? progress.percent : 0;
+  if (progress.phase === "saved") setStatus("Saved " + path);
+  else if (progress.phase === "error") setStatus("Storage write failed: " + path);
+  else setStatus("Compressing + encrypting " + path + " · " + percent + "%");
+});
+
 // Start
 showAuth();
 

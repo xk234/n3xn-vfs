@@ -6,6 +6,7 @@ n3xn VFS 4.0 has a local-first plugin host.
 
 - `crt-visual` — activates the unified CRT phosphor visual layer and registers the `theme.crt` command.
 - `monaco-workbench` — adds editor context actions for minimap and word-wrap toggles.
+- `p5-runtime` — loads the optional p5.js library from the same-origin service-worker cache only when a p5 command is requested.
 
 Built-in modules are shipped with the app and included in the service-worker shell cache.
 

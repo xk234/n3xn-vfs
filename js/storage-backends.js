@@ -9,7 +9,7 @@ import { encrypt, decrypt, toBase64, fromBase64 } from "./crypto.js";
 const backends = {
   idb: {
     id: "idb",
-    label: "IndexedDB (encrypted, default)",
+    label: "IndexedDB (metadata and compatibility)",
     async put(path, bytes, meta) {
       return db.putFile(path, bytes, meta);
     },
@@ -168,19 +168,34 @@ const backends = {
       await dir.removeEntry(name).catch(() => {});
     },
     async list() {
-      // shallow listing is limited; rely on db meta keys
-      try {
-        const all = await db.listAllFiles();
-        // not accurate for pure opfs; return empty if no indexing
-        return [];
-      } catch {
-        return [];
+      const out = [];
+      const walk = async (dir, prefix) => {
+        for await (const [name, handle] of dir.entries()) {
+          const path = prefix ? prefix + "/" + name : name;
+          if (handle.kind === "directory") {
+            await walk(handle, path);
+          } else if (handle.kind === "file") {
+            const file = await handle.getFile();
+            let meta = {};
+            try { meta = (await db.getMeta("opfs-meta:" + path)) || {}; } catch (_) {}
+            out.push({
+              path: "/" + path,
+              size: file.size,
+              mime: meta.mime || file.type || "application/octet-stream",
+              modified: meta.modified || file.lastModified
+            });
+          }
+        }
+      };
+      try { await walk(await this._root(), ""); } catch (error) {
+        if (error && error.name !== "NotFoundError") throw error;
       }
+      return out;
     },
   },
 };
 
-let active = "idb";
+let active = "opfs";
 
 export function listBackends() {
   return Object.values(backends).map((b) => ({ id: b.id, label: b.label }));

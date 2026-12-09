@@ -1,31 +1,51 @@
-# Local Monaco vendor files
+# Complete local Monaco Editor distribution
 
-n3xn loads Monaco exclusively from this directory. There is intentionally no CDN fallback.
+n3xn vendors the official **Monaco Editor 0.52.0** npm distribution locally. There is no Monaco CDN fallback.
 
-## Required manual vendor tree
+## Upload the complete package
 
-Use Monaco Editor **0.52.0**. Copy the contents of the npm package's `min/vs/` directory into this repository's `/monaco/vs/` directory, preserving the directory tree.
+Open [the browser-based package uploader](./upload.html) (or `/monaco/upload.html` on the deployed site), choose the official `monaco-editor-0.52.0.tgz` archive, and provide a short-lived GitHub classic token with `public_repo` access. The uploader:
 
-Required entry point:
+- streams and unpacks the gzip/tar archive in the browser;
+- validates the package name and version;
+- uploads every distribution file through GitHub's Git Data API;
+- creates one tree and one commit on the selected branch;
+- keeps the token in memory only and clears it after the run.
 
-`/monaco/vs/loader.js`
+The complete package is 1,467 files. Uploading each file as a Git blob can take a while and may be throttled by GitHub; the page displays progress and retries rate limits. Do not close the tab during upload. If the branch changes while the upload is running, it aborts before creating a commit.
 
-The complete `vs/` tree is required, not just the loader. Monaco dynamically loads editor modules, language contributions, CSS, fonts, and workers.
+## Repository layout
 
-Expected examples:
+The uploader preserves all four published distribution variants:
+
+| npm package path | n3xn path | Purpose |
+|---|---|---|
+| `min/vs/` | `/monaco/vs/` | Minified AMD browser runtime; this is the active editor runtime |
+| `dev/vs/` | `/monaco/dev/vs/` | Development/debug AMD distribution |
+| `esm/vs/` | `/monaco/esm/vs/` | ES module distribution for bundlers and module-based integrations |
+| `min-maps/vs/` | `/monaco/min-maps/vs/` | Source maps for the minified distribution |
+
+It also includes `monaco.d.ts`, `package.json`, the upstream README and changelog, `LICENSE`, and `ThirdPartyNotices.txt`.
+
+## Runtime entry points
+
+The existing n3xn loader uses:
 
 - `/monaco/vs/loader.js`
 - `/monaco/vs/editor/editor.main.js`
-- `/monaco/vs/editor/editor.main.css`
 - `/monaco/vs/base/worker/workerMain.js`
-- `/monaco/vs/language/`
-- `/monaco/vs/basic-languages/`
-- `/monaco/vs/base/browser/ui/`
 
-Do not put the npm package's outer `min/` folder in the path. The final path must be `/monaco/vs/loader.js`.
+Worker URLs are bootstrapped from the same-origin `/monaco/` root. Keep the minified `vs/` tree at exactly this path; do not nest it under another `min/` directory. The additional distributions are preserved for future use and are not downloaded by the editor unless requested.
 
-The service worker caches same-origin files on first successful request. Commit the complete vendor tree before expecting first-run offline operation.
+## Offline behavior and Chromebook memory
 
-## License
+The service worker routes all `/monaco/` requests through its local-vendor cache. It warms only the small set of core runtime files during installation, then caches additional language modules, workers, fonts, CSS, and other package files as they are requested. It intentionally does **not** eagerly load the full 94 MB unpacked package into cache at install time; this avoids a large first-install memory/network spike on low-memory Chromebooks. Once a file has been successfully cached, it can be served offline.
 
-Preserve Monaco's upstream license and third-party notices in the vendor tree.
+## Package provenance and license
+
+- Package: `monaco-editor`
+- Version: `0.52.0`
+- Upstream: https://github.com/microsoft/monaco-editor
+- npm archive: https://registry.npmjs.org/monaco-editor/-/monaco-editor-0.52.0.tgz
+
+Keep the upstream MIT license and third-party notices with the vendored package.

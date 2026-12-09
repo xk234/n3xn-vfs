@@ -64,6 +64,13 @@ function vfsUrl(value) {
   return location.origin + "/__n3xn__/vfs/" + parts.map(encodeURIComponent).join("/") + parsed.search + parsed.hash;
 }
 function activeTab() { return tabs.find((tab) => tab.id === activeId) || null; }
+function faviconForTab(tab) {
+  try {
+    const url = new URL(tab.url || "");
+    if (!/^https?:$/.test(url.protocol)) return "";
+    return "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(url.hostname) + "&sz=32";
+  } catch (_) { return ""; }
+}
 function renderTabs() {
   const host = $("tabs");
   host.replaceChildren();
@@ -72,16 +79,40 @@ function renderTabs() {
     el.className = "tab" + (tab.id === activeId ? " active" : "");
     el.setAttribute("role", "tab");
     el.setAttribute("aria-selected", String(tab.id === activeId));
+    el.setAttribute("tabindex", tab.id === activeId ? "0" : "-1");
+    const faviconUrl = faviconForTab(tab);
+    if (faviconUrl) {
+      const favicon = document.createElement("img");
+      favicon.className = "tab-favicon";
+      favicon.alt = "";
+      favicon.loading = "lazy";
+      favicon.src = faviconUrl;
+      favicon.onerror = () => { favicon.replaceWith(makeTabPlaceholder()); };
+      el.append(favicon);
+    } else {
+      el.append(makeTabPlaceholder());
+    }
     const label = document.createElement("span");
+    label.className = "tab-title";
     label.textContent = tab.title || tab.url || "New tab";
+    label.title = tab.url || "New tab";
     el.append(label);
     const close = document.createElement("button");
+    close.className = "tab-close";
     close.type = "button"; close.textContent = "×"; close.title = "Close tab";
+    close.setAttribute("aria-label", "Close " + (tab.title || "tab"));
     close.addEventListener("click", (event) => { event.stopPropagation(); closeTab(tab.id); });
     el.append(close);
     el.addEventListener("click", () => switchTab(tab.id));
     host.append(el);
   }
+}
+function makeTabPlaceholder() {
+  const icon = document.createElement("span");
+  icon.className = "tab-favicon-placeholder";
+  icon.textContent = "◉";
+  icon.setAttribute("aria-hidden", "true");
+  return icon;
 }
 function updateControls() {
   const tab = activeTab();
@@ -103,6 +134,25 @@ async function newTab(url = "") {
   const frame = await proxy.createFrame($("viewport"), "", { title: "n3xn browser tab" });
   frame.frame.classList.add("browser-frame");
   frame.frame.hidden = true;
+  // The root SW injects Eruda into every proxied HTML response. This load
+  // hook is a same-origin safety net for cached/edge cases where HTML
+  // rewriting is skipped; it never reaches outside the current tab.
+  frame.frame.addEventListener("load", () => {
+    try {
+      const doc = frame.frame.contentDocument;
+      if (!doc || !doc.documentElement || doc.querySelector('script[data-n3xn-runtime-devtools="1"]')) return;
+      const script = doc.createElement("script");
+      script.src = new URL("/js/penguin-eruda.js", location.origin).href;
+      script.dataset.n3xnRuntimeDevtools = "1";
+      script.dataset.n3xnAssetBase = location.origin + "/";
+      const nonce = doc.querySelector("script[nonce]")?.nonce;
+      if (nonce) script.nonce = nonce;
+      (doc.head || doc.documentElement).appendChild(script);
+      console.info("[n3xn Scramjet] Eruda bootstrap attached to tab", id);
+    } catch (error) {
+      console.debug("[n3xn Scramjet] tab Eruda fallback unavailable", id, error);
+    }
+  });
   const tab = { id, frame, url: "", title: "New tab", history: [], historyIndex: -1, localUrl: false };
   tabs.push(tab);
   switchTab(id);

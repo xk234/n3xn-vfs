@@ -4,7 +4,7 @@
  * controller assets, Bare-Mux worker, browser UI, and app-facing APIs.
  */
 export const DEFAULT_WISP = "wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/";
-const BARE_MUX_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.9/dist/index.mjs";
+const BARE_MUX_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.7/dist/index.mjs";
 const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs";
 const BASE = new URL("../scramjet/", import.meta.url);
 const PREFIX = new URL("proxy/", BASE).pathname;

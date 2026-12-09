@@ -95,12 +95,34 @@
     if (!drag.moved && !cancelled) {
       try {
         if (!window.eruda || window.eruda._isInit !== true) throw new Error("Eruda is not initialized yet.");
-        // The entry button must toggle, not always call show(); otherwise it
-        // can open Eruda but can never close it again.
-        window.eruda.toggle();
-        window.__n3xnErudaVisible = !!window.eruda._isShow;
+        // Eruda exposes show()/hide(); toggle() is not part of its public API.
+        // Prefer its internal visibility flag when available, otherwise use
+        // the state mirrored by this controller and the toolbar integration.
+        const eruda = window.eruda;
+        const visible = typeof eruda._isShow === "boolean"
+          ? eruda._isShow
+          : !!window.__n3xnErudaVisible;
+        if (visible) {
+          if (typeof eruda.hide !== "function") throw new Error("Eruda hide() is unavailable.");
+          eruda.hide();
+          window.__n3xnErudaVisible = false;
+        } else {
+          if (typeof eruda.show !== "function") throw new Error("Eruda show() is unavailable.");
+          eruda.show();
+          window.__n3xnErudaVisible = true;
+        }
       } catch (error) {
-        console.error("[n3xn Eruda] Entry button toggle failed:", error);
+        console.error("[n3xn Eruda] Entry button toggle failed:", {
+          name: error && error.name,
+          message: error && error.message,
+          stack: error && error.stack,
+          erudaPresent: !!window.eruda,
+          initialized: !!(window.eruda && window.eruda._isInit === true),
+          hasShow: !!(window.eruda && typeof window.eruda.show === "function"),
+          hasHide: !!(window.eruda && typeof window.eruda.hide === "function"),
+          isShow: window.eruda && window.eruda._isShow,
+          mirroredVisible: window.__n3xnErudaVisible
+        });
       }
     } else if (drag.moved) {
       const rect = drag.button.getBoundingClientRect();

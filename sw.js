@@ -230,7 +230,6 @@ const SHELL_URLS = [
   "./scramjet/scramjet.sync.js",
   "./scramjet/scramjet.sync.js.map",
   "./scramjet/bareworker.js",
-  "./scramjet/scramjet.wasm.wasm",
   "./scramjet.wasm.wasm",
   "./js/themes-catalog.js",
   "./js/settings-app.js",

@@ -33,6 +33,17 @@ export function rewriteCdnImports(src, options = {}) {
   if (options.saveResourcesOffline === false) return s;
   if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) return s;
 
+  // Keep the original base tag untouched when this file opts out of base
+  // rewriting; generic CDN URL rewriting below would otherwise rewrite it.
+  let preservedBaseTag = null;
+  if (options.rewriteBaseUrls === false) {
+    const match = s.match(/<base\b[^>]*>/i);
+    if (match) {
+      preservedBaseTag = match[0];
+      s = s.replace(match[0], "__N3XN_PRESERVED_BASE_TAG__");
+    }
+  }
+
   const mappings = [
     ["https://cdn.jsdelivr.net/", "jsdelivr/"],
     ["https://esm.sh/", "esm/"],
@@ -65,6 +76,7 @@ export function rewriteCdnImports(src, options = {}) {
       lead + absolutePrefix
     );
   }
+  if (preservedBaseTag) s = s.replace("__N3XN_PRESERVED_BASE_TAG__", preservedBaseTag);
   return s;
 }
 

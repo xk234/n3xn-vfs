@@ -126,7 +126,7 @@ export function reviewFiles(files,options={}){return showReview(scanFiles(files)
 export function reviewSource(source,path,options={}){return reviewFiles([{path,content:source}],options);}
 export function isReviewableFile(path, mode) {
   if (["html","html-window","js","python","py","lua","c","cpp","rust","go","react","jsx","tsx","n3-site","n3site","kaboom","phaser","pixi","three","matter","p5","game","blob-open"].includes(String(mode || "").toLowerCase())) return true;
-  return /\.(?:html?|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|wasm|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go|scm)$/i.test(String(path || ""));
+  return /\.(?:html?|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|wasm|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go|sql|scm)$/i.test(String(path || ""));
 }
 export async function reviewWorkspace(root,options={}){return reviewFiles(await collectWorkspaceFiles(root,options),options);}
 
@@ -159,7 +159,7 @@ export async function reviewVfsFile(path, source, options = {}) {
 
 function showReview(report,options={}){
   const dismissed=isGeneralWarningDismissed();
-  if(dismissed&&report.findings.length===0&&!options.force)return Promise.resolve(true);
+  if(dismissed&&report.findings.length===0&&!options.force&&!options.notice)return Promise.resolve(true);
   return new Promise(resolve=>{
     document.getElementById("n3xn-security-review")?.remove();
     const overlay=el("div","n3xn-security-overlay");overlay.id="n3xn-security-review";

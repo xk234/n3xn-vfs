@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>N3XN WorkSpace demo</title>
+  <style>
+    body{font:16px system-ui;max-width:760px;margin:3rem auto;padding:0 1rem;background:#10131b;color:#eef}
+    button{padding:.65rem 1rem;margin:.3rem;border:1px solid #456;border-radius:.5rem;background:#202b40;color:#fff}
+    pre{white-space:pre-wrap;background:#080b12;padding:1rem;border-radius:.5rem}
+  </style>
+</head>
+<body>
+  <h1>N3XN WorkSpace</h1>
+  <p>This is a multi-file VFS application. Its files are served through N3XN's virtual HTTPS workspace path.</p>
+  <button id="save">Write a VFS file</button>
+  <button id="read">Read it back</button>
+  <button id="python">Run Pyodide</button>
+  <pre id="output">Waiting for N3XN workspace APIs…</pre>
+  <script>
+    const out = document.querySelector("#output");
+    document.querySelector("#save").onclick = async () => {
+      await n3xn.fs.write("data/save.json", JSON.stringify({savedAt:new Date().toISOString(),score:42}), "application/json");
+      out.textContent = "Saved /data/save.json to the encrypted VFS.";
+    };
+    document.querySelector("#read").onclick = async () => {
+      out.textContent = await n3xn.fs.readText("data/save.json");
+    };
+    document.querySelector("#python").onclick = async () => {
+      out.textContent = String(await n3xn.python.run("sum(i*i for i in range(10))"));
+    };
+  </script>
+</body>
+</html>

@@ -122,11 +122,7 @@ function wireSystemHooks(win, session) {
     session.fileName = file.name;
     return { file, fileHandle: toHandle(path) };
   };
-  hooks.setWallpaperCentered = (canvas) => {
-    try { window.dispatchEvent(new CustomEvent("n3xn-set-wallpaper", { detail: { canvas } })); }
-    catch (error) { showPaintError(win, "Could not set wallpaper.", error); }
-  };
-  hooks.setWallpaperTiled = hooks.setWallpaperCentered;
+  // Leave wallpaper hooks at JS Paint's defaults; its Save As fallback writes through our VFS save hook.
 }
 export async function openImageEditor(opts = {}) {
   if (frameEl) closeImageEditor();

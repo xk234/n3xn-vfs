@@ -136,7 +136,8 @@ export function installHtmlEditorHost(){
     openProject:(root,entry)=>openHtmlEditor({root,path:entry?cleanPath(root+"/"+entry):null}),
     openFile:(path)=>openHtmlEditor({path}),
     openVisual:(path)=>htmlVisual.openHtmlVisual(path||"/index.html"),
-    draw:(options={})=>paint.openImageEditor(options),
+    draw:(options={})=>paint.openImageEditor({...options,saveDirectory:options.saveDirectory||cleanPath(activeRoot+"/assets")}),
+    async createProject(options={}){const root=cleanPath(options.root||"/Sites/"+(options.name||"New Website"));if(!fs.exists(root))await fs.mkdir(root,{parents:true});const entry=options.entry||"index.html";if(options.entryContent!=null)await fs.writeFile(root+"/"+entry,String(options.entryContent),{mime:"text/html"});return {root,entry:root+"/"+entry};},
     version:"1.0.0"
   });
   window.openHtmlEditor=openHtmlEditor;

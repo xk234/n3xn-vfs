@@ -37,7 +37,7 @@ function vfsUrl(value) {
   path = decodeURIComponent(path || "/").replace(/\\/g, "/");
   const parts = path.split("/").filter(Boolean);
   if (parts.some((part) => part === "." || part === "..")) throw new Error("VFS paths cannot traverse outside the virtual root.");
-  return location.origin + "/__n3xn__/vfs/" + parts.map(encodeURIComponent).join("/");
+  return location.origin + "/__n3xn__/vfs/" + parts.map(encodeURIComponent).join("/") + parsed.search + parsed.hash;
 }
 function activeTab() { return tabs.find((tab) => tab.id === activeId) || null; }
 function renderTabs() {

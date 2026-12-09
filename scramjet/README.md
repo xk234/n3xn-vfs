@@ -20,6 +20,7 @@ Open `/scramjet/`. The browser waits for the root service worker's Scramjet boot
 
 The module `/js/offline-proxy.js` exposes `window.n3xn.scramjet` and `window.n3xnOfflineProxy`:
 
+- Import the public facade from `./api.js` (or `../scramjet/api.js` from an n3xn app).
 - `initialize({ wisp })`
 - `setWisp(url)`
 - `createFrame(container, url, options)` / `openUrl(...)`
@@ -28,16 +29,17 @@ The module `/js/offline-proxy.js` exposes `window.n3xn.scramjet` and `window.n3x
 - `evaluate(frame, source)`
 - `registerInitScript(source, id)`
 - `onFrameLoad(callback)`
-- `getStatus()`, `getController()`, `getBareMuxConnection()`
+- `getStatus()`, `getController()`, `getBareMuxConnection()`, `createApp({ container, url, script, style, onLoad })`, `vfsUrl(path)`
 
 Example:
 
 ```js
-const sj = window.n3xn.scramjet;
+import * as sj from "/scramjet/api.js";
 await sj.initialize();
 const frame = await sj.createFrame(document.querySelector("#app"), "https://example.com");
 sj.injectScript(frame, "window.myAppHook = true;", { id: "my-app-hook" });
 sj.injectStyle(frame, "body { outline: 2px solid #54a7ff; }");
+const localProject = sj.vfsUrl("/Workspaces/demo/index.html");
 ```
 
 Injected code runs in the proxied frame's document. Cross-origin or not-yet-loaded frames are rejected rather than silently pretending injection succeeded. Site CSP may still restrict inline injection.

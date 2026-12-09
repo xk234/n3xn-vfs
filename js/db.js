@@ -610,6 +610,7 @@ export async function getFileStream(path) {
 
 export async function deleteFile(path) {
   if (!db) throw new Error("Not logged in");
+  const existingRecord = await getFileRecord(path);
   if (navigator.storage?.getDirectory) {
     try { await removeFromOPFS(path); } catch (error) {
       if (error && error.name !== "NotFoundError") throw error;
@@ -620,6 +621,15 @@ export async function deleteFile(path) {
     tx.objectStore(STORE_FILES).delete(path);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+  }).then(async () => {
+    if (existingRecord?.fileId) {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_META, "readwrite");
+        tx.objectStore(STORE_META).delete("run-settings:" + existingRecord.fileId);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
   });
 }
 
@@ -694,6 +704,8 @@ export async function exportEverything(includeAccounts = true) {
         size: full.size,
         mime: full.mime,
         modified: full.modified,
+        fileId: full.fileId || await getFileIdentity(f.path),
+        runSettings: await getFileRunSettings(f.path),
         content: toBase64(full.content), // already decrypted, re-encrypt outer
       };
     }
@@ -794,7 +806,9 @@ export async function importEverything(json, password, opts = {}) {
       await putFile(path, content, {
         mime: info.mime,
         modified: info.modified,
+        fileId: info.fileId,
       });
+      if (info.runSettings) await setFileRunSettings(path, info.runSettings);
       count++;
     } catch (e) {
       console.warn("import file failed", path, e);

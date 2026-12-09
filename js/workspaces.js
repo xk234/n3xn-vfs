@@ -524,7 +524,7 @@ function createWorkspaceHandle(id, config) {
 })();
 </script>`;
       const wellFormed = value => {
-        const input = String(value || "").replace(/^\\uFEFF/, "");
+        const input = String(value || "").replace(/^\uFEFF/, "");
         if (typeof input.toWellFormed === "function") return input.toWellFormed();
         let output = "";
         for (let index = 0; index < input.length; index++) {
@@ -532,7 +532,7 @@ function createWorkspaceHandle(id, config) {
           if (code >= 0xD800 && code <= 0xDBFF) {
             const next = input.charCodeAt(index + 1);
             if (next >= 0xDC00 && next <= 0xDFFF) output += input[index] + input[++index];
-            else output += "\\uFFFD";
+            else output += String.fromCharCode(0xFFFD);
           } else if (code >= 0xDC00 && code <= 0xDFFF) output += "\\uFFFD";
           else output += input[index];
         }

@@ -69,6 +69,42 @@ async function ensureScramjetDatabase() {
   return { version, stores: SCRAMJET_DB_STORES.slice() };
 }
 
+function installScramjetRequestHandler(worker) {
+  if (!worker || worker.__n3xnRequestHandlerInstalled) return;
+  worker.__n3xnRequestHandlerInstalled = true;
+  worker.addEventListener("request", (event) => {
+    event.response = (async () => {
+      let lastError;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          if (!worker.client) throw new Error("Bare-Mux transport is not connected");
+          return await worker.client.fetch(event.url, {
+            method: event.method,
+            body: event.body,
+            headers: event.requestHeaders,
+            credentials: "include",
+            mode: event.mode === "cors" ? "cors" : "same-origin",
+            cache: event.cache,
+            redirect: "manual",
+            duplex: "half"
+          });
+        } catch (error) {
+          lastError = error;
+          const message = String(error?.message || error || "").toLowerCase();
+          const retryable = /connect|eof|handshake|reset|network|timeout/.test(message);
+          if (!retryable || attempt === 1 || event.method !== "GET") break;
+          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+        }
+      }
+      console.warn("[n3xn sw] Scramjet Bare-Mux request failed:", lastError);
+      return new Response("Scramjet transport error: " + (lastError?.message || lastError || "unknown error"), {
+        status: 502,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Scramjet-Error": "transport" }
+      });
+    })();
+  });
+}
+
 try {
   self.$scramjet = self.$scramjet || {};
   self.$scramjet.files = {

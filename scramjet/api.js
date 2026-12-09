@@ -6,6 +6,8 @@ import * as runtime from "../js/offline-proxy.js";
 
 export const initialize = runtime.initialize;
 export const setWisp = runtime.setWisp;
+export const isUrlShuffleEnabled = runtime.isUrlShuffleEnabled;
+export const setUrlShuffleEnabled = runtime.setUrlShuffleEnabled;
 export const createFrame = runtime.createFrame;
 export const openUrl = runtime.openUrl;
 export const injectScript = runtime.injectScript;
@@ -17,12 +19,7 @@ export const getStatus = runtime.getStatus;
 export const getController = runtime.getController;
 export const getBareMuxConnection = runtime.getBareMuxConnection;
 
-export function vfsUrl(path = "/") {
-  const clean = String(path || "/").replace(/\\/g, "/");
-  const parts = clean.split("/").filter(Boolean);
-  if (parts.some(part => part === "." || part === "..")) throw new Error("VFS path traversal is not allowed");
-  return location.origin + "/__n3xn__/vfs/" + parts.map(encodeURIComponent).join("/");
-}
+export const vfsUrl = runtime.vfsUrl;
 
 /**
  * Create a proxied app frame and attach app-specific hooks before navigation.
@@ -43,7 +40,7 @@ export async function createApp({ container, url = "", title = "n3xn app", allow
 }
 
 export const Scramjet = Object.freeze({
-  initialize, setWisp, createFrame, openUrl, injectScript, injectStyle, evaluate,
+  initialize, setWisp, isUrlShuffleEnabled, setUrlShuffleEnabled, createFrame, openUrl, injectScript, injectStyle, evaluate,
   registerInitScript, onFrameLoad, getStatus, getController, getBareMuxConnection,
   createApp, vfsUrl
 });

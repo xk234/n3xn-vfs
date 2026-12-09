@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>HTML+ Studio · n3xn</title>
+  <link rel="stylesheet" href="./css/editor.css">
+  <script src="../monaco/min/vs/loader.js"></script>
+  <script>
+    if (window.require) require.config({ paths: { vs: "../monaco/min/vs" } });
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">✦</span><span>HTML+ <small>STUDIO</small></span></div>
+      <div class="project-name" id="project-name">Untitled site</div>
+      <div class="top-actions">
+        <button id="btn-new-page">＋ Page</button>
+        <button id="btn-new-file">＋ File</button>
+        <button id="btn-save" class="primary">Save all</button>
+        <button id="btn-preview">▶ Preview</button>
+        <button id="btn-workspace">WorkSpace</button>
+        <button id="btn-close" class="quiet">✕</button>
+      </div>
+    </header>
+    <div class="workspace">
+      <aside class="file-sidebar">
+        <div class="side-heading"><span>PROJECT FILES</span><button id="btn-refresh-files" title="Refresh files">↻</button></div>
+        <div id="file-tree" class="file-tree"></div>
+        <div class="side-tools">
+          <button id="btn-draw">✎ Draw asset</button>
+          <button id="btn-visual">▧ Visual designer</button>
+          <button id="btn-check">✓ Check page</button>
+          <button id="btn-export">⇩ Export project</button>
+        </div>
+      </aside>
+      <main class="main-area">
+        <div class="tabbar" id="tabbar"></div>
+        <div class="editor-stage">
+          <div id="monaco-editor" class="code-editor"></div>
+          <div id="editor-empty" class="empty-editor">
+            <div class="empty-icon">✦</div><h1>Build something good.</h1>
+            <p>Open a file, create a page, or start with a site template.</p>
+            <button id="btn-starter" class="primary">Create starter site</button>
+          </div>
+        </div>
+        <footer class="statusbar"><span id="status-message">Connecting to n3xn VFS…</span><span id="status-right">HTML+ · Multi-file</span></footer>
+      </main>
+      <aside class="tool-sidebar">
+        <div class="side-heading"><span>DESIGN TOOLS</span></div>
+        <section class="tool-section">
+          <h3>Insert</h3>
+          <button data-snippet="hero">Hero section</button>
+          <button data-snippet="nav">Navigation bar</button>
+          <button data-snippet="grid">Responsive grid</button>
+          <button data-snippet="card">Content card</button>
+          <button data-snippet="button">Button / link</button>
+          <button data-snippet="image">Image element</button>
+          <button data-snippet="form">Contact form</button>
+          <button data-snippet="footer">Footer</button>
+        </section>
+        <section class="tool-section">
+          <h3>Page tools</h3>
+          <button id="btn-meta">SEO / social metadata</button>
+          <button id="btn-image-edit">Edit selected image</button>
+          <button id="btn-add-drawing">Insert saved drawing</button>
+        </section>
+        <section class="tool-section">
+          <h3>Preview size</h3>
+          <div class="viewport-buttons">
+            <button data-viewport="100%">Desktop</button>
+            <button data-viewport="768px">Tablet</button>
+            <button data-viewport="390px">Mobile</button>
+          </div>
+        </section>
+        <section class="tool-section help">
+          <h3>Integration API</h3>
+          <p>Other n3xn apps can open HTML+ with a VFS path or project root. Files stay in your encrypted VFS.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+  <section id="preview-overlay" class="overlay" hidden>
+    <header><strong>Live preview</strong><div><button data-preview-width="100%">Desktop</button><button data-preview-width="768px">Tablet</button><button data-preview-width="390px">Mobile</button><button id="btn-preview-close">Close preview</button></div></header>
+    <div class="preview-wrap"><iframe id="preview-frame" title="HTML+ live preview" sandbox="allow-scripts allow-forms allow-modals allow-popups" referrerpolicy="no-referrer"></iframe></div>
+  </section>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

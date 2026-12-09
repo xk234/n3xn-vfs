@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.66-beta — Scramjet Wisp failover + shuffled routes */
-const SHELL = "n3xn-shell-v4-0-66";
+/* n3xn VFS SW v4.0.67-beta — Scramjet config readiness + transport guards */
+const SHELL = "n3xn-shell-v4-0-67";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -197,7 +197,9 @@ try {
   importScripts("./scramjet/scramjet.all.js");
   const { ScramjetServiceWorker } = self.$scramjetLoadWorker();
   scramjetWorkerReady = ensureScramjetDatabase().then(database => {
-    scramjetWorker = new ScramjetServiceWorker({ prefix: SCRAMJET_PREFIX });
+    // ScramjetServiceWorker's bundled constructor takes no options; it loads
+    // the controller's canonical config from the shared $scramjet IndexedDB.
+    scramjetWorker = new ScramjetServiceWorker();
     installScramjetRequestHandler(scramjetWorker);
     console.info("[n3xn sw] Scramjet database ready:", database.version, database.stores);
     return scramjetWorker;
@@ -970,6 +972,27 @@ async function warmExternal() {
   }
 }
 
+async function waitForScramjetConfig(worker, timeoutMs = 15000) {
+  const started = Date.now();
+  let lastError = null;
+  while (Date.now() - started < timeoutMs) {
+    try {
+      await worker.loadConfig();
+    } catch (error) {
+      lastError = error;
+    }
+    const config = worker.config;
+    if (config && typeof config.prefix === "string" &&
+        config.prefix === SCRAMJET_PREFIX &&
+        config.files && typeof config.files.wasm === "string") {
+      return config;
+    }
+    await new Promise(resolve => setTimeout(resolve, 75));
+  }
+  const detail = lastError ? " (" + (lastError.message || String(lastError)) + ")" : "";
+  throw new Error("Scramjet controller config is not ready in $scramjet IndexedDB; expected prefix " + SCRAMJET_PREFIX + detail);
+}
+
 async function fetchScramjetOffline(event) {
   const cache = await caches.open(SCRAMJET_CACHE);
   const isGet = event.request.method === "GET";
@@ -985,7 +1008,7 @@ async function fetchScramjetOffline(event) {
       status: 503,
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Scramjet-Error": "worker-init" }
     });
-    await worker.loadConfig();
+    await waitForScramjetConfig(worker);
     const routedEvent = scramjetRouteEvent(event);
     if (!worker.route(routedEvent)) return new Response("Not a Scramjet route", { status: 404 });
     const response = await worker.fetch(routedEvent);

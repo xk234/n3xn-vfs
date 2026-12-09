@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.65-beta — Scramjet Wisp pool + failover */
-const SHELL = "n3xn-shell-v4-0-65";
+/* n3xn VFS SW v4.0.66-beta — Scramjet Wisp failover + shuffled routes */
+const SHELL = "n3xn-shell-v4-0-66";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -16,8 +16,45 @@ const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONA
 const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco-editor@" + MONACO_VERSION + "/flat";
 const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_manifest_" + MONACO_VERSION + ".json";
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const SCRAMJET_CACHE = "n3xn-scramjet-offline-v1";
+const SCRAMJET_CACHE = "n3xn-scramjet-offline-v2";
 const SCRAMJET_PREFIX = new URL("./scramjet/proxy/", self.location.href).pathname;
+const SCRAMJET_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+let scramjetActiveWisp = null;
+function unshuffleScramjetRoute(value) {
+  const raw = String(value || "");
+  if (!raw.startsWith("~n1")) return raw;
+  const shuffled = raw.slice(3);
+  let base64 = "";
+  for (let i = 0; i < shuffled.length; i++) {
+    const value = SCRAMJET_ROUTE_ALPHABET.indexOf(shuffled[i]);
+    if (value < 0) throw new Error("Invalid shuffled Scramjet route payload");
+    const shift = i * 17 + 29;
+    base64 += SCRAMJET_ROUTE_ALPHABET[(((value - shift) * 13) % 64 + 64) % 64];
+  }
+  base64 = base64.replace(/-/g, "+").replace(/_/g, "/");
+  base64 += "=".repeat((4 - (base64.length % 4)) % 4);
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function scramjetRouteEvent(event) {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(SCRAMJET_PREFIX)) return event;
+  const payload = url.pathname.slice(SCRAMJET_PREFIX.length);
+  if (!payload.startsWith("~n1")) return event;
+  const decoded = unshuffleScramjetRoute(payload);
+  url.pathname = SCRAMJET_PREFIX + decoded;
+  const rewrittenRequest = new Request(url.href, request.clone());
+  return new Proxy(event, {
+    get(target, property) {
+      if (property === "request") return rewrittenRequest;
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+}
 const SCRAMJET_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
 const SCRAMJET_WASM_REMOTE = "https://raw.githubusercontent.com/xk234/PenguinProxy/432cc044eacb13b20d004cf7c5ca46ecff545f15/scramjet.wasm.wasm";
 let scramjetWorker = null;
@@ -110,9 +147,11 @@ function installScramjetRequestHandler(worker) {
             duplex: "half"
           });
           if (retryableMethod && attempt < 2 && response.status >= 500 && response.status <= 504) {
-            const switched = await requestScramjetWispFailover("upstream HTTP " + response.status, null);
+            const failedWisp = scramjetActiveWisp;
+            const switched = await requestScramjetWispFailover("upstream HTTP " + response.status, failedWisp);
             if (switched?.ok) {
-              console.warn("[n3xn sw] Wisp failover after HTTP", response.status, "→", switched.wisp);
+              scramjetActiveWisp = switched.wisp || null;
+              console.warn("[n3xn sw] Wisp failover after HTTP", response.status, failedWisp || "(unknown)", "→", switched.wisp);
               try { await response.body?.cancel(); } catch (_) {}
               continue;
             }
@@ -123,7 +162,8 @@ function installScramjetRequestHandler(worker) {
           const message = String(error?.message || error || "").toLowerCase();
           const retryable = /connect|eof|handshake|reset|network|timeout|closed|socket/.test(message);
           if (!retryable || !retryableMethod || attempt === 2) break;
-          const switched = await requestScramjetWispFailover(message, null);
+          const switched = await requestScramjetWispFailover(message, scramjetActiveWisp);
+          if (switched?.ok) scramjetActiveWisp = switched.wisp || null;
           if (!switched?.ok) {
             await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
           } else {
@@ -938,8 +978,9 @@ async function fetchScramjetOffline(event) {
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Scramjet-Error": "worker-init" }
     });
     await worker.loadConfig();
-    if (!worker.route(event)) return new Response("Not a Scramjet route", { status: 404 });
-    const response = await worker.fetch(event);
+    const routedEvent = scramjetRouteEvent(event);
+    if (!worker.route(routedEvent)) return new Response("Not a Scramjet route", { status: 404 });
+    const response = await worker.fetch(routedEvent);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
     const cacheControl = response.headers.get("Cache-Control") || "";
     const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm)/i.test(contentType);
@@ -1608,6 +1649,10 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
   const data = event.data;
   if (!data || typeof data !== "object") return;
+  if (data.type === "N3XN_SCRAMJET_WISP_ACTIVE") {
+    if (typeof data.wisp === "string" && /^wss?:\/\//i.test(data.wisp)) scramjetActiveWisp = data.wisp;
+    return;
+  }
   if (data.type === "N3XN_SCRAMJET_PROBE") {
     const port = event.ports && event.ports[0];
     if (!port) return;

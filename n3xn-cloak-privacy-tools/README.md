@@ -81,3 +81,16 @@ The service worker also warms Eruda and JSZip independently of optional CDN sett
 - Per-file run settings are AES-GCM encrypted with the account password and keyed by a stable file ID. The settings survive rename moves, are included in encrypted full exports, and are cleaned up when the final file record is deleted.
 - HTML run rewriting now rewrites jsDelivr `<base href>` URLs to the same-origin `/__cdn__/jsdelivr/` route. Relative siblings such as `offlineClient.js`, `c2.js`, image/audio files, and data files therefore pass through the existing CDN cache/proxy rather than bypassing it.
 - The per-file Run config button controls public asset saving and base URL rewriting independently. Runtime availability still depends on first fetching each asset while online; dynamic endpoints, WebSockets, and uncached resources are not made magically available offline.
+
+
+## Local Eruda and Monaco vendor trees (4.0.19-beta)
+
+- Eruda now loads only from `/eruda/eruda.js`. Both the main VFS DevTools button and the injected Eruda used by generated HTML/game previews share this local bundle path.
+- Add the official Eruda 3.4.3 browser bundle at `eruda/eruda.js`; see `eruda/README.md`. The repo includes n3xn's isolated `eruda/n3xn-eruda.css` for selection, focus, scrollbar, and console context-menu styling.
+- Monaco now loads only from `/monaco/vs/`. The main editor and Monaco editors embedded inside Eruda use the same path and version (0.52.0). Copy the full `min/vs/` tree from the Monaco npm package into `monaco/vs/`; see `monaco/README.md`.
+- The service worker caches these same-origin vendor files as they are requested and warms the Eruda bundle/theme plus Monaco's core loader/editor/worker files during installation. Monaco's dynamically requested language modules and workers are cached on first use.
+- Neither Eruda nor Monaco has a CDN fallback. Missing vendor files produce local-path errors instead of silently depending on an external CDN.
+- Right-click inside Eruda's Console opens an n3xn menu with Copy, Paste, Select all, Copy all console text, Clear console, Copy element HTML, Open Elements, Copy page URL, Reload, and Hide Eruda. Clipboard operations remain subject to browser permission/security rules.
+- Web pages cannot extend ChromeOS/Chrome's native context menu. The custom menu applies only inside Eruda; the browser's normal context menu remains available elsewhere.
+- Global text selection and Monaco selection now use n3xn's red CRT accent.
+- Vendor files retain their upstream licenses and notices. The actual Eruda bundle and complete Monaco `vs/` tree are intentionally left for manual vendor upload; the directory READMEs describe exact destinations.

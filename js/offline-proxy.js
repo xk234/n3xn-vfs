@@ -3,13 +3,100 @@
  * The root n3xn service worker owns fetch interception; /scramjet/ owns the
  * controller assets, Bare-Mux worker, browser UI, and app-facing APIs.
  */
-const DEFAULT_WISP = "wss://definitelyscience.com/wisp/";
+export const DEFAULT_WISP = "wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/";
 const BARE_MUX_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.9/dist/index.mjs";
 const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs";
 const BASE = new URL("../scramjet/", import.meta.url);
 const PREFIX = new URL("proxy/", BASE).pathname;
 const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
 const WISP_KEY = "n3xn_scramjet_wisp";
+const URL_SHUFFLE_STORAGE_KEY = "n3xn_scramjet_url_shuffle";
+const ROUTE_SHUFFLE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+let routeShuffleEnabled = (() => {
+  try { return localStorage.getItem(URL_SHUFFLE_STORAGE_KEY) !== "0"; }
+  catch (_) { return true; }
+})();
+function shuffleRoutePayload(value) {
+  const bytes = new TextEncoder().encode(String(value));
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  const base64 = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  let output = "~n1";
+  for (let i = 0; i < base64.length; i++) {
+    const value = ROUTE_SHUFFLE_ALPHABET.indexOf(base64[i]);
+    output += ROUTE_SHUFFLE_ALPHABET[(value * 5 + (i * 17 + 29)) % 64];
+  }
+  return output;
+}
+function unshuffleRoutePayload(value) {
+  const raw = String(value || "");
+  if (!raw.startsWith("~n1")) return raw;
+  const shuffled = raw.slice(3);
+  let base64 = "";
+  for (let i = 0; i < shuffled.length; i++) {
+    const value = ROUTE_SHUFFLE_ALPHABET.indexOf(shuffled[i]);
+    if (value < 0) throw new Error("Invalid shuffled Scramjet route");
+    base64 += ROUTE_SHUFFLE_ALPHABET[((value - (i * 17 + 29)) * 13 + 64 * 64) % 64];
+  }
+  base64 = base64.replace(/-/g, "+").replace(/_/g, "/");
+  base64 += "=".repeat((4 - (base64.length % 4)) % 4);
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+export function isUrlShuffleEnabled() { return routeShuffleEnabled; }
+export function setUrlShuffleEnabled(enabled) {
+  routeShuffleEnabled = !!enabled;
+  try { localStorage.setItem(URL_SHUFFLE_STORAGE_KEY, routeShuffleEnabled ? "1" : "0"); } catch (_) {}
+  return routeShuffleEnabled;
+}
+function installUrlShuffler(instance) {
+  if (!instance || instance.__n3xnUrlShufflerInstalled) return;
+  const encode = instance.encodeUrl.bind(instance);
+  const decode = instance.decodeUrl.bind(instance);
+  Object.defineProperty(instance, "__n3xnUrlShufflerInstalled", { value: true });
+  instance.encodeUrl = function(input) {
+    const route = encode(input);
+    if (!routeShuffleEnabled || typeof route !== "string" || !route.startsWith(PREFIX)) return route;
+    const hashAt = route.indexOf("#");
+    const base = hashAt < 0 ? route : route.slice(0, hashAt);
+    const hash = hashAt < 0 ? "" : route.slice(hashAt);
+    const payload = base.slice(PREFIX.length);
+    if (!payload || payload.startsWith("~n1")) return route;
+    return PREFIX + shuffleRoutePayload(payload) + hash;
+  };
+  instance.decodeUrl = function(input) {
+    let raw = input instanceof URL ? input.href : String(input);
+    try {
+      const url = new URL(raw, location.origin);
+      if (url.origin === location.origin && url.pathname.startsWith(PREFIX)) {
+        const payload = url.pathname.slice(PREFIX.length);
+        if (payload.startsWith("~n1")) {
+          url.pathname = PREFIX + unshuffleRoutePayload(payload);
+          raw = url.href;
+        }
+      }
+    } catch (_) {}
+    return decode(raw);
+  };
+}
+function fileUrlToVfsUrl(value) {
+  try {
+    const url = new URL(String(value));
+    if (url.protocol !== "file:") return null;
+    let path = decodeURIComponent(url.pathname || "/").replace(/\\/g, "/");
+    if (url.host && url.host !== "localhost") path = "/" + url.host + path;
+    const parts = path.split("/").filter(Boolean);
+    if (parts.some(part => part === "." || part === "..")) throw new Error("File URL path traversal is not allowed");
+    return location.origin + "/__n3xn__/vfs/" + parts.map(encodeURIComponent).join("/") + url.search + url.hash;
+  } catch (error) {
+    if (/^file:/i.test(String(value))) throw error;
+    return null;
+  }
+}
 // Pool copied from the uploaded GUST browser source. GUST's notes describe
 // end-to-end file:// validation; this runtime still verifies each candidate
 // against a real HTTP request from the current network before selecting it.
@@ -235,6 +322,7 @@ async function configureTransport(wisp) {
   );
   activeWisp = wisp;
   try { localStorage.setItem(WISP_KEY, wisp); } catch (_) {}
+  try { navigator.serviceWorker.controller?.postMessage({ type: "N3XN_SCRAMJET_WISP_ACTIVE", wisp }); } catch (_) {}
   return activeWisp;
 }
 
@@ -272,6 +360,7 @@ export async function initialize({ wisp } = {}) {
       });
       window.__n3xnScramjetController = controller;
       await timeout(controller.init(), "Scramjet controller initialization", 25000);
+      installUrlShuffler(controller);
 
       stage = "loading-bare-mux";
       reportInit(stage);
@@ -373,7 +462,11 @@ export async function createFrame(container, url = "", options = {}) {
   iframe.setAttribute("allow", options.allow || "fullscreen; autoplay; clipboard-read; clipboard-write; gamepad");
   attachFrameHooks(frame);
   container.appendChild(iframe);
-  if (url) frame.go(String(url));
+  if (url) {
+    const localFile = fileUrlToVfsUrl(url);
+    if (localFile) iframe.src = localFile;
+    else frame.go(String(url));
+  }
   return frame;
 }
 
@@ -420,11 +513,22 @@ export function getStatus() {
     wispHealth: { ...wispHealth }
   };
 }
+export function vfsUrl(path = "/") {
+  const raw = String(path || "/");
+  if (/^file:\/\//i.test(raw)) {
+    const local = fileUrlToVfsUrl(raw);
+    if (local) return local;
+  }
+  const clean = raw.replace(/\\/g, "/");
+  const parts = clean.split("/").filter(Boolean);
+  if (parts.some(part => part === "." || part === "..")) throw new Error("VFS path traversal is not allowed");
+  return location.origin + "/__n3xn__/vfs/" + parts.map(encodeURIComponent).join("/");
+}
 export function getController() { return controller; }
 export function getBareMuxConnection() { return bareMuxConnection; }
 
 const api = {
-  initialize, setWisp, selectWorkingWisp, getWispPool, createFrame, openUrl, injectScript, injectStyle,
+  initialize, setWisp, selectWorkingWisp, getWispPool, isUrlShuffleEnabled, setUrlShuffleEnabled, vfsUrl, createFrame, openUrl, injectScript, injectStyle,
   evaluate, registerInitScript, onFrameLoad, getStatus, getController,
   getBareMuxConnection
 };

@@ -33,7 +33,7 @@ async function createStarter(){
 async function createNewFile(isPage){
  const name=prompt(isPage?"New page name (example: contact.html):":"New file path (example: css/theme.css):",isPage?"new-page.html":"css/new.css");
  if(!name)return;
- const path=name.startsWith("/")?name:state.root.replace(/\/$/,"")+"/"+name;
+ const rootPrefix=state.root.endsWith("/")?state.root.slice(0,-1):state.root;const path=name.startsWith("/")?name:rootPrefix+"/"+name;
  try{await createFile(path,isPage?"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>New page</title></head><body>\n  <main><h1>New page</h1></main>\n</body></html>\n":"");renderFiles();await openFile(path);}catch(e){status("Create failed: "+e.message);}
 }
 async function checkPage(){
@@ -48,7 +48,7 @@ async function checkPage(){
 }
 async function exportProject(){
  if(!window.JSZip){status("ZIP library unavailable. Use VFS export for this project.");return;}
- const zip=new JSZip();for(const file of state.files.filter(x=>x.type==="file")){const r=await host.read(file.path);const rel=file.path.slice(state.root.length).replace(/^\//,"");zip.file(rel,r.content||"");}
+ const zip=new JSZip();for(const file of state.files.filter(x=>x.type==="file")){const r=await host.read(file.path);const rel=file.path.slice(state.root.length).split("/").filter(Boolean).join("/");zip.file(rel,r.content||"");}
  const blob=await zip.generateAsync({type:"blob"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(state.root.split("/").pop()||"website")+".zip";a.click();URL.revokeObjectURL(url);status("Project ZIP exported.");
 }
 async function onPaintClosed(detail){
@@ -72,7 +72,7 @@ function bind(){
  $("btn-image-edit").onclick=async()=>{const src=getValue().match(/<img[^>]+src=[\"']([^\"']+)/i)?.[1];if(!src){status("Select or add an image element first.");return;}const path=src.startsWith("/")?src:state.root.replace(/\/$/,"")+"/"+src.replace(/^\.\//,"");try{await editImage(path);}catch(e){status("Image edit failed: "+e.message);}};
  $("btn-import").onclick=()=>$("file-import-input").click();$("btn-import-folder").onclick=()=>$("folder-import-input").click();
  const importInputs=[$("file-import-input"),$("folder-import-input")];
- importInputs.forEach(input=>input.addEventListener("change",async()=>{const picked=[...(input.files||[])];if(!picked.length)return;try{for(const file of picked){const relative=file.webkitRelativePath||file.name;const path=state.root.replace(/\\/$/,"")+"/"+relative;await host.write(path,file,{mime:file.type||"application/octet-stream"});}await refreshFiles();renderFiles();status("Imported "+picked.length+" file(s) into the project.");}catch(error){status("Import failed: "+error.message);}finally{input.value="";}}));
+ importInputs.forEach(input=>input.addEventListener("change",async()=>{const picked=[...(input.files||[])];if(!picked.length)return;try{for(const file of picked){const relative=file.webkitRelativePath||file.name;const rootPrefix=state.root.endsWith("/")?state.root.slice(0,-1):state.root;const path=rootPrefix+"/"+relative;await host.write(path,file,{mime:file.type||"application/octet-stream"});}await refreshFiles();renderFiles();status("Imported "+picked.length+" file(s) into the project.");}catch(error){status("Import failed: "+error.message);}finally{input.value="";}}));
  $("btn-workspace").onclick=async()=>{try{const result=await publishAsWorkspace();status("Created WorkSpace "+result.id+".");if(confirm("Launch this WorkSpace now?"))await launchWorkspace(result.id);}catch(e){status("WorkSpace publish failed: "+e.message);}};
  $("btn-close").onclick=()=>host.close();
  document.querySelectorAll("[data-snippet]").forEach(b=>b.onclick=()=>insertSnippet(b.dataset.snippet));

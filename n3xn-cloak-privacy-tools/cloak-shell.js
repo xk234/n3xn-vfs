@@ -248,4 +248,4 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 }
 
 // This module is intentionally loaded before the main app module.
-export const cloakShellResult = activatePenguinStyleCloakShell();
+export const cloakShellResult = activatePenguinStyleCloakShell({ force: !!globalThis.__N3XN_FORCE_PROXY_CLOAK });

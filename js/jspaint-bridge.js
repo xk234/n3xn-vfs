@@ -75,7 +75,7 @@ async function chooseVfsSavePath(defaultName, defaultPath) {
     if (!dir) return null;
     const name = window.prompt("Save image as:", defaultName || "untitled.png");
     if (!name) return null;
-    const cleanName = String(name).trim().replace(/^\\/+/, "");
+    const cleanName = String(name).trim().replace(/^\/+/, "");
     if (!cleanName || cleanName.split("/").some((part) => part === "." || part === "..")) throw new Error("Invalid file name.");
     return normalizePath(dir === "/" ? "/" + cleanName : dir + "/" + cleanName);
   }

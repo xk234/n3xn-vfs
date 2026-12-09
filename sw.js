@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.50-beta — WorkSpaces VFS virtual-origin routing */
-const SHELL = "n3xn-shell-v4-0-50";
+/* n3xn VFS SW v4.0.51-beta — WorkSpaces connection diagnostics */
+const SHELL = "n3xn-shell-v4-0-51";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -755,11 +755,17 @@ async function workspaceVfsResponse(event, url) {
     relativePath = routeParts.slice(4).map(decodeURIComponent).join("/");
   } catch (_) { return new Response("Invalid workspace path", { status: 400 }); }
   const client = event.clientId ? await self.clients.get(event.clientId) : null;
-  if (!client) return new Response("Workspace request has no active N3XN client", { status: 503 });
+  if (!client) {
+    const all = await self.clients.matchAll({type:"window",includeUncontrolled:true});
+    for (const target of all) target.postMessage({type:"N3XN_WORKSPACE_DIAGNOSTIC",workspaceId,stage:"sw.vfs.client.missing",detail:{clientId:event.clientId||null,path:relativePath,url:url.href},level:"error",ts:Date.now()});
+    return new Response("Workspace request has no active N3XN client",{status:503,headers:{"X-N3XN-Workspace-Error":"client-missing"}});
+  }
+  const swLog=(stage,detail,level="info")=>{try{client.postMessage({type:"N3XN_WORKSPACE_DIAGNOSTIC",workspaceId,stage,detail,level,ts:Date.now()});}catch(_){}};
+  swLog("sw.vfs.request",{clientId:event.clientId,path:relativePath,method:event.request.method});
   const channel = new MessageChannel();
   const answer = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { channel.port1.close(); reject(new Error("VFS bridge timeout")); }, 12000);
-    channel.port1.onmessage = message => { clearTimeout(timer); channel.port1.close(); resolve(message.data || {}); };
+    const timer = setTimeout(() => { channel.port1.close(); swLog("sw.vfs.timeout",{path:relativePath,method:event.request.method,timeoutMs:12000},"error"); reject(new Error("VFS bridge timeout after 12000ms")); },12000);
+    channel.port1.onmessage = message => { clearTimeout(timer); channel.port1.close(); const value=message.data||{}; swLog(value.ok===false?"sw.vfs.host.error":"sw.vfs.host.ack",{path:relativePath,status:value.status||null,error:value.error||null},value.ok===false?"error":"info"); resolve(value); };
   });
   const method = event.request.method;
   const requestBody = (method === "PUT" || method === "POST") ? await event.request.arrayBuffer() : null;
@@ -778,7 +784,8 @@ async function workspaceVfsResponse(event, url) {
     headers.set("Cache-Control", "no-store");
     return new Response(event.request.method === "HEAD" ? null : result.body, { status: result.status || 200, headers });
   } catch (error) {
-    return new Response("N3XN workspace VFS bridge failed: " + (error.message || error), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    swLog("sw.vfs.failed",{path:relativePath,error:error.message||String(error)},"error");
+    return new Response("N3XN workspace VFS bridge failed: " + (error.message || error), { status:503, headers:{"Content-Type":"text/plain; charset=utf-8","X-N3XN-Workspace-Error":"vfs-bridge"} });
   }
 }
 

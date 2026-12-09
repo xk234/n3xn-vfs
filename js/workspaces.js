@@ -351,10 +351,15 @@ function createWorkspaceHandle(id, config) {
     resolve(pathname = "") { return path(pathname); },
     async refresh() { return openWorkspace(id); },
     async launch(options = {}) {
+      const report = (stage, detail = "", level = "info") => { try { if (typeof options.onProgress === "function") options.onProgress(stage,detail,level); } catch (_) {} };
       const entry = normalizePath(options.entry || config.project.entry || "index.html");
       const mode = options.mode || config.runtime.document;
+      report("runtime.launch.begin",{id,entry,mode,isolation:config.security?.isolation?.level||"same-origin-path"});
       if (!ORIGIN_MODES.has(mode)) throw new Error("Unsupported document mode: " + mode);
+      report("runtime.config.validated",{document:mode,network:config.network?.enabled,proxy:config.network?.proxy?.enabled,wisp:config.network?.wisp?.enabled});
+      report("security.review.module.load","Loading security review module.");
       const securityReview = await import("./security-review.js");
+      report("security.review.module.ready");
       const isolation = config.security && config.security.isolation && config.security.isolation.level || "same-origin-path";
       const reviewNotice = (mode === "http" || mode === "https" || mode === "external")
         ? (mode === "http" ? "This WorkSpace opens a top-level HTTP page. HTTP does not encrypt transport, and browser extensions with permission for the site may inspect or modify the page. N3XN cannot fully inspect remote page code before it loads." : "This WorkSpace opens a top-level HTTP(S) page. HTTPS protects transport, not against malicious scripts or browser extensions with permission for the site. Extensions may inspect or modify page content; N3XN cannot fully isolate the page from them. External remote code cannot be fully inspected before it loads.")
@@ -363,13 +368,16 @@ function createWorkspaceHandle(id, config) {
           : (mode === "blob" || mode === "about:blank")
             ? "This document inherits its creator's origin. It is not a separate origin security boundary, and extension access to the inherited site may still apply."
             : null;
+      report("security.review.open",{root,noticeRequired:!!reviewNotice});
       const mayRun = await securityReview.reviewWorkspace(root, { title: "WorkSpace: " + id, notice: reviewNotice });
+      report("security.review.result",mayRun?"approved":"cancelled",mayRun?"info":"warn");
       if (!mayRun) return { cancelled: true };
       const routeRoot = new URL("/__n3xn__/workspace/" + encodeURIComponent(id) + "/", location.origin).href;
       const virtualUrl = routeRoot + entry.split("/").map(encodeURIComponent).join("/");
       const openTarget = options.target || config.runtime.launch.target || "_blank";
       const opened = options.window || window.open("about:blank", openTarget);
       if (!opened) throw new Error("The browser blocked the workspace window. Allow pop-ups and launch again.");
+      report("runtime.window.available",{opener:!!opened.opener,target:openTarget,sameOrigin:(()=>{try{return opened.location.origin===location.origin;}catch(_){return false;}})()});
       const runtimeId = id + "@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
       workspaceWindows.set(opened, { id, runtimeId, config: clone(config) });
       workspaceRuntimeTargets.set(runtimeId, opened);
@@ -386,7 +394,9 @@ function createWorkspaceHandle(id, config) {
         opened.location.href = parsed.href;
         return { mode, url: parsed.href, window: opened };
       }
+      report("vfs.entry.read.start",path(entry));
       const source = await readText(path(entry));
+      report("vfs.entry.read.complete",{path:path(entry),characters:source.length});
       if (!/^\s*(?:<!doctype|<html|<head)/i.test(source)) throw new Error("The configured entry file is not an HTML document.");
       const baseTag = '<base href="' + routeRoot.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '">';
       const safeInlineJson = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
@@ -397,24 +407,39 @@ function createWorkspaceHandle(id, config) {
   const base = ${safeInlineJson(routeRoot)};
   const config = ${safeConfig};
   const host = () => window.parent && window.parent !== window ? window.parent : (window.top && window.top.opener ? window.top.opener : window.opener);
-  const rpc = (type, payload = {}, transfer = []) => new Promise((resolve, reject) => {
-    const target = host();
-    if (!target) return reject(new Error("N3XN workspace host is unavailable."));
-    const channel = new MessageChannel();
-    const timer = setTimeout(() => { channel.port1.close(); reject(new Error("N3XN workspace API timed out.")); }, 15000);
-    channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); const value = event.data || {}; value.error ? reject(new Error(value.error)) : resolve(value.result); };
-    try { target.postMessage({ type, workspaceId:id, ...payload }, "*", [channel.port2, ...transfer]); }
-    catch (error) { clearTimeout(timer); channel.port1.close(); reject(error); }
+  let rpcSequence = 0;
+  const diag = (stage,detail="",level="info") => { try { const target=host(); if(target)target.postMessage({type:"N3XN_WORKSPACE_DIAGNOSTIC",workspaceId:id,stage,detail,level,ts:Date.now()},"*"); } catch (_) {} };
+  const rpc = (type,payload={},transfer=[]) => new Promise((resolve,reject)=>{
+    const target=host(),requestId=++rpcSequence,started=Date.now();
+    if(!target){diag("rpc.host.missing",{type,requestId},"error");return reject(new Error("N3XN workspace host is unavailable."));}
+    diag("rpc.send",{type,requestId,method:payload.method||null});
+    const channel=new MessageChannel();
+    const timer=setTimeout(()=>{channel.port1.close();diag("rpc.timeout",{type,requestId,elapsed:Date.now()-started,timeoutMs:15000},"error");reject(new Error("N3XN workspace API timed out after 15000ms ("+type+")."));},15000);
+    channel.port1.onmessage=event=>{
+      clearTimeout(timer);channel.port1.close();const value=event.data||{};
+      if(value.error){diag("rpc.remote.error",{type,requestId,elapsed:Date.now()-started,error:value.error},"error");reject(new Error(value.error));}
+      else{diag("rpc.ack",{type,requestId,elapsed:Date.now()-started});resolve(value.result);}
+    };
+    channel.port1.onmessageerror=()=>{clearTimeout(timer);channel.port1.close();diag("rpc.messageerror",{type,requestId},"error");reject(new Error("Workspace message channel returned an unreadable response."));};
+    try{target.postMessage({type,workspaceId:id,requestId,...payload},"*",[channel.port2,...transfer]);}
+    catch(error){clearTimeout(timer);channel.port1.close();diag("rpc.postmessage.error",{type,requestId,error:error.message||String(error)},"error");reject(error);}
   });
+  diag("runtime.bridge.started",{origin:location.origin,secureContext:!!window.isSecureContext,serviceWorkerAvailable:!!navigator.serviceWorker,serviceWorkerController:!!navigator.serviceWorker?.controller,controllerScript:navigator.serviceWorker?.controller?.scriptURL||null,frameSandbox:window.frameElement?.getAttribute("sandbox")||null});
+  window.addEventListener("error",event=>diag("runtime.window.error",{message:event.message,source:event.filename,line:event.lineno,column:event.colno},"error"));
+  window.addEventListener("unhandledrejection",event=>diag("runtime.unhandledrejection",{reason:String(event.reason?.stack||event.reason?.message||event.reason)},"error"));
   const forward = event => {
     const data = event.data || {}, incoming = event.ports && event.ports[0];
+    if (data.type === "N3XN_WORKSPACE_DIAGNOSTIC") { diag(data.stage||"sw.diagnostic",data.detail||"",data.level||"info"); return; }
     if (data.type !== "N3XN_WORKSPACE_READ" || !incoming) return;
     const body = data.body;
     rpc("N3XN_WORKSPACE_PROXY_READ", { path:data.path, method:data.method, contentType:data.contentType, body }, body ? [body] : [])
       .then(result => { try { incoming.postMessage(result, result && result.body ? [result.body] : []); } catch (_) { incoming.postMessage({ok:false,status:500,error:"Could not relay VFS response."}); } })
       .catch(error => incoming.postMessage({ok:false,status:503,error:error.message}));
   };
-  navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", forward);
+  if(navigator.serviceWorker){
+    navigator.serviceWorker.addEventListener("message",forward);
+    navigator.serviceWorker.ready.then(reg=>diag("runtime.service-worker.ready",{scope:reg.scope,active:!!reg.active,controller:!!navigator.serviceWorker.controller,controllerScript:navigator.serviceWorker.controller?.scriptURL||null})).catch(error=>diag("runtime.service-worker.ready.failed",error.message||String(error),"error"));
+  }else diag("runtime.service-worker.unavailable","This frame has no ServiceWorkerContainer; virtual-origin fetches may not be intercepted.","warn");
   const apiFetch = (path, init = {}) => fetch(new URL(String(path).replace(/^\\/+/, ""), base), init);
   const fsApi = {
     async read(path) { return rpc("N3XN_WORKSPACE_API",{method:"fs.read",path}); },
@@ -548,6 +573,7 @@ function createWorkspaceHandle(id, config) {
   };
   window.n3xn = window.n3xn || {};
   Object.assign(window.n3xn,{app:config.app,workspace:{id,config,root:base},fs:fsApi,storage,python,network:networkApi,proxy,wisp:{set:endpoint=>proxy.setWisp(endpoint),status:()=>proxy.status()},serviceWorker,cache:{prefetch:urls=>serviceWorker.action("cache.prefetch",{urls:(Array.isArray(urls)?urls:[urls]).map(value=>new URL(String(value),base).href)}),keys:()=>serviceWorker.action("cache.keys"),clear:()=>serviceWorker.action("cache.clear")}});
+  diag("runtime.bridge.ready",{apiNames:Object.keys(window.n3xn),workspaceId:id});
 })();
 </script>`;
       const wellFormed = value => {
@@ -594,13 +620,17 @@ const runtimeAgent = `<script src="${new URL("./runtime-agent.js", import.meta.u
         } else if (Array.isArray(iframeConfig.sandbox) && iframeConfig.sandbox.length) frame.setAttribute("sandbox", iframeConfig.sandbox.join(" "));
         if (Array.isArray(iframeConfig.allow) && iframeConfig.allow.length) frame.setAttribute("allow", iframeConfig.allow.join("; "));
         frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
+        frame.addEventListener("load",()=>report("runtime.iframe.load",{srcdoc:true,sandbox:frame.getAttribute("sandbox")||"none"}));
+        frame.addEventListener("error",event=>report("runtime.iframe.error",{message:event.message||"iframe load error"},"error"));
         frame.srcdoc = html;
         opened.document.documentElement.style.cssText = "margin:0;width:100%;height:100%;overflow:hidden";
         opened.document.body.style.cssText = "margin:0;width:100%;height:100%";
         opened.document.body.appendChild(frame);
+        report("runtime.iframe.created",{sandbox:frame.getAttribute("sandbox")||"none",allow:frame.getAttribute("allow")||"",srcdocCharacters:html.length});
         // srcdoc relays messages through the outer popup, so authorize that
         // same WindowProxy (already registered above), not the inner frame.
         workspaceRuntimeTargets.set(runtimeId, opened);
+        report("runtime.launch.complete",{mode,url:"about:blank (srcdoc)",routeRoot,runtimeId});
         return { mode, url: "about:blank (srcdoc)", baseUrl: routeRoot, window: opened, frame };
       }
       opened.document.open();
@@ -609,8 +639,10 @@ const runtimeAgent = `<script src="${new URL("./runtime-agent.js", import.meta.u
       if (mode === "https") {
         // Keep the active document/client while giving it a stable HTTPS URL.
         opened.history.replaceState({ n3xnWorkspace: id }, config.app.name || "N3XN workspace", virtualUrl);
+        report("runtime.launch.complete",{mode,url:virtualUrl,runtimeId});
         return { mode, url: virtualUrl, window: opened };
       }
+      report("runtime.launch.complete",{mode,url:"about:blank",routeRoot,runtimeId});
       return { mode, url: "about:blank", baseUrl: routeRoot, window: opened };
     }
   });

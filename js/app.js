@@ -23,13 +23,42 @@ window.n3xnOfflineProxy = offlineProxy;
 installWorkspaceGlobal();
 installWorkspaceVfsBridge();
 
-// WorkSpaces launcher: render a visible picker in the pre-opened window.
+// WorkSpaces launcher: visible picker + persistent runtime diagnostics.
 const workspacesButton = document.getElementById("btn-workspaces");
 if (workspacesButton && !workspacesButton.__n3xnBound) {
   workspacesButton.__n3xnBound = true;
   workspacesButton.addEventListener("click", async () => {
     const popup = window.open("about:blank", "_blank");
     if (!popup) { await modal.alert("Allow pop-ups to launch a N3XN workspace.", { title: "Pop-up blocked" }); return; }
+    const logBuffer = popup.__n3xnWorkspaceLogBuffer = [];
+    const startedAt = Date.now();
+    const docLine = entry => {
+      const elapsed = Math.max(0, Number(entry.elapsed) || 0).toString().padStart(5, " ");
+      const detail = entry.detail == null ? "" : "  " + (typeof entry.detail === "string" ? entry.detail : JSON.stringify(entry.detail));
+      return elapsed + "ms [" + String(entry.level || "info").toUpperCase() + "] " + entry.stage + detail;
+    };
+    const renderEntry = entry => {
+      try {
+        const log = popup.document && popup.document.getElementById("ws-log");
+        if (!log) return;
+        log.textContent += (log.textContent ? "\n" : "") + docLine(entry);
+        log.scrollTop = log.scrollHeight;
+      } catch (_) {}
+    };
+    const logEvent = (stage, detail = "", level = "info") => {
+      const entry = { ts: Date.now(), elapsed: Date.now() - startedAt, stage: String(stage), detail, level };
+      logBuffer.push(entry);
+      if (logBuffer.length > 500) logBuffer.splice(0, logBuffer.length - 500);
+      renderEntry(entry);
+      try { popup.__n3xnWorkspaceLogRender?.(entry); } catch (_) {}
+      try {
+        const progress = popup.document && popup.document.getElementById("ws-progress");
+        if (progress) progress.textContent = String(stage).replace(/[._-]+/g, " ") + (detail && typeof detail === "string" ? " — " + detail : "");
+      } catch (_) {}
+      return entry;
+    };
+    popup.__n3xnWorkspaceLogRender = entry => renderEntry(entry);
+    logEvent("launcher.popup.opened", { url: popup.location.href, opener: !!popup.opener });
     try {
       popup.document.open();
       const assetUrl = path => new URL("../" + path, import.meta.url).href;
@@ -62,8 +91,11 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
     .ws-status{min-height:24px;white-space:pre-wrap;color:var(--accent-blue);font-size:12px}
     .ws-status.error{color:var(--error)}
     .ws-muted{font-size:11px;color:var(--text-dim)}
+    .ws-log{height:230px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#05080d;color:#b9f6d2;border:1px solid var(--border);border-radius:8px;padding:12px;font:11px/1.55 ui-monospace,monospace;user-select:text}
+    .ws-progress{font-size:12px;color:var(--accent-blue);margin:0 0 10px}
+    .ws-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
     button:disabled{opacity:.5;cursor:wait}
-    @media(max-width:560px){.ws-create-grid{grid-template-columns:1fr}.ws-heading{display:block}.ws-item{align-items:flex-start}}
+    @media(max-width:560px){.ws-create-grid{grid-template-columns:1fr}.ws-heading{display:block}.ws-item{align-items:flex-start}.ws-log{height:190px}}
   </style>
   <script src="${assetUrl("js/runtime-monitor.js")}"></script>
   <script src="${assetUrl("js/penguin-eruda.js")}"></script>
@@ -74,10 +106,7 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
       <div><div class="ws-eyebrow">N3XN / APPLICATION RUNTIME</div><h1>WorkSpaces</h1><p>Launch an existing VFS project or create a new application workspace.</p></div>
       <span class="n3xn-version">N3XN VFS</span>
     </header>
-    <section class="ws-panel">
-      <h2>Existing WorkSpaces</h2>
-      <div id="items" class="ws-items">Loading WorkSpaces…</div>
-    </section>
+    <section class="ws-panel"><h2>Existing WorkSpaces</h2><div id="items" class="ws-items">Loading WorkSpaces…</div></section>
     <section class="ws-panel">
       <h2>Create WorkSpace</h2>
       <div class="ws-create-grid">
@@ -86,79 +115,81 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
       </div>
       <div class="ws-create-action"><button class="btn primary" id="ws-create">Create and launch</button><span class="ws-muted">Projects are stored in your encrypted N3XN VFS.</span></div>
     </section>
+    <section class="ws-panel">
+      <h2>Connection diagnostics</h2><p id="ws-progress" class="ws-progress">Starting launcher…</p>
+      <div class="ws-tools"><button class="btn small" id="ws-copy-log" type="button">Copy logs</button><button class="btn small ghost" id="ws-clear-log" type="button">Clear view</button></div>
+      <pre id="ws-log" class="ws-log" aria-live="polite"></pre>
+      <p class="ws-muted">Captures handshakes, message acknowledgements, service-worker state, VFS requests, failures, and timeouts—even if DevTools stays silent.</p>
+    </section>
     <p id="ws-status" class="ws-status">Connecting to N3XN…</p>
     <p class="ws-muted">Keep this window open while the workspace is being prepared.</p>
   </main>
 </body>
 </html>`);
-
       popup.document.close();
-      const doc = popup.document;
-      const status = doc.getElementById("ws-status");
-      const list = doc.getElementById("items");
-      const createButton = doc.getElementById("ws-create");
+      const doc = popup.document, status = doc.getElementById("ws-status");
+      const list = doc.getElementById("items"), createButton = doc.getElementById("ws-create");
+      const logElement = doc.getElementById("ws-log");
       const setStatus = (message, error = false) => {
         status.textContent = message;
-        status.className = error ? "status error" : "status";
+        status.className = error ? "ws-status error" : "ws-status";
+        logEvent("ui.status", message, error ? "error" : "info");
       };
-      const setBusy = busy => {
-        createButton.disabled = busy;
-        list.querySelectorAll("button").forEach(button => button.disabled = busy);
-      };
+      doc.getElementById("ws-copy-log").addEventListener("click", async () => {
+        try { await popup.navigator.clipboard.writeText(logBuffer.map(docLine).join("\n")); logEvent("diagnostics.copy.complete", "Copied " + logBuffer.length + " events."); }
+        catch (error) { logEvent("diagnostics.copy.failed", error.message || String(error), "error"); }
+      });
+      doc.getElementById("ws-clear-log").addEventListener("click", () => { logElement.textContent = ""; logEvent("diagnostics.view.cleared", "History retained for export."); });
+      const setBusy = busy => { createButton.disabled = busy; list.querySelectorAll("button").forEach(button => button.disabled = busy); };
+      logEvent("launcher.dom.ready", { apiPresent:!!(window.n3xn && window.n3xn.workspaces), secureContext:window.isSecureContext });
+      logEvent("service-worker.snapshot", { supported:"serviceWorker" in navigator, controlled:!!navigator.serviceWorker?.controller, controllerScript:navigator.serviceWorker?.controller?.scriptURL || null });
       const launch = async (id, create = false, name = id) => {
-        setBusy(true);
-        setStatus((create ? "Creating " : "Opening ") + id + "…");
+        setBusy(true); setStatus((create ? "Creating " : "Opening ") + id + "…");
+        logEvent("workspace.launch.request", { id, create });
         try {
           const api = window.n3xn && window.n3xn.workspaces;
           if (!api) throw new Error("N3XN WorkSpaces API is not initialized. Return to N3XN, sign in, and try again.");
-          const starter = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + String(name).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\x27/g, "&#39;") + "</title></head><body style='font:16px system-ui;max-width:760px;margin:3rem auto;padding:1rem'><h1>" + String(name).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\x27/g, "&#39;") + "</h1><p>Your N3XN application workspace is ready.</p><pre>Try n3xn.fs, n3xn.python, n3xn.proxy, and n3xn.storage.</pre></body></html>";
-          const workspace = create ? await api.create({ id, name }, { entryContent: starter }) : await api.open(id);
-          const result = await workspace.launch({ window: popup });
+          logEvent("workspace.api.available", { version:api.version });
+          const escaped = value => String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\x27/g,"&#39;");
+          const starter = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + escaped(name) + "</title></head><body style='font:16px system-ui;max-width:760px;margin:3rem auto;padding:1rem'><h1>" + escaped(name) + "</h1><p>Your N3XN application workspace is ready.</p><pre>Try n3xn.fs, n3xn.python, n3xn.proxy, and n3xn.storage.</pre></body></html>";
+          logEvent("workspace.registry." + (create ? "create" : "open") + ".start", id);
+          const workspace = create ? await api.create({ id, name }, { entryContent:starter }) : await api.open(id);
+          logEvent("workspace.registry.ready", { id:workspace.id, root:workspace.root });
+          const result = await workspace.launch({ window:popup, onProgress:(stage,detail,level)=>logEvent(stage,detail,level) });
           if (result && result.cancelled) setStatus("Launch cancelled during the security review.");
+          else logEvent("workspace.launch.returned", { mode:result?.mode, url:result?.url });
         } catch (error) {
           setBusy(false);
+          logEvent("workspace.launch.failed", { name:error?.name, message:error?.message || String(error), stack:error?.stack || null }, "error");
           setStatus("Could not launch " + id + ": " + (error && error.message || error), true);
         }
       };
       const refresh = async () => {
+        logEvent("workspace.registry.list.start");
         try {
           const api = window.n3xn && window.n3xn.workspaces;
           if (!api) throw new Error("N3XN WorkSpaces API is not initialized. Return to N3XN, sign in, and try again.");
           const items = await api.list();
+          logEvent("workspace.registry.list.complete", { count:items.length, ids:items.map(item=>item.id) });
           list.textContent = "";
-          if (!items.length) {
-            const empty = doc.createElement("p");
-            empty.textContent = "No WorkSpaces yet. Create your first one below.";
-            list.appendChild(empty);
-          }
+          if (!items.length) { const empty=doc.createElement("p"); empty.textContent="No WorkSpaces yet. Create your first one below."; list.appendChild(empty); }
           items.forEach(item => {
-            const row = doc.createElement("div");
-            row.className = "ws-item";
-            const label = doc.createElement("span");
-            label.className = "ws-item-name";
-            label.textContent = item.id;
-            const button = doc.createElement("button");
-            button.className = "btn small primary";
-            button.textContent = "Open";
-            button.addEventListener("click", () => launch(item.id));
-            row.append(label, button);
-            list.appendChild(row);
+            const row=doc.createElement("div"); row.className="ws-item";
+            const label=doc.createElement("span"); label.className="ws-item-name"; label.textContent=item.id;
+            const button=doc.createElement("button"); button.className="btn small primary"; button.textContent="Open";
+            button.addEventListener("click",()=>launch(item.id)); row.append(label,button); list.appendChild(row);
           });
           setStatus(items.length + " workspace(s) available.");
         } catch (error) {
-          list.textContent = "Could not load WorkSpaces.";
-          setStatus(error && error.message || String(error), true);
+          logEvent("workspace.registry.list.failed", { name:error?.name, message:error?.message || String(error), stack:error?.stack || null }, "error");
+          list.textContent="Could not load WorkSpaces."; setStatus(error && error.message || String(error),true);
         }
       };
-      createButton.addEventListener("click", () => {
-        const id = doc.getElementById("ws-id").value.trim();
-        const name = doc.getElementById("ws-name").value.trim() || id;
-        if (!id) { setStatus("Enter a workspace ID first.", true); return; }
-        launch(id, true, name);
-      });
-      refresh();
+      createButton.addEventListener("click",()=>{const id=doc.getElementById("ws-id").value.trim(),name=doc.getElementById("ws-name").value.trim()||id;if(!id){setStatus("Enter a workspace ID first.",true);return;}launch(id,true,name);});
+      logEvent("launcher.ready","Waiting for a workspace selection."); refresh();
     } catch (error) {
-      try { popup.document.body.textContent = "N3XN WorkSpaces could not start: " + (error.message || error); } catch (_) {}
+      logEvent("launcher.initialization.failed", { name:error?.name, message:error?.message || String(error), stack:error?.stack || null }, "error");
+      try { popup.document.body.textContent="N3XN WorkSpaces could not start: "+(error.message||error); } catch (_) {}
     }
   });
 }

@@ -1,5 +1,5 @@
 /**
- * n3xn VFS v4.0.20-beta
+ * n3xn VFS v4.0.21-beta
  */
 export const VERSION = "4.0.20-beta";
 export const VERSION_LABEL = "v" + VERSION;

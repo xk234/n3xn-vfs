@@ -1,9 +1,10 @@
 
-/* n3xn VFS SW v4.0.20-beta — cache-first Monaco CDN bootstrap + adaptive OPFS/Scramjet */
-const SHELL = "n3xn-shell-v4-0-20";
+/* n3xn VFS SW v4.0.21-beta — local-first Monaco + isolated CDN cache */
+const SHELL = "n3xn-shell-v4-0-21";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
-const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v2";
+const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v3";
+const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v1";
 const ERUDA_PREFIX = "/eruda/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
 const MONACO_CDN_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/";
@@ -242,7 +243,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE]);
+      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE]);
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
       await loadFlags();
@@ -324,26 +325,35 @@ async function putBoth(cache, localUrl, remoteUrl, buf, contentType) {
 }
 
 async function warmMonaco() {
-  const cache = await caches.open(LOCAL_VENDOR_CACHE);
+  const localCache = await caches.open(LOCAL_VENDOR_CACHE);
+  const cdnCache = await caches.open(MONACO_CDN_CACHE);
   const results = await Promise.all(MONACO_CORE.map(async (rel) => {
     const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel;
     try {
-      if (await cache.match(localUrl)) return true;
+      if (await localCache.match(localUrl)) return true;
+
+      // Prefer a repository file if it exists. This is deliberately checked
+      // before the CDN cache so a later vendor upload automatically takes over.
       let response = null;
       try {
         const local = await fetch(localUrl, { cache: "no-cache" });
         const localType = (local.headers.get("Content-Type") || "").toLowerCase();
         if (local.ok && !localType.includes("text/html")) response = local;
       } catch (_) {}
-      if (!response && rel !== "languages.json") {
-        const remote = await fetch(MONACO_CDN_BASE + rel, {
-          mode: "cors", credentials: "omit", redirect: "follow"
-        });
-        const remoteType = (remote.headers.get("Content-Type") || "").toLowerCase();
-        if (remote.ok && !remoteType.includes("text/html")) response = remote;
+      if (response) {
+        await localCache.put(localUrl, response.clone());
+        return true;
       }
-      if (!response) throw new Error("asset unavailable");
-      await cache.put(localUrl, response.clone());
+
+      if (await cdnCache.match(localUrl)) return true;
+      if (rel === "languages.json") return false;
+
+      const remote = await fetch(MONACO_CDN_BASE + rel, {
+        mode: "cors", credentials: "omit", redirect: "follow"
+      });
+      const remoteType = (remote.headers.get("Content-Type") || "").toLowerCase();
+      if (!remote.ok || remoteType.includes("text/html")) throw new Error("CDN HTTP " + remote.status);
+      await cdnCache.put(localUrl, remote.clone());
       return true;
     } catch (error) {
       console.warn("[n3xn sw] Monaco core asset not warmed:", rel, error);
@@ -982,10 +992,16 @@ async function localVendorProxy(req, url, prefix, cacheName, label) {
 }
 
 async function monacoAssetProxy(req, url, rel) {
-  const cache = await caches.open(LOCAL_VENDOR_CACHE);
+  const localCache = await caches.open(LOCAL_VENDOR_CACHE);
+  const cdnCache = await caches.open(MONACO_CDN_CACHE);
   const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel + url.search;
-  const hit = await cache.match(localUrl);
-  if (hit) return hit;
+
+  // Cache actual repository assets separately from CDN fallbacks. This lets a
+  // future full local upload take precedence without requiring the user to
+  // clear browser storage or lose already-cached CDN assets.
+  const localHit = await localCache.match(localUrl);
+  if (localHit) return localHit;
+
   try {
     let response = null;
     try {
@@ -993,23 +1009,32 @@ async function monacoAssetProxy(req, url, rel) {
       const localType = (local.headers.get("Content-Type") || "").toLowerCase();
       if (local.ok && !localType.includes("text/html")) response = local;
     } catch (_) {}
-    if (!response && rel !== "languages.json") {
-      const remote = MONACO_CDN_BASE + rel + url.search;
-      const cdn = await fetch(remote, {
-        mode: "cors", credentials: "omit", redirect: "follow"
-      });
-      const type = (cdn.headers.get("Content-Type") || "").toLowerCase();
-      if (cdn.ok && !type.includes("text/html")) response = cdn;
-      else if (!cdn.ok) return cdn;
+
+    if (response) {
+      await localCache.put(localUrl, response.clone());
+      return response;
     }
-    if (!response) {
-      return new Response("Monaco asset unavailable: " + rel, {
+
+    const cdnHit = await cdnCache.match(localUrl);
+    if (cdnHit) return cdnHit;
+
+    // languages.json is generated from the official package's ESM language
+    // contributions and committed locally; it is not part of npm's min/ tree.
+    if (rel === "languages.json") {
+      return new Response("Monaco language registry is missing: " + rel, {
         status: 503,
         headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Monaco-Miss": "1" }
       });
     }
-    await cache.put(localUrl, response.clone());
-    return response;
+
+    const remote = MONACO_CDN_BASE + rel + url.search;
+    const cdn = await fetch(remote, {
+      mode: "cors", credentials: "omit", redirect: "follow"
+    });
+    const type = (cdn.headers.get("Content-Type") || "").toLowerCase();
+    if (!cdn.ok || type.includes("text/html")) return cdn;
+    await cdnCache.put(localUrl, cdn.clone());
+    return cdn;
   } catch (error) {
     console.warn("[n3xn sw] Monaco cache/CDN miss:", rel, error);
     return new Response("Monaco asset is not cached and the CDN is unreachable: " + rel, {

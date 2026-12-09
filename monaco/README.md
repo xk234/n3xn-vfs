@@ -39,7 +39,7 @@ Worker URLs are bootstrapped from the same-origin `/monaco/` root. Keep the mini
 
 ## Offline behavior and Chromebook memory
 
-The service worker routes all `/monaco/` requests through a persistent cache-first proxy. It first checks the cache, then prefers a same-origin file if one has been uploaded, and otherwise fetches the exact matching file from `https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/`. The response is stored under the same-origin `/monaco/` URL, so AMD modules and workers continue to use stable same-origin paths. The small core runtime set is warmed during service-worker installation; language tokenizers, workers, themes, CSS, fonts, and other assets are cached lazily when requested. It does **not** eagerly download the full 94 MB package. After each asset has been fetched once successfully, it is available offline. If an asset has not yet been fetched and the device is offline, that first request cannot be fulfilled.
+The service worker uses separate persistent caches for repository-hosted Monaco files and CDN fallbacks. For each `/monaco/` request it checks the local-vendor cache, tries the same-origin repository path, checks the CDN cache, and only then fetches the exact matching file from `https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/`. This ordering means a future full local upload automatically takes precedence over previously cached CDN copies. AMD modules and workers continue to use stable same-origin paths. The small core runtime set is warmed during service-worker installation; language tokenizers, workers, themes, CSS, fonts, and other assets are cached lazily when requested. It does **not** eagerly download the full 94 MB package. After each asset has been fetched once successfully, it is available offline. If an asset has not yet been fetched and the device is offline, that first request cannot be fulfilled.
 
 ## Package provenance and license
 
@@ -53,6 +53,6 @@ Keep the upstream MIT license and third-party notices with the vendored package.
 
 ## Temporary CDN-backed runtime
 
-Until the full npm archive is uploaded, the `/monaco/` path is a same-origin virtual vendor tree backed by jsDelivr. The service worker pins the source to Monaco 0.52.0 and caches successful responses under their local `/monaco/` request URLs. It prefers actual repository files before using the CDN, so the later full upload can be deployed without changing the editor loader. The service worker cache is versioned separately from the app shell; a future transition to a fully local package can invalidate the CDN-backed entries by bumping the vendor cache name.
+Until the full npm archive is uploaded, the `/monaco/` path is a same-origin virtual vendor tree backed by jsDelivr. The service worker pins the source to Monaco 0.52.0 and caches successful responses under their local `/monaco/` request URLs. It prefers actual repository files before using the CDN, so the later full upload can be deployed without changing the editor loader. Repository-hosted Monaco assets and CDN-backed assets are stored separately, so a later full local upload can take precedence without deleting the cached CDN fallback.
 
 Eruda is independent: `/eruda/eruda.js` and `/eruda/n3xn-eruda.css` are served only from the repository and its local cache.

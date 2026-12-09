@@ -156,7 +156,7 @@ function n3xnMonacoHexColor(value, fallback = "#000000") {
     if (raw.length === 3) return "#" + raw.split("").map(ch => ch + ch).join("");
     return "#" + raw.toUpperCase();
   }
-  const rgb = input.match(/^rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)(?:\\s*,\\s*([\\d.]+))?\\s*\\)$/i);
+  const rgb = input.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
   if (!rgb) return fallback;
   const channel = n => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, "0");
   const alpha = rgb[4] == null ? "" : channel(Math.round(Math.max(0, Math.min(1, Number(rgb[4]))) * 255));
@@ -175,8 +175,8 @@ function definePenguinMonacoTheme(win) {
     const style = win.getComputedStyle(node);
     const bg = style.backgroundColor;
     if (bg && bg !== "transparent" && !/rgba\([^)]*,\s*0\s*\)$/.test(bg)) {
-      background = bg;
-      if (style.color) foreground = style.color;
+      background = n3xnMonacoHexColor(bg, background);
+      if (style.color) foreground = n3xnMonacoHexColor(style.color, foreground);
       if (/panel|container|content|body/i.test(String(node.className || ""))) break;
     }
   }

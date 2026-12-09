@@ -669,6 +669,41 @@ async function fetchScramjetOffline(event) {
   }
 }
 
+/**
+ * N3XN WorkSpaces virtual-origin transport.
+ * The SW never reads/decrypts OPFS itself. It asks the controlled shell page
+ * to read a VFS file and returns the bytes as a normal same-origin response.
+ */
+async function workspaceVfsResponse(event, url) {
+  const match = url.pathname.match(/^\\/__n3xn__\\/workspace\\/([^/]+)\\/(.*)$/);
+  if (!match) return new Response("Bad workspace URL", { status: 400 });
+  let workspaceId;
+  let relativePath;
+  try {
+    workspaceId = decodeURIComponent(match[1]);
+    relativePath = match[2].split("/").map(decodeURIComponent).join("/");
+  } catch (_) { return new Response("Invalid workspace path", { status: 400 }); }
+  const client = event.clientId ? await self.clients.get(event.clientId) : null;
+  if (!client) return new Response("Workspace request has no active N3XN client", { status: 503 });
+  const channel = new MessageChannel();
+  const answer = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { channel.port1.close(); reject(new Error("VFS bridge timeout")); }, 12000);
+    channel.port1.onmessage = message => { clearTimeout(timer); channel.port1.close(); resolve(message.data || {}); };
+  });
+  client.postMessage({ type: "N3XN_WORKSPACE_READ", workspaceId, path: relativePath || "index.html", method: event.request.method }, [channel.port2]);
+  try {
+    const result = await answer;
+    if (!result.ok) return new Response(result.error || "Workspace file not found", { status: result.status || 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Workspace": workspaceId } });
+    const headers = new Headers(result.headers || {});
+    headers.set("X-N3XN-Workspace", workspaceId);
+    headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("Cache-Control", "no-store");
+    return new Response(event.request.method === "HEAD" ? null : result.body, { status: result.status || 200, headers });
+  } catch (error) {
+    return new Response("N3XN workspace VFS bridge failed: " + (error.message || error), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
@@ -676,6 +711,21 @@ self.addEventListener("fetch", (event) => {
   // Scramjet must receive non-GET requests too (forms and application APIs).
   if (url.origin === self.location.origin && url.pathname.startsWith(SCRAMJET_PREFIX)) {
     event.respondWith(fetchScramjetOffline(event));
+    return;
+  }
+
+  // N3XN multi-file workspace URLs are real same-origin paths, not blob documents.
+  if (url.origin === self.location.origin && url.pathname.startsWith("/__n3xn__/workspace/")) {
+    if (req.method === "GET" || req.method === "HEAD") {
+      event.respondWith(workspaceVfsResponse(event, url));
+    } else if (req.method === "OPTIONS") {
+      event.respondWith(new Response(null, { status: 204, headers: {
+        "Access-Control-Allow-Origin": url.origin,
+        "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        "Access-Control-Max-Age": "600"
+      }}));
+    }
     return;
   }
 

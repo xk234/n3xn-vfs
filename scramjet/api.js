@@ -35,7 +35,11 @@ export async function createApp({ container, url = "", title = "n3xn app", allow
     try { onLoad?.({ frame, iframe, url: iframe.src }); } catch (error) { console.warn("[n3xn app] load hook failed", error); }
   };
   iframe.addEventListener("load", handleLoad);
-  if (url) frame.go(String(url));
+  if (url) {
+    const value = String(url);
+    if (/^(?:file|vfs|n3xn):\/\//i.test(value)) iframe.src = runtime.vfsUrl(value);
+    else frame.go(value);
+  }
   return frame;
 }
 

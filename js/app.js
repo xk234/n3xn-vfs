@@ -484,7 +484,7 @@ function renderNode(container, node, path, depth) {
           (async () => {
             if (!isDir) {
               const f = await fs.readFile(full);
-              await fs.writeFile(dest, f.content, { mime: f.mime });
+              await fs.writeFile(dest, f.content, { mime: f.mime, fileId: f.fileId });
               await fs.remove(full);
             }
             await refreshTree();
@@ -838,7 +838,31 @@ document.getElementById("btn-save").onclick = async () => {
     alert("Save failed: " + e.message);
   }
 };
+
 document.getElementById("btn-run").onclick = () => runActiveFile();
+
+const runSettingsButton = document.getElementById("btn-run-settings");
+if (runSettingsButton) {
+  runSettingsButton.onclick = async () => {
+    const path = window.__n3xnActivePath;
+    if (!path) return setStatus("Open a file first");
+    try {
+      const current = await db.getFileRunSettings(path);
+      const saveResourcesOffline = confirm(
+        "Per-file setting: save public remote scripts, styles, images, fonts and related assets for offline replay?\\n\\nCurrent: " +
+        (current.saveResourcesOffline ? "ON" : "OFF") + "\\n\\nOK = ON · Cancel = OFF"
+      );
+      const rewriteBaseUrls = confirm(
+        "Per-file setting: rewrite remote base href URLs so relative assets (offlineClient.js, c2.js, images and audio) use n3xn's offline cache?\\n\\nCurrent: " +
+        (current.rewriteBaseUrls ? "ON" : "OFF") + "\\n\\nOK = ON · Cancel = OFF"
+      );
+      await db.setFileRunSettings(path, { saveResourcesOffline, rewriteBaseUrls });
+      setStatus("Encrypted run settings saved for " + path);
+    } catch (error) {
+      setStatus("Run settings failed: " + (error.message || error));
+    }
+  };
+}
 document.getElementById("btn-preview-close-bar").onclick = () => {
   window.__n3xnHidePreview();
 };

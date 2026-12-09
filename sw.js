@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.26-beta — shell-context Monaco loader + jQuery URL routing */
-const SHELL = "n3xn-shell-v4-0-26";
+/* n3xn VFS SW v4.0.27-beta — shell-context Monaco loader + jQuery URL routing */
+const SHELL = "n3xn-shell-v4-0-27";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v3";

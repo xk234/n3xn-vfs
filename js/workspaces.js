@@ -20,6 +20,7 @@ const ORIGIN_MODES = new Set(["https", "http", "blob", "about:blank", "srcdoc", 
 const CORS_MODES = new Set(["native", "same-origin", "n3xn-proxy", "opaque", "disabled"]);
 const SW_MODES = new Set(["managed", "native", "disabled", "compatibility"]);
 const workspaceWindows = new WeakMap();
+let workspaceSwToken = null;
 const DEFAULT_CONFIG = {
   format: WORKSPACE_FORMAT,
   version: WORKSPACE_VERSION,
@@ -502,6 +503,14 @@ function createWorkspaceHandle(id, config) {
 export function installWorkspaceVfsBridge() {
   if (typeof navigator === "undefined" || !navigator.serviceWorker || window.__n3xnWorkspaceBridgeInstalled) return;
   window.__n3xnWorkspaceBridgeInstalled = true;
+  workspaceSwToken = workspaceSwToken || (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2,"0")).join(""));
+  const registerWorkspaceSwHost = () => {
+    const controller = navigator.serviceWorker.controller;
+    if (controller) controller.postMessage({ type:"N3XN_WORKSPACE_AUTH", token:workspaceSwToken });
+  };
+  registerWorkspaceSwHost();
+  navigator.serviceWorker.addEventListener("controllerchange", registerWorkspaceSwHost);
+  navigator.serviceWorker.ready.then(registerWorkspaceSwHost).catch(() => {});
   window.addEventListener("message", async event => {
     const data = event.data || {};
     const port = event.ports && event.ports[0];
@@ -582,7 +591,7 @@ export function installWorkspaceVfsBridge() {
         if (!cfg.serviceWorker.enabled || cfg.serviceWorker.mode === "disabled") throw new Error("Workspace service-worker API is disabled.");
         const controller = navigator.serviceWorker && navigator.serviceWorker.controller;
         if (!controller) throw new Error("N3XN service worker is not controlling the shell.");
-        result = await new Promise((resolve,reject)=>{ const channel = new MessageChannel(); const timer=setTimeout(()=>{channel.port1.close();reject(new Error("Workspace SW action timed out."));},10000); channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();e.data&&e.data.error?reject(new Error(e.data.error)):resolve(e.data&&e.data.result);}; controller.postMessage({type:"N3XN_WORKSPACE_ACTION",workspaceId:allowedId,action:String(data.action),data:{...(data.data||{}),namespace:cfg.storage.namespace||allowedId}},[channel.port2]); });
+        result = await new Promise((resolve,reject)=>{ const channel = new MessageChannel(); const timer=setTimeout(()=>{channel.port1.close();reject(new Error("Workspace SW action timed out."));},10000); channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();e.data&&e.data.error?reject(new Error(e.data.error)):resolve(e.data&&e.data.result);}; controller.postMessage({type:"N3XN_WORKSPACE_ACTION",workspaceId:allowedId,token:workspaceSwToken,action:String(data.action),data:{...(data.data||{}),namespace:cfg.storage.namespace||allowedId}},[channel.port2]); });
       }
       else if (data.method === "fs.list") result = fs.ls(workspacePath(allowedId, safeWorkspacePath(data.path || "", "read")));
       else if (data.method === "fs.exists") result = fs.exists(workspacePath(allowedId, safeWorkspacePath(data.path || "", "read")));

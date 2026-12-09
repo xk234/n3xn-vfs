@@ -116,3 +116,12 @@ The previous whole-payload `~n2` wrapper changed the shape of Scramjet's destina
 - Continue decoding legacy `~n1` and `~n2` links.
 
 This borrows the URL-rewriting compatibility approach, not Rammerhead's server/session implementation. The nonce-derived dictionary is obfuscation, not encryption.
+
+
+## Scramjet-native Rammerhead-inspired URL codec (4.0.75-beta)
+
+The route shuffler now lives in Scramjet's own `config.codec.encode/decode` pair, rather than monkey-patching only `controller.encodeUrl`. Scramjet uses this codec for navigation and URLs emitted by its HTML/CSS/JavaScript rewriter, keeping every rewrite on the same format.
+
+The `_n3` codec uses a per-URL nonce-derived shuffled dictionary and a reversible position offset. It preserves valid `%XX` escape triplets byte-for-byte, following the key compatibility technique in Rammerhead's StrShuffler. Empty strings remain empty, and codec output contains no raw query or fragment delimiters. The root service worker pre-decodes only legacy `~n1`/`~n2` routes; new routes are decoded by Scramjet's configured codec.
+
+The shuffle toggle is synchronized to the Scramjet worker. Legacy `~n1` and `~n2` request decoding remains available. This is URL obfuscation, not encryption.

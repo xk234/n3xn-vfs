@@ -133,8 +133,6 @@ function definePenguinMonacoTheme(win) {
 
 function installN3xnErudaEnhancements(win, doc) {
   if (!win || !doc || !win.eruda || win.__n3xnErudaUiInstalled) return;
-  win.__n3xnErudaUiInstalled = true;
-
   // Load n3xn's theme into Eruda's shadow tree so it remains isolated from
   // the inspected page's CSS and works in injected blob/srcdoc documents.
   const erudaRoot = win.eruda._$el?.get?.(0);
@@ -152,6 +150,7 @@ function installN3xnErudaEnhancements(win, doc) {
   const consoleTool = win.eruda.get && win.eruda.get("console");
   const consoleRoot = consoleTool?._$el?.get?.(0);
   if (!consoleRoot || consoleRoot.__n3xnContextMenuInstalled) return;
+  win.__n3xnErudaUiInstalled = true;
   consoleRoot.__n3xnContextMenuInstalled = true;
 
   let menu = null;

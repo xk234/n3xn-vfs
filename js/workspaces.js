@@ -618,6 +618,18 @@ const runtimeId = id + "@" + Date.now().toString(36) + "-" + Math.random().toStr
  * Only controlled same-origin N3XN clients receive these requests.
  */
 export function installWorkspaceVfsBridge() {
+export function installWorkspaceVfsBridge() {
+  if (typeof window === "undefined") return;
+  if (!window.__n3xnRuntimeMetricsBridgeInstalled) {
+    window.__n3xnRuntimeMetricsBridgeInstalled = true;
+    window.addEventListener("message", event => {
+      const data = event.data || {};
+      if (data.type !== "N3XN_RUNTIME_METRICS") return;
+      const record = workspaceWindows.get(event.source);
+      if (record && record.id === data.workspaceId && window.__n3xnRuntimeMonitor)
+        window.__n3xnRuntimeMonitor.ingestWorkspace(record.runtimeId || record.id, data.metrics);
+    });
+  }
   if (typeof navigator === "undefined" || !navigator.serviceWorker || window.__n3xnWorkspaceBridgeInstalled) return;
   window.__n3xnWorkspaceBridgeInstalled = true;
   workspaceSwToken = workspaceSwToken || (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2,"0")).join(""));
@@ -634,12 +646,6 @@ export function installWorkspaceVfsBridge() {
   navigator.serviceWorker.ready.then(registerWorkspaceSwHost).catch(() => {});
   window.addEventListener("message", async event => {
     const data = event.data || {};
-    if (data.type === "N3XN_RUNTIME_METRICS") {
-      const record = workspaceWindows.get(event.source);
-      if (record && record.id === data.workspaceId && window.__n3xnRuntimeMonitor)
-        window.__n3xnRuntimeMonitor.ingestWorkspace(record.runtimeId || record.id, data.metrics);
-      return;
-    }
     const port = event.ports && event.ports[0];
     if (!port || !data.type || !String(data.type).startsWith("N3XN_WORKSPACE_")) return;
     const workspaceRecord = workspaceWindows.get(event.source);

@@ -102,3 +102,17 @@ The service worker also warms Eruda and JSZip independently of optional CDN sett
 - The shell keeps the original proxied URL in its inner frame and uses the same cloak implementation as the VFS installed-app shell. This is a presentation/framing layer, not encryption, anonymity, or a way to override browser/device security policy.
 - New proxy route payloads use the versioned `~n2` codec: a fresh nonce per encode, byte-level stream scrambling, deterministic Fisher–Yates position shuffling, four reversible alphabet-transform rounds, and an FNV-1a corruption check. The service worker and browser controller share matching synchronous logic so request routing can decode before Scramjet handles the request.
 - Existing `~n1` URLs remain readable for backward compatibility. The checksum detects accidental corruption; the codec is obfuscation, not cryptographic confidentiality or authentication.
+
+
+## Rammerhead-style route shuffling (4.0.74-beta)
+
+The previous whole-payload `~n2` wrapper changed the shape of Scramjet's destination path. The new `_n3` format follows the compatibility strategy in Rammerhead's StrShuffler:
+
+- Transform the existing Scramjet destination segment in place instead of wrapping it in a new encoded blob.
+- Use a per-route shuffled character dictionary with a reversible position offset.
+- Preserve valid `%XX` escape triplets byte-for-byte, especially encoded delimiters such as `%2F`, `%3A`, and `%3F`.
+- Leave characters outside the safe alphabet unchanged.
+- Unshuffle in the controller's decode boundary and in the root service worker before Scramjet route parsing.
+- Continue decoding legacy `~n1` and `~n2` links.
+
+This borrows the URL-rewriting compatibility approach, not Rammerhead's server/session implementation. The nonce-derived dictionary is obfuscation, not encryption.

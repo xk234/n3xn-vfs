@@ -171,7 +171,7 @@ function installPenguinEruda(doc, openPanel = false) {
       observer.observe(inputContainer, { attributes: true, attributeFilter: ["class"] });
 
       let editor = null;
-      const base = win.location.origin + "/__monaco__/npm/monaco-editor@0.52.0/min/";
+      const base = win.location.origin + "/monaco/";
       const startEditor = () => {
         try {
           if (!win.require || !win.require.config) {
@@ -259,7 +259,7 @@ function installPenguinEruda(doc, openPanel = false) {
       if (!sources || typeof sources._renderHtml !== "function") return false;
 
       win.__penguinMonacoSourcesInstalled = true;
-      const base = win.location.origin + "/__monaco__/npm/monaco-editor@0.52.0/min/";
+      const base = win.location.origin + "/monaco/";
       const loadMonaco = (ready, failed) => {
         if (win.monaco && win.monaco.editor) {
           ready();
@@ -728,12 +728,12 @@ function installPenguinEruda(doc, openPanel = false) {
       // Cache the source text, never a Blob URL. Blob URLs are single-use
       // per-document resources and are revoked after each successful load.
       if (!window.__penguinErudaBundlePromise) {
-        window.__penguinErudaBundlePromise = window.fetch("https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js", {
+        window.__penguinErudaBundlePromise = window.fetch(new URL("/eruda/eruda.js", window.location.href).href, {
           mode: "cors",
           credentials: "omit",
           cache: "force-cache"
         }).then((response) => {
-          if (!response.ok) throw new Error("Eruda CDN returned HTTP " + response.status);
+          if (!response.ok) throw new Error("Local /eruda/eruda.js returned HTTP " + response.status);
           return response.text();
         }).then((source) => {
           if (!source || source.length < 10000) throw new Error("Eruda bundle response was empty or incomplete");

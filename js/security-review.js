@@ -67,7 +67,7 @@ export function scanFiles(files=[]){
         const config=JSON.parse(source);
         const addConfig=(id,severity,title,field,explanation)=>{
           const marker='"'+field.split(".").pop()+'"',at=source.indexOf(marker),line=at>=0?lineAt(source,at):1;
-          all.push({key:"config:"+id+":"+path,severity,title,path,line,sample:field,explanation});
+          all.push({key:"config:"+id+":"+path,id:"config-"+id,severity,title,path,line,sample:field,explanation});
         };
         if(config.network?.enabled!==false&&config.apis?.network!==false)
           addConfig("network-enabled","info","Workspace network API enabled","network.enabled","This WorkSpace can make network requests through its configured APIs. Network-capable code can expose the user's public IP and connection metadata.");
@@ -122,6 +122,10 @@ function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.cla
 export function isGeneralWarningDismissed(){try{return localStorage.getItem(DISMISS_KEY)==="1";}catch(_){return false;}}
 export function reviewFiles(files,options={}){return showReview(scanFiles(files),options);}
 export function reviewSource(source,path,options={}){return reviewFiles([{path,content:source}],options);}
+export function isReviewableFile(path, mode) {
+  if (["html","html-window","js","python","py","lua","c","cpp","rust","go","react","jsx","tsx","n3-site","n3site","kaboom","phaser","pixi","three","matter","p5","game","blob-open"].includes(String(mode || "").toLowerCase())) return true;
+  return /\\.(?:html?|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|wasm|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go)$/i.test(String(path || ""));
+}
 export async function reviewWorkspace(root,options={}){return reviewFiles(await collectWorkspaceFiles(root,options),options);}
 
 export async function reviewVfsFile(path, source, options = {}) {

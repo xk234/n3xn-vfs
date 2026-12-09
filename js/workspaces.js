@@ -366,12 +366,15 @@ function createWorkspaceHandle(id, config) {
   navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", forward);
   const apiFetch = (path, init = {}) => fetch(new URL(String(path).replace(/^\\/+/, ""), base), init);
   const fsApi = {
-    async read(path) { const r = await apiFetch(path); if (!r.ok) throw new Error(await r.text()); return r.arrayBuffer(); },
-    async readText(path) { const r = await apiFetch(path); if (!r.ok) throw new Error(await r.text()); return r.text(); },
-    async write(path, value, mime = "application/octet-stream") { const r = await apiFetch(path, {method:"PUT",headers:{"Content-Type":mime},body:value}); if (!r.ok) throw new Error(await r.text()); return r.json(); },
-    async remove(path) { const r = await apiFetch(path, {method:"DELETE"}); if (!r.ok) throw new Error(await r.text()); return true; },
+    async read(path) { return rpc("N3XN_WORKSPACE_API",{method:"fs.read",path}); },
+    async readText(path) { return rpc("N3XN_WORKSPACE_API",{method:"fs.readText",path}); },
+    async write(path, value, mime = "application/octet-stream") {
+      const body = value instanceof Blob ? await value.arrayBuffer() : value instanceof Uint8Array ? value.buffer.slice(value.byteOffset,value.byteOffset+value.byteLength) : value;
+      return rpc("N3XN_WORKSPACE_API",{method:"fs.write",path,body,mime},body instanceof ArrayBuffer ? [body] : []);
+    },
+    async remove(path) { return rpc("N3XN_WORKSPACE_API",{method:"fs.remove",path}); },
     async list(path = "") { return rpc("N3XN_WORKSPACE_API", {method:"fs.list",path}); },
-    async exists(path) { const r = await apiFetch(path,{method:"HEAD"}); return r.ok; }
+    async exists(path) { return rpc("N3XN_WORKSPACE_API",{method:"fs.exists",path}); }
   };
   const storagePrefix = "n3xn:workspace:" + id + ":";
   const storage = {
@@ -452,6 +455,20 @@ export function installWorkspaceVfsBridge() {
       }
       if (data.type !== "N3XN_WORKSPACE_API") throw new Error("Unknown workspace host API.");
       if (data.method === "fs.list") result = fs.ls(workspacePath(allowedId, data.path || ""));
+      else if (data.method === "fs.exists") result = fs.exists(workspacePath(allowedId, data.path || ""));
+      else if (data.method === "fs.remove") { await fs.removeRecursive(workspacePath(allowedId, data.path || "")); result = true; }
+      else if (data.method === "fs.write") {
+        const target = workspacePath(allowedId, data.path || "");
+        const parent = target.slice(0, target.lastIndexOf("/"));
+        if (parent && !fs.exists(parent)) await fs.mkdir(parent, { parents: true });
+        await fs.writeFile(target, data.body == null ? "" : data.body, { mime: data.mime || "application/octet-stream" });
+        result = { path: data.path, saved: true };
+      }
+      else if (data.method === "fs.readText") result = await readText(workspacePath(allowedId, data.path || ""));
+      else if (data.method === "fs.read") {
+        const file = await fs.readFile(workspacePath(allowedId, data.path || ""));
+        result = file instanceof Blob ? await file.arrayBuffer() : file instanceof Uint8Array ? file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength) : file instanceof ArrayBuffer ? file : new TextEncoder().encode(String(file)).buffer;
+      }
       else if (data.method === "python.run") result = await runPython(String(data.code || ""));
       else if (data.method === "proxy.setWisp") result = await offlineProxy.setWisp(String(data.endpoint || ""));
       else if (data.method === "proxy.status") result = offlineProxy.getStatus();
@@ -460,7 +477,8 @@ export function installWorkspaceVfsBridge() {
         if (!container) throw new Error("Proxy container selector was not found in the workspace document.");
         result = await offlineProxy.openUrl(container, String(data.url || ""), data.options || {});
       } else throw new Error("Unsupported N3XN workspace API: " + data.method);
-      port.postMessage({ result: result == null ? null : typeof result === "object" && result.frame ? { ready:true } : result });
+      const payload = result == null ? null : typeof result === "object" && result.frame ? { ready:true } : result;
+      port.postMessage({ result: payload }, payload instanceof ArrayBuffer ? [payload] : []);
     } catch (error) {
       try { port.postMessage({ error: error.message || String(error) }); } catch (_) {}
     }

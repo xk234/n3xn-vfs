@@ -1,0 +1,345 @@
+/**
+ * N3XN WorkSpaces — application configuration, VFS-backed project registry,
+ * and runtime API facade.
+ *
+ * Workspaces are projects, not editor previews. The config is deliberately
+ * descriptive: browser-enforced capabilities are never silently represented
+ * as successful bypasses. The SW virtual-origin transport is implemented by
+ * the service-worker runtime layer.
+ */
+import * as fs from "./fs.js";
+import { runPython } from "./python.js";
+import * as offlineProxy from "./offline-proxy.js";
+
+export const WORKSPACE_ROOT = "/Workspaces";
+export const WORKSPACE_CONFIG = "n3xn.app.json";
+export const WORKSPACE_FORMAT = "n3xn-workspace";
+export const WORKSPACE_VERSION = 1;
+
+const ORIGIN_MODES = new Set(["https", "http", "blob", "about:blank", "srcdoc", "external"]);
+const CORS_MODES = new Set(["native", "same-origin", "n3xn-proxy", "opaque", "disabled"]);
+const SW_MODES = new Set(["managed", "native", "disabled", "compatibility"]);
+const DEFAULT_CONFIG = {
+  format: WORKSPACE_FORMAT,
+  version: WORKSPACE_VERSION,
+  app: { id: "", name: "New N3XN App", version: "1.0.0", description: "", author: "" },
+  project: { root: ".", entry: "index.html", type: "application", files: "folder" },
+  runtime: {
+    document: "https",
+    origin: { mode: "virtual", url: null, inherit: "workspace", opaque: false },
+    launch: { target: "window", width: 1100, height: 760, resizable: true, fullscreen: false },
+    iframe: { enabled: true, sandbox: [], allow: ["fullscreen", "autoplay", "clipboard-read", "clipboard-write"], referrerPolicy: "no-referrer" },
+    srcdoc: { enabled: true, inheritOrigin: true, sandbox: [], baseUrl: null }
+  },
+  network: {
+    enabled: true,
+    cors: { mode: "native", rewrite: false, preflight: "native", credentials: "same-origin", allowedOrigins: [] },
+    proxy: { enabled: false, provider: "none", url: null, route: "fetch" },
+    wisp: { enabled: false, endpoint: null, transport: "epoxy", reconnect: true, protocols: [] },
+    request: { headers: {}, removeHeaders: [], credentials: "same-origin", redirect: "follow", referrerPolicy: "strict-origin-when-cross-origin" },
+    response: { headers: {}, removeHeaders: [], exposeHeaders: [], contentSecurityPolicy: "preserve", mimeOverrides: {} },
+    rewrite: { enabled: false, html: true, css: true, javascript: true, workers: true, wasm: false, preserveRelativePaths: true },
+    rules: []
+  },
+  serviceWorker: {
+    mode: "managed",
+    enabled: true,
+    scope: "./",
+    allowRegistration: false,
+    script: "sw.js",
+    updateViaCache: "none",
+    actions: [],
+    caches: { enabled: true, namespace: "default", maxEntries: 500, maxBytes: 268435456 }
+  },
+  storage: {
+    persistent: true,
+    namespace: null,
+    localStorage: true,
+    sessionStorage: true,
+    indexedDB: true,
+    cacheStorage: true,
+    opfs: true,
+    quotaBytes: null
+  },
+  apis: {
+    filesystem: true, workspace: true, python: true, network: true, proxy: true,
+    wisp: true, cache: true, serviceWorker: true, windows: true, terminal: false
+  },
+  python: { enabled: true, engine: "pyodide", version: "0.26.2", packages: [], startup: null, exposeAs: "n3xn.python" },
+  permissions: {
+    prompts: ["camera", "microphone", "geolocation", "notifications", "clipboard-read", "clipboard-write"],
+    allow: ["fullscreen", "autoplay"],
+    deny: [],
+    userGestureRequired: true
+  },
+  headers: { request: {}, response: {}, navigation: {} },
+  overrides: { global: {}, origin: {}, document: {}, path: [], rules: [] },
+  debugging: { enabled: true, console: true, network: true, errors: true, verbose: false }
+};
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+function isObject(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+function merge(base, patch) {
+  if (!isObject(base) || !isObject(patch)) return patch === undefined ? clone(base) : clone(patch);
+  const out = clone(base);
+  for (const [key, value] of Object.entries(patch)) {
+    out[key] = isObject(value) && isObject(out[key]) ? merge(out[key], value) : clone(value);
+  }
+  return out;
+}
+function cleanId(value) {
+  const id = String(value || "").toLowerCase().trim().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!id || id === "." || id === "..") throw new Error("Workspace ID must contain letters or numbers.");
+  return id.slice(0, 80);
+}
+function normalizePath(path) {
+  const parts = String(path || "").replace(/\\/g, "/").split("/");
+  const out = [];
+  for (const part of parts) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (!out.length) throw new Error("Workspace path escapes its root.");
+      out.pop();
+    } else out.push(part);
+  }
+  return out.join("/");
+}
+function workspacePath(id, path = "") {
+  const clean = normalizePath(path);
+  return WORKSPACE_ROOT + "/" + cleanId(id) + (clean ? "/" + clean : "");
+}
+function validateHeaders(headers, label, errors) {
+  if (!isObject(headers)) {
+    errors.push(label + " must be an object of header-name/header-value pairs.");
+    return;
+  }
+  for (const [name, value] of Object.entries(headers)) {
+    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name)) errors.push(label + " contains an invalid header name: " + name);
+    if (typeof value !== "string" && typeof value !== "number") errors.push(label + "." + name + " must be a string or number.");
+    if (/^(host|content-length|connection|transfer-encoding|upgrade|sec-|proxy-)/i.test(name)) {
+      errors.push(label + "." + name + " is browser-controlled and cannot be overridden by page JavaScript.");
+    }
+  }
+}
+export function validateWorkspaceConfig(input) {
+  const errors = [];
+  if (!isObject(input)) return { valid: false, errors: ["Workspace config must be a JSON object."] };
+  if (input.format !== WORKSPACE_FORMAT) errors.push("format must be '" + WORKSPACE_FORMAT + "'.");
+  if (input.version !== WORKSPACE_VERSION) errors.push("Unsupported workspace config version.");
+  if (!isObject(input.app) || !input.app.id) errors.push("app.id is required.");
+  if (!isObject(input.runtime)) errors.push("runtime settings are required.");
+  const mode = input.runtime && input.runtime.document;
+  if (!ORIGIN_MODES.has(mode)) errors.push("runtime.document must be one of: " + [...ORIGIN_MODES].join(", ") + ".");
+  const cors = input.network && input.network.cors && input.network.cors.mode;
+  if (cors && !CORS_MODES.has(cors)) errors.push("Unsupported CORS mode: " + cors);
+  const swMode = input.serviceWorker && input.serviceWorker.mode;
+  if (swMode && !SW_MODES.has(swMode)) errors.push("Unsupported service-worker mode: " + swMode);
+  if (input.network) {
+    validateHeaders(input.network.request && input.network.request.headers || {}, "network.request.headers", errors);
+    validateHeaders(input.network.response && input.network.response.headers || {}, "network.response.headers", errors);
+    validateHeaders(input.headers && input.headers.request || {}, "headers.request", errors);
+    validateHeaders(input.headers && input.headers.response || {}, "headers.response", errors);
+  }
+  if (mode === "http" && input.serviceWorker && input.serviceWorker.enabled) {
+    errors.push("HTTP remote documents cannot register service workers. Use managed N3XN routing or HTTPS.");
+  }
+  if (mode === "blob" && input.serviceWorker && input.serviceWorker.mode === "native") {
+    errors.push("A blob: document cannot be the script URL/scope host for a native service-worker registration.");
+  }
+  if (mode === "about:blank" && input.runtime && input.runtime.origin && input.runtime.origin.opaque) {
+    errors.push("about:blank inherits its creator's origin; it cannot be configured as an arbitrary opaque origin.");
+  }
+  return { valid: errors.length === 0, errors };
+}
+export function createWorkspaceConfig(metadata = {}, overrides = {}) {
+  const config = merge(DEFAULT_CONFIG, overrides);
+  config.app = merge(config.app, metadata);
+  config.app.id = cleanId(config.app.id || config.app.name);
+  config.storage.namespace = config.storage.namespace || config.app.id;
+  config.network.wisp.enabled = !!config.network.wisp.enabled;
+  return config;
+}
+async function readText(path) {
+  const file = await fs.readFile(path);
+  if (typeof file === "string") return file;
+  if (file instanceof Blob) return file.text();
+  if (file && typeof file.text === "function") return file.text();
+  if (file instanceof ArrayBuffer) return new TextDecoder().decode(file);
+  if (file instanceof Uint8Array) return new TextDecoder().decode(file);
+  throw new Error("Could not decode workspace config at " + path);
+}
+async function writeText(path, value) {
+  await fs.writeFile(path, String(value), { mime: "application/json" });
+}
+export async function listWorkspaces() {
+  if (!fs.isDir(WORKSPACE_ROOT)) return [];
+  return fs.ls(WORKSPACE_ROOT).filter(item => item.type === "dir").map(item => ({
+    id: item.name,
+    path: workspacePath(item.name),
+    configPath: workspacePath(item.name, WORKSPACE_CONFIG)
+  }));
+}
+export async function createWorkspace(metadata = {}, options = {}) {
+  const config = createWorkspaceConfig(metadata, options.config || {});
+  const check = validateWorkspaceConfig(config);
+  if (!check.valid) throw new Error(check.errors.join("\n"));
+  const root = workspacePath(config.app.id);
+  if (fs.exists(root)) throw new Error("Workspace already exists: " + config.app.id);
+  await fs.mkdir(root, { parents: true });
+  await writeText(root + "/" + WORKSPACE_CONFIG, JSON.stringify(config, null, 2));
+  if (options.entryContent != null) {
+    const entry = normalizePath(config.project.entry || "index.html");
+    const entryPath = root + "/" + entry;
+    const parent = entryPath.slice(0, entryPath.lastIndexOf("/"));
+    if (parent && !fs.exists(parent)) await fs.mkdir(parent, { parents: true });
+    await fs.writeFile(entryPath, options.entryContent, { mime: "text/html" });
+  }
+  return openWorkspace(config.app.id);
+}
+export async function readWorkspaceConfig(id) {
+  const path = workspacePath(id, WORKSPACE_CONFIG);
+  const parsed = JSON.parse(await readText(path));
+  const check = validateWorkspaceConfig(parsed);
+  if (!check.valid) throw new Error("Invalid workspace config:\n" + check.errors.join("\n"));
+  return merge(DEFAULT_CONFIG, parsed);
+}
+export async function saveWorkspaceConfig(id, patch) {
+  const current = await readWorkspaceConfig(id);
+  const next = merge(current, patch);
+  next.app.id = cleanId(next.app.id || id);
+  const check = validateWorkspaceConfig(next);
+  if (!check.valid) throw new Error(check.errors.join("\n"));
+  await writeText(workspacePath(id, WORKSPACE_CONFIG), JSON.stringify(next, null, 2));
+  return next;
+}
+export async function openWorkspace(id) {
+  const config = await readWorkspaceConfig(id);
+  const check = validateWorkspaceConfig(config);
+  if (!check.valid) throw new Error(check.errors.join("\n"));
+  const idClean = cleanId(id);
+  return createWorkspaceHandle(idClean, config);
+}
+function createWorkspaceHandle(id, config) {
+  const root = workspacePath(id);
+  const storagePrefix = "n3xn:workspace:" + id + ":";
+  const assertApi = (name) => {
+    if (!config.apis || config.apis[name] !== true) throw new Error("Workspace API disabled by config: " + name);
+  };
+  const path = (p = "") => workspacePath(id, p);
+  const fileSystem = {
+    async read(pathname) { assertApi("filesystem"); return fs.readFile(path(pathname)); },
+    async readText(pathname) { assertApi("filesystem"); return readText(path(pathname)); },
+    async write(pathname, data, meta = {}) {
+      assertApi("filesystem");
+      const full = path(pathname);
+      const parent = full.slice(0, full.lastIndexOf("/"));
+      if (parent && !fs.exists(parent)) await fs.mkdir(parent, { parents: true });
+      return fs.writeFile(full, data, meta);
+    },
+    async mkdir(pathname) { assertApi("filesystem"); return fs.mkdir(path(pathname), { parents: true }); },
+    list(pathname = "") { assertApi("filesystem"); return fs.ls(path(pathname)); },
+    exists(pathname) { assertApi("filesystem"); return fs.exists(path(pathname)); },
+    async remove(pathname, recursive = false) {
+      assertApi("filesystem");
+      const full = path(pathname);
+      return recursive ? fs.removeRecursive(full) : fs.remove(full);
+    }
+  };
+  const storage = {
+    get(key) { assertApi("workspace"); try { const v = localStorage.getItem(storagePrefix + key); return v == null ? null : JSON.parse(v); } catch (_) { return null; } },
+    set(key, value) { assertApi("workspace"); localStorage.setItem(storagePrefix + key, JSON.stringify(value)); return true; },
+    delete(key) { assertApi("workspace"); localStorage.removeItem(storagePrefix + key); },
+    clear() { assertApi("workspace"); for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith(storagePrefix)) localStorage.removeItem(k); } }
+  };
+  const python = {
+    async run(code) { assertApi("python"); if (!config.python || !config.python.enabled) throw new Error("Python is disabled in this workspace."); return runPython(String(code)); },
+    async runFile(pathname) { assertApi("python"); return python.run(await fileSystem.readText(pathname)); }
+  };
+  const network = {
+    async fetch(url, init = {}) {
+      assertApi("network");
+      const target = new URL(String(url), location.href);
+      const rules = config.network.rules || [];
+      const rule = rules.find(item => item && item.match && target.href.startsWith(item.match));
+      const headers = new Headers(config.network.request && config.network.request.headers || {});
+      new Headers(init.headers || {}).forEach((v, k) => headers.set(k, v));
+      for (const name of (config.network.request && config.network.request.removeHeaders || [])) headers.delete(name);
+      const response = await fetch(target.href, { ...init, headers, credentials: init.credentials || config.network.request.credentials || "same-origin" });
+      // Response header overrides are only enforceable on N3XN-controlled responses.
+      // Keep this API explicit instead of pretending arbitrary remote headers changed.
+      if (rule && rule.response && response.type !== "opaque") {
+        const body = await response.arrayBuffer();
+        const outHeaders = new Headers(response.headers);
+        Object.entries(rule.response.headers || {}).forEach(([k, v]) => outHeaders.set(k, String(v)));
+        return new Response(body, { status: response.status, statusText: response.statusText, headers: outHeaders });
+      }
+      return response;
+    }
+  };
+  const proxy = {
+    async open(url, container, options = {}) { assertApi("proxy"); return offlineProxy.openUrl(container, url, { ...options, wisp: config.network.wisp.endpoint || undefined }); },
+    async initialize() { assertApi("proxy"); return offlineProxy.initialize({ wisp: config.network.wisp.endpoint || undefined }); },
+    setWisp(endpoint) { assertApi("wisp"); return offlineProxy.setWisp(endpoint); },
+    status() { return offlineProxy.getStatus(); }
+  };
+  const serviceWorker = {
+    async action(name, data = {}) {
+      assertApi("serviceWorker");
+      if (!config.serviceWorker.enabled || config.serviceWorker.mode === "disabled") throw new Error("Workspace service-worker API is disabled.");
+      const controller = navigator.serviceWorker && navigator.serviceWorker.controller;
+      if (!controller) throw new Error("N3XN service worker is not controlling this page.");
+      return new Promise((resolve, reject) => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => { channel.port1.close(); reject(new Error("Workspace SW action timed out.")); }, 10000);
+        channel.port1.onmessage = event => {
+          clearTimeout(timer); channel.port1.close();
+          event.data && event.data.error ? reject(new Error(event.data.error)) : resolve(event.data && event.data.result);
+        };
+        controller.postMessage({ type: "N3XN_WORKSPACE_ACTION", workspaceId: id, action: String(name), data }, [channel.port2]);
+      });
+    }
+  };
+  const cache = {
+    async prefetch(urls) { assertApi("cache"); const list = Array.isArray(urls) ? urls : [urls]; return Promise.all(list.map(url => network.fetch(url).then(async response => ({ url: String(url), ok: response.ok, bytes: (await response.arrayBuffer()).byteLength })))); },
+    async clear() { assertApi("cache"); return serviceWorker.action("cache.clear", { namespace: config.storage.namespace }); }
+  };
+  return Object.freeze({
+    id, config, root,
+    fs: Object.freeze(fileSystem), storage: Object.freeze(storage),
+    python: Object.freeze(python), network: Object.freeze(network),
+    proxy: Object.freeze(proxy), serviceWorker: Object.freeze(serviceWorker),
+    cache: Object.freeze(cache),
+    resolve(pathname = "") { return path(pathname); },
+    async refresh() { return openWorkspace(id); },
+    async launch(options = {}) {
+      const entry = normalizePath(options.entry || config.project.entry || "index.html");
+      const mode = options.mode || config.runtime.document;
+      if (!ORIGIN_MODES.has(mode)) throw new Error("Unsupported document mode: " + mode);
+      const url = new URL("/__n3xn__/workspace/" + encodeURIComponent(id) + "/" + entry.split("/").map(encodeURIComponent).join("/"), location.origin);
+      // The URL router is intentionally a separate SW implementation step.
+      throw new Error("Workspace virtual-origin router is not installed yet. Config is valid; launch transport is the next runtime layer (" + mode + " → " + url.pathname + ").");
+    }
+  });
+}
+export function installWorkspaceGlobal() {
+  const api = {
+    version: WORKSPACE_VERSION,
+    root: WORKSPACE_ROOT,
+    list: listWorkspaces,
+    create: createWorkspace,
+    open: openWorkspace,
+    readConfig: readWorkspaceConfig,
+    saveConfig: saveWorkspaceConfig,
+    validate: validateWorkspaceConfig,
+    defaults: () => clone(DEFAULT_CONFIG)
+  };
+  window.n3xn = window.n3xn || {};
+  window.n3xn.workspaces = api;
+  window.n3xn.workspace = api;
+  window.n3xnWorkspaces = api;
+  return api;
+}

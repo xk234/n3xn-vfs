@@ -325,6 +325,71 @@ function createWorkspaceHandle(id, config) {
     }
   });
 }
+/**
+ * Serve encrypted VFS workspace files to the service worker on demand.
+ * Only controlled same-origin N3XN clients receive these requests.
+ */
+export function installWorkspaceVfsBridge() {
+  if (typeof navigator === "undefined" || !navigator.serviceWorker || window.__n3xnWorkspaceBridgeInstalled) return;
+  window.__n3xnWorkspaceBridgeInstalled = true;
+  navigator.serviceWorker.addEventListener("message", async event => {
+    const data = event.data || {};
+    const port = event.ports && event.ports[0];
+    if (data.type !== "N3XN_WORKSPACE_READ" || !port) return;
+    try {
+      const id = cleanId(data.workspaceId);
+      let relative = normalizePath(data.path || "index.html");
+      if (!relative) relative = "index.html";
+      const root = workspacePath(id);
+      let target = root + "/" + relative;
+      if (fs.isDir(target)) target += "/index.html";
+      if (!fs.exists(target)) {
+        const config = await readWorkspaceConfig(id);
+        const fallback = normalizePath(config.project.entry || "index.html");
+        if (!relative || relative === "/") target = root + "/" + fallback;
+      }
+      if (!fs.isFile(target)) {
+        port.postMessage({ ok: false, status: 404, error: "Workspace file not found: " + relative });
+        return;
+      }
+      const file = await fs.readFile(target);
+      let body;
+      let mime = file && file.type || mimeForWorkspacePath(target);
+      if (file instanceof Blob) body = await file.arrayBuffer();
+      else if (file instanceof ArrayBuffer) body = file;
+      else if (file instanceof Uint8Array) body = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+      else if (typeof file === "string") body = new TextEncoder().encode(file).buffer;
+      else if (file && typeof file.arrayBuffer === "function") body = await file.arrayBuffer();
+      else throw new Error("Unsupported VFS file payload.");
+      const config = await readWorkspaceConfig(id);
+      const headers = { "Content-Type": mime || "application/octet-stream" };
+      const overrides = config.network && config.network.response && config.network.response.headers || {};
+      for (const [name, value] of Object.entries(overrides)) {
+        if (!/^(host|content-length|connection|transfer-encoding|upgrade|sec-|proxy-)/i.test(name)) headers[name] = String(value);
+      }
+      for (const name of config.network && config.network.response && config.network.response.removeHeaders || []) {
+        delete headers[name];
+      }
+      port.postMessage({ ok: true, status: 200, headers, body: data.method === "HEAD" ? null : body }, body ? [body] : []);
+    } catch (error) {
+      try { port.postMessage({ ok: false, status: 500, error: error.message || String(error) }); } catch (_) {}
+    }
+  });
+}
+function mimeForWorkspacePath(path) {
+  const ext = String(path).split(".").pop().toLowerCase();
+  return ({
+    html:"text/html; charset=utf-8", htm:"text/html; charset=utf-8",
+    js:"text/javascript; charset=utf-8", mjs:"text/javascript; charset=utf-8",
+    css:"text/css; charset=utf-8", json:"application/json; charset=utf-8",
+    svg:"image/svg+xml", txt:"text/plain; charset=utf-8", xml:"application/xml",
+    wasm:"application/wasm", png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg",
+    gif:"image/gif", webp:"image/webp", ico:"image/x-icon", woff:"font/woff",
+    woff2:"font/woff2", ttf:"font/ttf", mp3:"audio/mpeg", mp4:"video/mp4",
+    webmanifest:"application/manifest+json", pdf:"application/pdf"
+  })[ext] || "application/octet-stream";
+}
+
 export function installWorkspaceGlobal() {
   const api = {
     version: WORKSPACE_VERSION,

@@ -22,36 +22,84 @@ window.n3xnOfflineProxy = offlineProxy;
 installWorkspaceGlobal();
 installWorkspaceVfsBridge();
 
-// Minimal WorkSpaces launcher. The full manifest remains editable as a VFS file.
+// WorkSpaces launcher: render a visible picker in the pre-opened window.
 const workspacesButton = document.getElementById("btn-workspaces");
 if (workspacesButton && !workspacesButton.__n3xnBound) {
   workspacesButton.__n3xnBound = true;
-  workspacesButton.addEventListener("click", async () => {
+  workspacesButton.addEventListener("click", () => {
     const popup = window.open("about:blank", "_blank");
     if (!popup) { alert("Allow pop-ups to launch a N3XN workspace."); return; }
     try {
-      const api = window.n3xn.workspaces;
-      const items = await api.list();
-      const listing = items.length ? items.map(item => item.id).join("\n") : "(no workspaces yet)";
-      const id = prompt("Enter a workspace ID to open, or type a new ID to create one:\\n\\n" + listing);
-      if (!id) { popup.close(); return; }
-      const existing = items.some(item => item.id === id.trim().toLowerCase());
-      let workspace;
-      if (existing) {
-        workspace = await api.open(id);
-      } else {
-        const name = prompt("Name for the new workspace:", id) || id;
-        const starter = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name.replace(/[<>]/g,"")}</title></head><body style="font:16px system-ui;max-width:760px;margin:3rem auto;padding:1rem"><h1>${name.replace(/[<>]/g,"")}</h1><p>Your N3XN application workspace is ready.</p><pre id="status">Try <code>n3xn.fs</code>, <code>n3xn.python</code>, <code>n3xn.proxy</code>, and <code>n3xn.storage</code>.</pre></body></html>`;
-        workspace = await api.create({ id, name }, { entryContent: starter });
-      }
-      await workspace.launch({ window: popup });
+      popup.document.open();
+      popup.document.write("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>N3XN WorkSpaces</title><style>body{margin:0;background:#10131d;color:#edf1ff;font:15px system-ui;padding:28px}main{max-width:760px;margin:auto}h1{margin:0 0 8px}p{color:#aeb8ce}.panel{background:#1b2130;border:1px solid #343d52;border-radius:12px;padding:18px;margin:16px 0}.items{display:grid;gap:8px}.item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#252d40;border-radius:8px;padding:12px}.item button,button{background:#647cf6;color:white;border:0;border-radius:7px;padding:9px 14px;font:inherit;cursor:pointer}input{box-sizing:border-box;width:100%;background:#101725;color:white;border:1px solid #4a5670;border-radius:7px;padding:10px;margin:5px 0 12px;font:inherit}label{display:block;color:#b9c5db;font-size:13px}.status{white-space:pre-wrap;color:#9dd9ff;min-height:22px}.error{color:#ff9b9b}.muted{font-size:12px;color:#8794ad}</style></head><body><main><h1>N3XN WorkSpaces</h1><p>Open an existing application workspace or create a new one.</p><div class='panel'><h2>Existing WorkSpaces</h2><div id='items' class='items'>Loading WorkSpaces…</div></div><div class='panel'><h2>Create WorkSpace</h2><label for='ws-id'>Workspace ID</label><input id='ws-id' placeholder='my-application' maxlength='64'><label for='ws-name'>Display name</label><input id='ws-name' placeholder='My application' maxlength='100'><button id='ws-create'>Create and launch</button></div><p id='ws-status' class='status'>Connecting to N3XN…</p><p class='muted'>Keep this window open while the workspace is being prepared.</p></main></body></html>");
+      popup.document.close();
+      const doc = popup.document;
+      const status = doc.getElementById("ws-status");
+      const list = doc.getElementById("items");
+      const createButton = doc.getElementById("ws-create");
+      const setStatus = (message, error = false) => {
+        status.textContent = message;
+        status.className = error ? "status error" : "status";
+      };
+      const setBusy = busy => {
+        createButton.disabled = busy;
+        list.querySelectorAll("button").forEach(button => button.disabled = busy);
+      };
+      const launch = async (id, create = false, name = id) => {
+        setBusy(true);
+        setStatus((create ? "Creating " : "Opening ") + id + "…");
+        try {
+          const api = window.n3xn && window.n3xn.workspaces;
+          if (!api) throw new Error("N3XN WorkSpaces API is not initialized. Return to N3XN, sign in, and try again.");
+          const starter = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + String(name).replace(/[<>]/g, "") + "</title></head><body style='font:16px system-ui;max-width:760px;margin:3rem auto;padding:1rem'><h1>" + String(name).replace(/[<>]/g, "") + "</h1><p>Your N3XN application workspace is ready.</p><pre>Try n3xn.fs, n3xn.python, n3xn.proxy, and n3xn.storage.</pre></body></html>";
+          const workspace = create ? await api.create({ id, name }, { entryContent: starter }) : await api.open(id);
+          const result = await workspace.launch({ window: popup });
+          if (result && result.cancelled) setStatus("Launch cancelled during the security review.");
+        } catch (error) {
+          setBusy(false);
+          setStatus("Could not launch " + id + ": " + (error && error.message || error), true);
+        }
+      };
+      const refresh = async () => {
+        try {
+          const api = window.n3xn && window.n3xn.workspaces;
+          if (!api) throw new Error("N3XN WorkSpaces API is not initialized. Return to N3XN, sign in, and try again.");
+          const items = await api.list();
+          list.textContent = "";
+          if (!items.length) {
+            const empty = doc.createElement("p");
+            empty.textContent = "No WorkSpaces yet. Create your first one below.";
+            list.appendChild(empty);
+          }
+          items.forEach(item => {
+            const row = doc.createElement("div");
+            row.className = "item";
+            const label = doc.createElement("span");
+            label.textContent = item.id;
+            const button = doc.createElement("button");
+            button.textContent = "Open";
+            button.addEventListener("click", () => launch(item.id));
+            row.append(label, button);
+            list.appendChild(row);
+          });
+          setStatus(items.length + " workspace(s) available.");
+        } catch (error) {
+          list.textContent = "Could not load WorkSpaces.";
+          setStatus(error && error.message || String(error), true);
+        }
+      };
+      createButton.addEventListener("click", () => {
+        const id = doc.getElementById("ws-id").value.trim();
+        const name = doc.getElementById("ws-name").value.trim() || id;
+        if (!id) { setStatus("Enter a workspace ID first.", true); return; }
+        launch(id, true, name);
+      });
+      refresh();
     } catch (error) {
-      try { popup.close(); } catch (_) {}
-      alert("WorkSpaces: " + (error.message || error));
+      try { popup.document.body.textContent = "N3XN WorkSpaces could not start: " + (error.message || error); } catch (_) {}
     }
   });
 }
-
 
 // Optional modules — dynamic so a missing/CDN MIME failure cannot blank the auth UI
 async function loadMonacoSettings() {

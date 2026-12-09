@@ -46,7 +46,15 @@ function scramjetRouteEvent(event) {
   if (!payload.startsWith("~n1")) return event;
   const decoded = unshuffleScramjetRoute(payload);
   url.pathname = SCRAMJET_PREFIX + decoded;
-  const rewrittenRequest = new Request(url.href, request.clone());
+  const wrapRequest = original => new Proxy(original, {
+    get(target, property) {
+      if (property === "url") return url.href;
+      if (property === "clone") return () => wrapRequest(target.clone());
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  const rewrittenRequest = wrapRequest(request);
   return new Proxy(event, {
     get(target, property) {
       if (property === "request") return rewrittenRequest;

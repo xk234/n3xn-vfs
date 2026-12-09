@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.64-beta — Scramjet backend + VFS virtual origin */
-const SHELL = "n3xn-shell-v4-0-64";
+/* n3xn VFS SW v4.0.65-beta — Scramjet Wisp pool + failover */
+const SHELL = "n3xn-shell-v4-0-65";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -69,16 +69,37 @@ async function ensureScramjetDatabase() {
   return { version, stores: SCRAMJET_DB_STORES.slice() };
 }
 
+async function requestScramjetWispFailover(reason, failedWisp) {
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const page = windows.find(client => {
+    try { return new URL(client.url).pathname.startsWith("/scramjet/"); } catch (_) { return false; }
+  });
+  if (!page) return null;
+  const channel = new MessageChannel();
+  try {
+    const answer = new Promise(resolve => {
+      const timer = setTimeout(() => { channel.port1.close(); resolve(null); }, 12000);
+      channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data || null); };
+    });
+    page.postMessage({ type: "N3XN_SCRAMJET_FAILOVER", reason, failedWisp }, [channel.port2]);
+    return await answer;
+  } catch (error) {
+    try { channel.port1.close(); } catch (_) {}
+    return { ok: false, error: error?.message || String(error) };
+  }
+}
+
 function installScramjetRequestHandler(worker) {
   if (!worker || worker.__n3xnRequestHandlerInstalled) return;
   worker.__n3xnRequestHandlerInstalled = true;
   worker.addEventListener("request", (event) => {
     event.response = (async () => {
       let lastError;
-      for (let attempt = 0; attempt < 2; attempt++) {
+      const retryableMethod = event.method === "GET" || event.method === "HEAD";
+      for (let attempt = 0; attempt < 3; attempt++) {
         try {
           if (!worker.client) throw new Error("Bare-Mux transport is not connected");
-          return await worker.client.fetch(event.url, {
+          const response = await worker.client.fetch(event.url, {
             method: event.method,
             body: event.body,
             headers: event.requestHeaders,
@@ -88,12 +109,26 @@ function installScramjetRequestHandler(worker) {
             redirect: "manual",
             duplex: "half"
           });
+          if (retryableMethod && attempt < 2 && response.status >= 500 && response.status <= 504) {
+            const switched = await requestScramjetWispFailover("upstream HTTP " + response.status, null);
+            if (switched?.ok) {
+              console.warn("[n3xn sw] Wisp failover after HTTP", response.status, "→", switched.wisp);
+              try { await response.body?.cancel(); } catch (_) {}
+              continue;
+            }
+          }
+          return response;
         } catch (error) {
           lastError = error;
           const message = String(error?.message || error || "").toLowerCase();
-          const retryable = /connect|eof|handshake|reset|network|timeout/.test(message);
-          if (!retryable || attempt === 1 || event.method !== "GET") break;
-          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+          const retryable = /connect|eof|handshake|reset|network|timeout|closed|socket/.test(message);
+          if (!retryable || !retryableMethod || attempt === 2) break;
+          const switched = await requestScramjetWispFailover(message, null);
+          if (!switched?.ok) {
+            await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+          } else {
+            console.warn("[n3xn sw] Wisp transport rotated after request failure →", switched.wisp);
+          }
         }
       }
       console.warn("[n3xn sw] Scramjet Bare-Mux request failed:", lastError);
@@ -1573,6 +1608,30 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
   const data = event.data;
   if (!data || typeof data !== "object") return;
+  if (data.type === "N3XN_SCRAMJET_PROBE") {
+    const port = event.ports && event.ports[0];
+    if (!port) return;
+    event.waitUntil((async () => {
+      const started = Date.now();
+      try {
+        const worker = scramjetWorker || await scramjetWorkerReady;
+        if (!worker?.client?.fetch) throw new Error("Scramjet Bare-Mux client is not connected");
+        const response = await worker.client.fetch("https://example.com/", {
+          method: "GET", cache: "no-store", redirect: "follow",
+          headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" }
+        });
+        const status = response.status;
+        try { await response.body?.cancel(); } catch (_) {}
+        const ok = status >= 200 && status < 500;
+        port.postMessage({ ok, status, latency: Date.now() - started, url: "https://example.com/" });
+        port.close();
+      } catch (error) {
+        port.postMessage({ ok: false, error: error?.message || String(error), latency: Date.now() - started });
+        port.close();
+      }
+    })());
+    return;
+  }
   if (data.type === "N3XN_SCRAMJET_BOOTSTRAP") {
     const port = event.ports && event.ports[0];
     if (port) event.waitUntil(scramjetWorkerReady.then(worker => {

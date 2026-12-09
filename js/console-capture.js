@@ -227,8 +227,12 @@
     navigator.serviceWorker.addEventListener("message", function (event) {
       var data = event && event.data;
       if (!data || data.type !== "N3XN_SW_LOG") return;
-      var method = console[data.level] || console.log;
-      try { method.call(console, "[n3xn service worker]", ...(data.args || [])); } catch (_) {}
+      var args = ["[n3xn service worker]", ...(data.args || [])];
+      try { handle(data.level || "info", args); } catch (_) {}
+      try {
+        if (orig[data.level]) orig[data.level].apply(console, args);
+        else if (orig.log) orig.log.apply(console, args);
+      } catch (_) {}
     });
   }
 

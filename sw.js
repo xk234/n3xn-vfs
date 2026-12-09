@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.47-beta — WorkSpaces VFS virtual-origin routing */
-const SHELL = "n3xn-shell-v4-0-49";
+/* n3xn VFS SW v4.0.50-beta — WorkSpaces VFS virtual-origin routing */
+const SHELL = "n3xn-shell-v4-0-50";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -16,6 +16,54 @@ const SCRAMJET_PREFIX = new URL("./__n3xn_scramjet__/", self.location.href).path
 const SCRAMJET_WASM_LOCAL = new URL("./scramjet/scramjet.wasm.wasm", self.location.href).href;
 const SCRAMJET_WASM_REMOTE = "https://raw.githubusercontent.com/xk234/PenguinProxy/432cc044eacb13b20d004cf7c5ca46ecff545f15/scramjet.wasm.wasm";
 let scramjetWorker = null;
+let scramjetWorkerError = null;
+let scramjetWorkerReady = Promise.resolve(null);
+const SCRAMJET_DB_STORES = ["config", "cookies", "redirectTrackers", "referrerPolicies", "publicSuffixList"];
+
+function openScramjetDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("$scramjet", 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      for (const name of SCRAMJET_DB_STORES) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open $scramjet IndexedDB"));
+  });
+}
+
+function deleteScramjetDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("$scramjet");
+    request.onblocked = () => {
+      console.warn("[n3xn sw] Waiting for old $scramjet database connections to close");
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
+        for (const client of clients) client.postMessage({ type: "N3XN_SCRAMJET_DB_RESET" });
+      }).catch(() => {});
+    };
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error || new Error("Could not reset damaged $scramjet database"));
+  });
+}
+
+async function ensureScramjetDatabase() {
+  let db = await openScramjetDatabase();
+  let missing = SCRAMJET_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
+  if (missing.length) {
+    console.warn("[n3xn sw] Repairing incomplete $scramjet database; missing stores:", missing);
+    db.close();
+    await deleteScramjetDatabase();
+    db = await openScramjetDatabase();
+    missing = SCRAMJET_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
+  }
+  const version = db.version;
+  db.close();
+  if (missing.length) throw new Error("$scramjet database repair incomplete; missing: " + missing.join(", "));
+  return { version, stores: SCRAMJET_DB_STORES.slice() };
+}
+
 try {
   self.$scramjet = self.$scramjet || {};
   self.$scramjet.files = {
@@ -24,8 +72,18 @@ try {
   };
   importScripts("./scramjet/scramjet.all.js");
   const { ScramjetServiceWorker } = self.$scramjetLoadWorker();
-  scramjetWorker = new ScramjetServiceWorker({ prefix: SCRAMJET_PREFIX });
+  scramjetWorkerReady = ensureScramjetDatabase().then(database => {
+    scramjetWorker = new ScramjetServiceWorker({ prefix: SCRAMJET_PREFIX });
+    console.info("[n3xn sw] Scramjet database ready:", database.version, database.stores);
+    return scramjetWorker;
+  }).catch(error => {
+    scramjetWorkerError = error;
+    console.error("[n3xn sw] Scramjet database/worker initialization failed:", error);
+    return null;
+  });
 } catch (error) {
+  scramjetWorkerError = error;
+  scramjetWorkerReady = Promise.resolve(null);
   console.warn("[n3xn sw] Scramjet worker unavailable; core VFS remains active:", error);
 }
 const PREFIX = "/__monaco__/";
@@ -654,11 +712,15 @@ async function fetchScramjetOffline(event) {
     const hit = await cache.match(event.request);
     if (hit) return hit;
   }
-  if (!scramjetWorker) return new Response("Scramjet worker bundle unavailable", { status: 503 });
   try {
-    await scramjetWorker.loadConfig();
-    if (!scramjetWorker.route(event)) return new Response("Not a Scramjet route", { status: 404 });
-    const response = await scramjetWorker.fetch(event);
+    const worker = scramjetWorker || await scramjetWorkerReady;
+    if (!worker) return new Response("Scramjet worker unavailable: " + (scramjetWorkerError?.message || "initialization failed"), {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Scramjet-Error": "worker-init" }
+    });
+    await worker.loadConfig();
+    if (!worker.route(event)) return new Response("Not a Scramjet route", { status: 404 });
+    const response = await worker.fetch(event);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
     const cacheControl = response.headers.get("Cache-Control") || "";
     const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm)/i.test(contentType);
@@ -1275,6 +1337,19 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
   const data = event.data;
   if (!data || typeof data !== "object") return;
+  if (data.type === "N3XN_SCRAMJET_BOOTSTRAP") {
+    const port = event.ports && event.ports[0];
+    if (port) event.waitUntil(scramjetWorkerReady.then(worker => {
+      port.postMessage(worker
+        ? { ready: true }
+        : { ready: false, error: scramjetWorkerError?.message || "Scramjet service worker did not initialize" });
+      port.close();
+    }).catch(error => {
+      port.postMessage({ ready: false, error: error?.message || String(error) });
+      port.close();
+    }));
+    return;
+  }
   if (data.type === "N3XN_WORKSPACE_AUTH") {
     try {
       const sourceUrl = new URL(event.source && event.source.url || "");

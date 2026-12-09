@@ -12,6 +12,44 @@ let initPromise = null;
 let controller = null;
 let bareMuxConnection = null;
 let activeWisp = null;
+let initPhase = "idle";
+let initError = null;
+
+function reportInit(phase, detail = null, level = "info") {
+  initPhase = phase;
+  if (phase !== "failed") initError = null;
+  const payload = { phase, detail: detail == null ? null : String(detail), at: Date.now() };
+  window.__n3xnScramjetStatus = { ...payload, ready: phase === "ready", error: initError };
+  try { window.__n3xnRuntimeMonitor?.push("scramjet-init", payload, "scramjet"); } catch (_) {}
+  try { (console[level] || console.info).call(console, "[n3xn proxy]", phase, detail || ""); } catch (_) {}
+}
+
+async function waitForScramjetWorkerBootstrap(serviceWorker) {
+  return new Promise((resolve, reject) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => {
+      channel.port1.close();
+      reject(new Error("Timed out waiting for service-worker Scramjet database initialization."));
+    }, 12000);
+    channel.port1.onmessage = event => {
+      clearTimeout(timer);
+      channel.port1.close();
+      const result = event.data || {};
+      if (result.ready) resolve(result);
+      else reject(new Error(result.error || "Scramjet service worker initialization failed."));
+    };
+    try { serviceWorker.postMessage({ type: "N3XN_SCRAMJET_BOOTSTRAP" }, [channel.port2]); }
+    catch (error) { clearTimeout(timer); channel.port1.close(); reject(error); }
+  });
+}
+
+if (typeof navigator !== "undefined" && navigator.serviceWorker) {
+  navigator.serviceWorker.addEventListener("message", event => {
+    if (event.data?.type === "N3XN_SCRAMJET_DB_RESET") {
+      try { window.__n3xnScramjetController?.db?.close(); } catch (_) {}
+    }
+  });
+}
 
 function loadScramjetBundle() {
   if (typeof window.$scramjetLoadController === "function") return Promise.resolve();
@@ -57,8 +95,16 @@ export async function initialize({ wisp = DEFAULT_WISP } = {}) {
   }
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    await waitForServiceWorkerControl();
-    await loadScramjetBundle();
+    let stage = "waiting-for-service-worker";
+    try {
+      reportInit(stage);
+      const serviceWorker = await waitForServiceWorkerControl();
+      stage = "repairing-scramjet-database";
+      reportInit(stage, "Checking required IndexedDB stores");
+      await waitForScramjetWorkerBootstrap(serviceWorker);
+      stage = "loading-scramjet-controller";
+      reportInit(stage);
+      await loadScramjetBundle();
     const { ScramjetController } = window.$scramjetLoadController();
     if (typeof ScramjetController !== "function") throw new Error("ScramjetController is unavailable");
     const base = new URL("../scramjet/", import.meta.url);
@@ -70,20 +116,41 @@ export async function initialize({ wisp = DEFAULT_WISP } = {}) {
         sync: new URL("scramjet.sync.js", base).href
       }
     });
+    window.__n3xnScramjetController = controller;
+    stage = "initializing-scramjet-controller";
+    reportInit(stage, "Opening repaired $scramjet database");
     await controller.init();
+    stage = "loading-bare-mux";
+    reportInit(stage);
     const BareMux = await import(BARE_MUX_URL);
+    stage = "connecting-bare-mux-shared-worker";
+    reportInit(stage);
     bareMuxConnection = new BareMux.BareMuxConnection(new URL("bareworker.js", base).href);
-    await bareMuxConnection.setTransport(EPOXY_URL, [{ wisp }]);
+    stage = "setting-wisp-transport";
+    reportInit(stage, wisp);
+    await Promise.race([
+      bareMuxConnection.setTransport(EPOXY_URL, [{ wisp }]),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Bare-Mux transport setup timed out after 15 seconds")), 15000))
+    ]);
     activeWisp = wisp;
     window.__n3xnScramjetReady = true;
     window.__n3xnScramjetPrefix = PREFIX;
+    reportInit("ready", "Scramjet controller and Bare-Mux transport are initialized");
     return controller;
+    } catch (error) {
+      initError = error?.stack || error?.message || String(error);
+      reportInit("failed", stage + ": " + initError, "error");
+      throw error;
+    }
   })().catch((error) => {
+    try { controller?.db?.close(); } catch (_) {}
     initPromise = null;
     controller = null;
+    window.__n3xnScramjetController = null;
     bareMuxConnection = null;
     activeWisp = null;
     window.__n3xnScramjetReady = false;
+    window.__n3xnScramjetStatus = { phase: "failed", ready: false, error: initError || error?.message || String(error), at: Date.now() };
     throw error;
   });
   return initPromise;
@@ -122,6 +189,8 @@ export async function openUrl(container, url, options = {}) {
 export function getStatus() {
   return {
     ready: !!controller && !!bareMuxConnection,
+    phase: initPhase,
+    error: initError,
     wisp: activeWisp,
     prefix: PREFIX,
     offlineCache: "n3xn-scramjet-offline-v1"

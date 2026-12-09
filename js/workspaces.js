@@ -324,15 +324,17 @@ function createWorkspaceHandle(id, config) {
       const routeRoot = new URL("/__n3xn__/workspace/" + encodeURIComponent(id) + "/", location.origin).href;
       const virtualUrl = routeRoot + entry.split("/").map(encodeURIComponent).join("/");
       const openTarget = options.target || config.runtime.launch.target || "_blank";
+      const opened = options.window || window.open("about:blank", openTarget);
+      if (!opened) throw new Error("The browser blocked the workspace window. Allow pop-ups and launch again.");
+      workspaceWindows.set(opened, id);
       if (mode === "http" || mode === "external") {
         const external = config.runtime.origin && config.runtime.origin.url;
         if (!external) throw new Error("Set runtime.origin.url to the external HTTP/HTTPS application URL for this mode.");
         const parsed = new URL(external);
         if (mode === "http" && parsed.protocol !== "http:") throw new Error("HTTP mode requires an http:// runtime.origin.url.");
         if (mode === "external" && !/^https?:$/.test(parsed.protocol)) throw new Error("External mode currently accepts HTTP or HTTPS URLs.");
-        const externalWindow = window.open(parsed.href, openTarget);
-        if (!externalWindow) throw new Error("The browser blocked the external application window.");
-        return { mode, url: parsed.href, window: externalWindow };
+        opened.location.href = parsed.href;
+        return { mode, url: parsed.href, window: opened };
       }
       const source = await readText(path(entry));
       if (!/^\s*(?:<!doctype|<html|<head)/i.test(source)) throw new Error("The configured entry file is not an HTML document.");
@@ -396,14 +398,9 @@ function createWorkspaceHandle(id, config) {
         : '<!doctype html><html><head>' + baseTag + bridgeScript + '</head><body>' + source + '</body></html>';
       if (mode === "blob") {
         const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
-        const blobWindow = window.open(blobUrl, openTarget);
-        if (!blobWindow) { URL.revokeObjectURL(blobUrl); throw new Error("The browser blocked the blob workspace window."); }
-        workspaceWindows.set(blobWindow, id);
-        return { mode, url: blobUrl, baseUrl: routeRoot, window: blobWindow };
+        opened.location.href = blobUrl;
+        return { mode, url: blobUrl, baseUrl: routeRoot, window: opened };
       }
-      const opened = window.open("about:blank", openTarget);
-      if (!opened) throw new Error("The browser blocked the workspace window.");
-      workspaceWindows.set(opened, id);
       if (mode === "srcdoc") {
         const frame = opened.document.createElement("iframe");
         frame.title = config.app.name || "N3XN workspace";

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.57-beta — complete Monaco 0.52.2 package cache */
-const SHELL = "n3xn-shell-v4-0-57";
+/* n3xn VFS SW v4.0.58-beta — complete Monaco 0.52.2 package cache */
+const SHELL = "n3xn-shell-v4-0-58";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -8,6 +8,7 @@ const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v4";
 const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v2";
 const ERUDA_PREFIX = "/eruda/";
+const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
 const MONACO_VERSION = "0.52.2";
 const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONACO_VERSION + "/";
@@ -301,7 +302,7 @@ self.addEventListener("install", (event) => {
       const cache = await caches.open(SHELL);
       await Promise.all(SHELL_URLS.map((u) => cache.add(u).catch(() => null)));
       // Keep installation lean: do not block activation on optional heavy packs.
-      await Promise.all([warmMonaco(), warmEruda(), warmJsZip(), warmJQuery()]);
+      await Promise.all([warmMonaco(), warmEruda(), warmErudaPlugins(), warmJsZip(), warmJQuery()]);
       await self.skipWaiting();
     })()
   );
@@ -654,6 +655,59 @@ async function warmPyodide() {
       await putBoth(cache, local, remote, buf, mimeFor(f));
     } catch (_) {}
   }
+}
+
+
+const ERUDA_PLUGIN_PACKAGES = [
+  "eruda-code@2.2.0",
+  "eruda-monitor@1.1.2",
+  "eruda-features@2.1.0",
+  "eruda-timing@2.0.1",
+  "eruda-benchmark@2.0.1",
+  "eruda-geolocation@2.1.0",
+  "eruda-orientation@2.1.1",
+  "eruda-touches@2.1.0",
+  "eruda-vue@1.1.1"
+];
+
+async function erudaPluginProxy(req, url) {
+  const packagePath = url.pathname.slice(ERUDA_PLUGIN_PREFIX.length);
+  if (!/^eruda-[a-z0-9-]+@\d+\.\d+\.\d+$/.test(packagePath)) {
+    return new Response("Invalid pinned Eruda plugin path", { status: 400 });
+  }
+  const cache = await caches.open(LOCAL_VENDOR_CACHE);
+  const localUrl = self.location.origin + ERUDA_PLUGIN_PREFIX + packagePath;
+  const hit = await cache.match(localUrl);
+  if (hit) return hit;
+  try {
+    const response = await fetch("https://cdn.jsdelivr.net/npm/" + packagePath, {
+      mode: "cors", credentials: "omit", redirect: "follow"
+    });
+    const type = (response.headers.get("content-type") || "").toLowerCase();
+    if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
+    await cache.put(localUrl, response.clone());
+    return response;
+  } catch (error) {
+    console.warn("[n3xn Eruda] Plugin unavailable:", packagePath, error);
+    return new Response("Eruda plugin unavailable offline: " + packagePath, {
+      status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" }
+    });
+  }
+}
+
+async function warmErudaPlugins() {
+  const results = await Promise.all(ERUDA_PLUGIN_PACKAGES.map(async packagePath => {
+    try {
+      const url = new URL(ERUDA_PLUGIN_PREFIX + packagePath, self.location.origin);
+      const response = await erudaPluginProxy(new Request(url), url);
+      return response.ok;
+    } catch (error) {
+      console.warn("[n3xn Eruda] Plugin warm failed:", packagePath, error);
+      return false;
+    }
+  }));
+  console.info("[n3xn Eruda] Plugin packs warmed:", results.filter(Boolean).length + "/" + results.length);
+  return results.filter(Boolean).length;
 }
 
 async function warmEruda() {
@@ -1031,6 +1085,10 @@ self.addEventListener("fetch", (event) => {
     }
 
   // Fully local vendor directories. These never contact a CDN.
+  if (url.origin === self.location.origin && url.pathname.startsWith(ERUDA_PLUGIN_PREFIX)) {
+    event.respondWith(erudaPluginProxy(req, url));
+    return;
+  }
   if (url.origin === self.location.origin && url.pathname.startsWith(ERUDA_PREFIX)) {
     event.respondWith(localVendorProxy(req, url, ERUDA_PREFIX, LOCAL_VENDOR_CACHE, "Eruda"));
     return;

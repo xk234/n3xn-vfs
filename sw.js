@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.30-beta — WorkSpaces VFS virtual-origin routing */
-const SHELL = "n3xn-shell-v4-0-34";
+const SHELL = "n3xn-shell-v4-0-35";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -161,6 +161,7 @@ const SHELL_URLS = [
   "./js/runtime-monitor.js",
   "./js/runtime-agent.js",
   "./js/runtime-devtools.js",
+  "./js/workspace-relay.js",
   "./js/storage-backends.js",
   "./js/terminal.js",
   "./js/vfs-picker.js",

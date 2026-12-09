@@ -405,7 +405,8 @@ function createWorkspaceHandle(id, config) {
       const headers = new Headers(request.headers || {});
       new Headers(init.headers || {}).forEach((value,key)=>headers.set(key,value));
       (request.removeHeaders || []).forEach(name=>headers.delete(name));
-      return fetch(target.href,{...init,headers,credentials:init.credentials || request.credentials || "same-origin"});
+      const isolated = config.security && config.security.isolation && config.security.isolation.level === "sandboxed-opaque";
+      return fetch(target.href,{...init,headers,credentials:init.credentials || (isolated ? "omit" : request.credentials || "same-origin")});
     }
   };
   const storage = {

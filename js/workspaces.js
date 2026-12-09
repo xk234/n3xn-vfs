@@ -59,6 +59,8 @@ const DEFAULT_CONFIG = {
   },
   storage: {
     persistent: true,
+    backend: "encrypted-vfs",
+    keyValue: true,
     namespace: null,
     localStorage: true,
     sessionStorage: true,
@@ -148,6 +150,7 @@ export function validateWorkspaceConfig(input) {
   const vfsSecurity = merge(DEFAULT_CONFIG.security.vfs, security.vfs || {});
   if (vfsSecurity.encryption !== "required" || vfsSecurity.algorithm !== "AES-GCM-256") errors.push("VFS encryption is mandatory and cannot be changed by a workspace.");
   if (vfsSecurity.exposeKeys !== false || vfsSecurity.plaintextExport !== false || vfsSecurity.directOpfsAccess !== false) errors.push("Workspace configuration cannot expose VFS keys, plaintext storage, or direct OPFS access.");
+  if (input.storage && input.storage.backend && input.storage.backend !== "encrypted-vfs") errors.push("Workspace key-value storage must use the encrypted VFS backend.");
   const fsSecurity = merge(DEFAULT_CONFIG.security.filesystem, security.filesystem || {});
   if (fsSecurity.scope !== "workspace-only" || fsSecurity.allowConfigWrite !== false || fsSecurity.allowWorkspaceDelete !== false) errors.push("Workspace filesystem security cannot be weakened.");
   if (input.network) {
@@ -524,7 +527,7 @@ export function installWorkspaceVfsBridge() {
       };
       if (["storage.get","storage.set","storage.delete","storage.clear"].includes(data.method)) {
         requireApi("workspace");
-        if (!launchConfig.storage || !launchConfig.storage.localStorage) throw new Error("Workspace storage is disabled.");
+        if (!launchConfig.storage || launchConfig.storage.keyValue === false || launchConfig.storage.localStorage === false) throw new Error("Workspace storage is disabled.");
       }
       if (data.method === "python.run") { requireApi("python"); if (!launchConfig.python || !launchConfig.python.enabled) throw new Error("Python is disabled by workspace policy."); }
       if (["proxy.open","proxy.status","proxy.setWisp"].includes(data.method)) {

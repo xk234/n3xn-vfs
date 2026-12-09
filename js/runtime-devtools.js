@@ -8,10 +8,15 @@
   function initialize(){
     try{
       if(!win.eruda||typeof win.eruda.init!=="function")throw new Error("Eruda bundle did not expose its API.");
-      if(!win.__n3xnErudaInitialized){
-        win.eruda.init({tool:["console","elements","network","resources","sources","info","snippets"],useShadowDom:true,autoScale:true,defaults:{theme:"AMOLED",transparency:0.71,displaySize:46}});
-        win.__n3xnErudaInitialized=true;
+      if(!win.__n3xnErudaInitPromise){
+        win.__n3xnErudaInitPromise=Promise.resolve().then(()=>{
+          if(win.eruda._isInit!==true)win.eruda.init({tool:["console","elements","network","resources","sources","info","snippets"],useShadowDom:true,autoScale:true,defaults:{theme:"AMOLED",transparency:0.71,displaySize:46}});
+          if(win.eruda._isInit!==true)throw new Error("Eruda init() did not complete.");
+          win.__n3xnErudaInitialized=true;
+          return win.eruda;
+        }).catch(error=>{win.__n3xnErudaInitPromise=null;throw error;});
       }
+      await win.__n3xnErudaInitPromise;
       const consoleTool=win.eruda.get&&win.eruda.get("console");
       if(consoleTool&&consoleTool.config&&consoleTool.config.set){
         consoleTool.config.set("overrideConsole",true);

@@ -49,6 +49,7 @@ function loadClassicBundle() {
 
 function applyPenguinDefaults() {
   const eruda = window.eruda;
+  if (!eruda || eruda._isInit !== true) return;
   const consoleTool = eruda.get("console");
   if (consoleTool?.config?.set) {
     const settings = {
@@ -73,33 +74,48 @@ function applyPenguinDefaults() {
 
 export async function openEruda() {
   // The global PenguinProxy preload owns this document when it is present.
-  if (window.eruda && window.__penguinErudaReady) {
+  if (window.eruda && window.__penguinErudaReady && window.eruda._isInit === true) {
     window.eruda.show();
     window.__n3xnErudaVisible = true;
     return window.eruda;
   }
-  if (window.eruda && window.__n3xnErudaReady) {
-    window.eruda.show();
-    return window.eruda;
+  if (window.__n3xnErudaInitPromise) {
+    await window.__n3xnErudaInitPromise;
+    if (window.eruda && window.eruda._isInit === true) {
+      window.__n3xnErudaReady = true;
+      window.eruda.show();
+      window.__n3xnErudaVisible = true;
+      return window.eruda;
+    }
   }
   if (!initPromise) {
     initPromise = (async () => {
       await loadClassicBundle();
-      if (!window.__n3xnErudaInitialized) {
-        window.eruda.init({
-          tool: ["console", "elements", "network", "resources", "sources", "info", "snippets"],
-          useShadowDom: true,
-          autoScale: true,
-          defaults: {
-            theme: "AMOLED",
-            transparency: 0.71,
-            displaySize: 46,
-          },
+      if (!window.__n3xnErudaInitPromise) {
+        window.__n3xnErudaInitPromise = Promise.resolve().then(() => {
+          if (window.eruda._isInit !== true) {
+            window.eruda.init({
+              tool: ["console", "elements", "network", "resources", "sources", "info", "snippets"],
+              useShadowDom: true,
+              autoScale: true,
+              defaults: {
+                theme: "AMOLED",
+                transparency: 0.71,
+                displaySize: 46,
+              },
+            });
+          }
+          if (window.eruda._isInit !== true) throw new Error("Eruda init() did not complete.");
+          window.__n3xnErudaInitialized = true;
+          applyPenguinDefaults();
+          window.__n3xnErudaReady = true;
+          return window.eruda;
+        }).catch((error) => {
+          window.__n3xnErudaInitPromise = null;
+          throw error;
         });
-        window.__n3xnErudaInitialized = true;
-        applyPenguinDefaults();
-        window.__n3xnErudaReady = true;
       }
+      await window.__n3xnErudaInitPromise;
       return window.eruda;
     })().catch((error) => {
       initPromise = null;

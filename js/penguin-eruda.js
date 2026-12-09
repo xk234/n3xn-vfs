@@ -875,36 +875,53 @@ function installPenguinEruda(doc, openPanel = false) {
     };
 
     const initializeErudaHidden = () => {
-      if (win.__penguinErudaInitPending) return true;
-      const run = () => {
+      if (win.__penguinErudaInitPending || win.__n3xnErudaInitPromise) return true;
+      const run = async () => {
         win.__penguinErudaInitPending = false;
         try {
           // Eruda needs a real body. Pop-out srcdoc documents can still be
           // parsing when their injected scripts finish loading.
           if (!doc.body || !win.eruda) return false;
-          if (!win.__penguinErudaInitialized) {
-            win.eruda.init({
-              tool: ["console", "elements", "network", "resources", "sources", "info", "snippets"],
-              useShadowDom: true,
-              autoScale: true,
-              defaults: getPenguinErudaPrefs(win),
+
+          // Every integration path shares one initialization promise. A
+          // bundle can expose window.eruda before another loader has called
+          // init(), so testing only for the global object is not sufficient.
+          if (!win.__n3xnErudaInitPromise) {
+            win.__n3xnErudaInitPromise = Promise.resolve().then(() => {
+              if (win.eruda._isInit !== true) {
+                win.eruda.init({
+                  tool: ["console", "elements", "network", "resources", "sources", "info", "snippets"],
+                  useShadowDom: true,
+                  autoScale: true,
+                  defaults: getPenguinErudaPrefs(win),
+                });
+              }
+              if (win.eruda._isInit !== true) {
+                throw new Error("Eruda init() returned without setting its initialized state.");
+              }
+              win.__n3xnErudaInitialized = true;
+              return win.eruda;
+            }).catch((error) => {
+              win.__n3xnErudaInitPromise = null;
+              throw error;
             });
-            win.__penguinErudaInitialized = true;
-            if (win.__n3xnRuntimeMonitor) win.__n3xnRuntimeMonitor.installTool(win.eruda);
-            const consoleTool = win.eruda.get && win.eruda.get("console");
-            if (consoleTool && consoleTool.config && consoleTool.config.set) {
-              const consoleDefaults = {
-                asyncRender: true, jsExecution: true, catchGlobalErr: true,
-                overrideConsole: true, displayIfErr: false, displayExtraInfo: true,
-                displayUnenumerable: true, displayGetterVal: true,
-                lazyEvaluation: true, maxLogNum: "infinite"
-              };
-              Object.keys(consoleDefaults).forEach((key) => consoleTool.config.set(key, consoleDefaults[key]));
-            }
-            const elementsTool = win.eruda.get && win.eruda.get("elements");
-            if (elementsTool && elementsTool.config && elementsTool.config.set) {
-              elementsTool.config.set("overrideEventTarget", true);
-            }
+          }
+          await win.__n3xnErudaInitPromise;
+
+          if (win.__n3xnRuntimeMonitor) win.__n3xnRuntimeMonitor.installTool(win.eruda);
+          const consoleTool = win.eruda.get && win.eruda.get("console");
+          if (consoleTool && consoleTool.config && consoleTool.config.set) {
+            const consoleDefaults = {
+              asyncRender: true, jsExecution: true, catchGlobalErr: true,
+              overrideConsole: true, displayIfErr: false, displayExtraInfo: true,
+              displayUnenumerable: true, displayGetterVal: true,
+              lazyEvaluation: true, maxLogNum: "infinite"
+            };
+            Object.keys(consoleDefaults).forEach((key) => consoleTool.config.set(key, consoleDefaults[key]));
+          }
+          const elementsTool = win.eruda.get && win.eruda.get("elements");
+          if (elementsTool && elementsTool.config && elementsTool.config.set) {
+            elementsTool.config.set("overrideEventTarget", true);
           }
           installN3xnErudaEnhancements(win, doc);
           if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.flush();
@@ -912,6 +929,7 @@ function installPenguinEruda(doc, openPanel = false) {
           // is the only control that should open the panel.
           installMonacoInConsole();
           installMonacoInSources();
+          win.__penguinErudaInitialized = true;
           win.__penguinErudaReady = true;
           return true;
         } catch (error) {
@@ -920,7 +938,14 @@ function installPenguinEruda(doc, openPanel = false) {
           return false;
         }
       };
-      if (doc.body) return run();
+      if (doc.body) {
+        const promise = run().then((ok) => {
+          if (!ok) win.__n3xnErudaInitPromise = null;
+          return ok;
+        });
+        win.__penguinErudaInitPromise = promise;
+        return true;
+      }
       win.__penguinErudaInitPending = true;
       doc.addEventListener("DOMContentLoaded", run, { once: true });
       return true;

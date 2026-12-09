@@ -317,6 +317,7 @@ function createWorkspaceHandle(id, config) {
     async action(name, data = {}) {
       assertApi("serviceWorker");
       if (!config.serviceWorker.enabled || config.serviceWorker.mode === "disabled") throw new Error("Workspace service-worker API is disabled.");
+      if (!(config.serviceWorker.actions || []).includes(String(name))) throw new Error("Service-worker action is not allowed by this workspace manifest.");
       const controller = navigator.serviceWorker && navigator.serviceWorker.controller;
       if (!controller) throw new Error("N3XN service worker is not controlling this page.");
       return new Promise((resolve, reject) => {
@@ -326,12 +327,12 @@ function createWorkspaceHandle(id, config) {
           clearTimeout(timer); channel.port1.close();
           event.data && event.data.error ? reject(new Error(event.data.error)) : resolve(event.data && event.data.result);
         };
-        controller.postMessage({ type: "N3XN_WORKSPACE_ACTION", workspaceId: id, action: String(name), data }, [channel.port2]);
+        controller.postMessage({ type: "N3XN_WORKSPACE_ACTION", workspaceId: id, token: workspaceSwToken, action: String(name), data }, [channel.port2]);
       });
     }
   };
   const cache = {
-    async prefetch(urls) { assertApi("cache"); const list = (Array.isArray(urls) ? urls : [urls]).map(value => new URL(String(value), location.href).href); return serviceWorker.action("cache.prefetch", { namespace: config.storage.namespace, urls: list }); },
+    async prefetch(urls) { assertApi("cache"); const prefix = "/__n3xn__/workspace/" + encodeURIComponent(id) + "/"; const list = (Array.isArray(urls) ? urls : [urls]).map(value => new URL(String(value).replace(/^\\/+/, ""), location.origin + prefix).href); return serviceWorker.action("cache.prefetch", { namespace: id, urls: list }); },
     async keys() { assertApi("cache"); return serviceWorker.action("cache.keys", { namespace: config.storage.namespace }); },
     async clear() { assertApi("cache"); return serviceWorker.action("cache.clear", { namespace: config.storage.namespace }); }
   };

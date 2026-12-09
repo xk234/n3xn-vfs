@@ -128,16 +128,26 @@ export async function openEruda() {
 }
 
 export function toggleEruda() {
-  if (window.eruda && (window.__n3xnErudaReady || window.__penguinErudaReady)) {
-    if (window.__n3xnErudaVisible) {
-      window.eruda.hide();
+  const instance = window.eruda;
+  if (instance && instance._isInit === true &&
+      (window.__n3xnErudaReady || window.__penguinErudaReady || window.__n3xnErudaInitialized)) {
+    // Trust Eruda's own visibility state. Its floating entry button can open
+    // the panel independently of this module, so a mirrored boolean goes stale.
+    const visible = typeof instance._isShow === "boolean"
+      ? instance._isShow
+      : !!window.__n3xnErudaVisible;
+    if (visible) {
+      instance.hide();
       window.__n3xnErudaVisible = false;
       return Promise.resolve(false);
     }
-    window.eruda.show();
+    instance.show();
     window.__n3xnErudaVisible = true;
     return Promise.resolve(true);
   }
   window.__n3xnErudaVisible = true;
-  return openEruda().then(() => true);
+  return openEruda().then(() => {
+    window.__n3xnErudaVisible = true;
+    return true;
+  });
 }

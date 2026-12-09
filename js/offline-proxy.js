@@ -3,19 +3,41 @@
  * The root n3xn service worker owns fetch interception; /scramjet/ owns the
  * controller assets, Bare-Mux worker, browser UI, and app-facing APIs.
  */
-const DEFAULT_WISP = "wss://wisp.mercurywork.shop/";
+const DEFAULT_WISP = "wss://definitelyscience.com/wisp/";
 const BARE_MUX_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.9/dist/index.mjs";
 const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs";
 const BASE = new URL("../scramjet/", import.meta.url);
 const PREFIX = new URL("proxy/", BASE).pathname;
 const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
 const WISP_KEY = "n3xn_scramjet_wisp";
-const BUILTIN_WISPS = [
-  "wss://wisp.mercurywork.shop/",
-  "wss://anura.pro/",
+// Pool copied from the uploaded GUST browser source. GUST's notes describe
+// end-to-end file:// validation; this runtime still verifies each candidate
+// against a real HTTP request from the current network before selecting it.
+const BUILTIN_WISPS = [...new Set([
   "wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/",
-  "wss://reeyukiwisp.onrender.com/"
-];
+  "wss://definitelyscience.com/wisp/",
+  "wss://mages.io/wisp/",
+  "wss://lichology.com/wisp/",
+  "wss://motor-cycle-part.org/wisp/",
+  "wss://wisp.terbiumon.top/wisp/",
+  "wss://anura.pro/",
+  "wss://nebulaproxy.io/wisp/",
+  "wss://invisiproxy.com/wisp/",
+  "wss://english.algebra.teacher.vocabulary.homework.forwardersoft.com/wisp/",
+  "wss://dash.goip.de/wisp/",
+  "wss://wisp.rhw.one/wisp/",
+  "wss://area.forwardersoft.com/wisp/",
+  "wss://truf.the-nest.at/wisp/",
+  "wss://thoughts.forwardersoft.com/wisp/",
+  "wss://wisp.mercurywork.shop/"
+])];
+const WISP_HEALTH_KEY = "n3xn_scramjet_wisp_health";
+const WISP_FAILURE_COOLDOWN = 2 * 60 * 1000;
+const wispHealth = (() => {
+  try { return JSON.parse(localStorage.getItem(WISP_HEALTH_KEY) || "{}"); }
+  catch (_) { return {}; }
+})();
+const wispCooldowns = new Map();
 
 let initPromise = null;
 let controller = null;
@@ -26,6 +48,114 @@ let initError = null;
 const initScripts = new Map();
 const frameLoadHooks = new Set();
 const frameRecords = new WeakMap();
+
+function saveWispHealth() {
+  try { localStorage.setItem(WISP_HEALTH_KEY, JSON.stringify(wispHealth)); } catch (_) {}
+}
+function probeWispHandshake(url, ms = 3500) {
+  return new Promise(resolve => {
+    const started = performance.now();
+    let socket, settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { socket?.close(); } catch (_) {}
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(null), ms);
+    try { socket = new WebSocket(url); }
+    catch (_) { finish(null); return; }
+    socket.onopen = () => finish(performance.now() - started);
+    socket.onerror = () => finish(null);
+    socket.onclose = () => { if (!settled) finish(null); };
+  });
+}
+async function probeCurrentTunnel(ms = 8000) {
+  const serviceWorker = navigator.serviceWorker?.controller;
+  if (!serviceWorker) throw new Error("Root service worker is not controlling this page");
+  return timeout(new Promise((resolve, reject) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => {
+      channel.port1.close();
+      reject(new Error("Wisp end-to-end probe timed out"));
+    }, ms);
+    channel.port1.onmessage = event => {
+      clearTimeout(timer);
+      channel.port1.close();
+      const result = event.data || {};
+      if (result.ok) resolve(result);
+      else reject(new Error(result.error || ("Wisp HTTP probe failed: " + (result.status ?? "no response"))));
+    };
+    serviceWorker.postMessage({ type: "N3XN_SCRAMJET_PROBE" }, [channel.port2]);
+  }), "Wisp end-to-end probe", ms + 500);
+}
+export function getWispPool() { return BUILTIN_WISPS.slice(); }
+export async function selectWorkingWisp(preferred = null, { exclude = [] } = {}) {
+  const now = Date.now();
+  const all = [...new Set([preferred, ...BUILTIN_WISPS].filter(Boolean))].filter(url => {
+    if (exclude.includes(url)) return false;
+    const cooldown = wispCooldowns.get(url) || 0;
+    const failedAt = wispHealth[url]?.failedAt || 0;
+    return cooldown <= now && (!failedAt || now - failedAt > WISP_FAILURE_COOLDOWN);
+  });
+  if (!all.length) throw new Error("No Wisp candidates are currently available");
+  reportInit("probing-wisp-pool", "Checking " + all.length + " Wisp endpoints");
+  const handshakes = await Promise.all(all.map(async url => ({
+    url, latency: await probeWispHandshake(url)
+  })));
+  const ranked = handshakes.filter(item => item.latency != null).sort((a,b) => a.latency - b.latency);
+  const failures = handshakes.filter(item => item.latency == null).map(item => item.url);
+  for (const url of failures) {
+    wispHealth[url] = { healthy: false, failedAt: Date.now(), reason: "websocket-handshake" };
+  }
+  saveWispHealth();
+  if (!ranked.length) throw new Error("No Wisp endpoint accepted a WebSocket connection");
+  let lastError = null;
+  for (const candidate of ranked.slice(0, 8)) {
+    try {
+      await configureTransport(candidate.url);
+      const result = await probeCurrentTunnel();
+      wispHealth[candidate.url] = {
+        healthy: true, latency: Math.round(candidate.latency),
+        httpStatus: result.status, checkedAt: Date.now()
+      };
+      wispCooldowns.delete(candidate.url);
+      saveWispHealth();
+      reportInit("wisp-selected", candidate.url + " · " + Math.round(candidate.latency) + "ms WebSocket + HTTP " + result.status);
+      return candidate.url;
+    } catch (error) {
+      lastError = error;
+      wispHealth[candidate.url] = {
+        healthy: false, failedAt: Date.now(), latency: Math.round(candidate.latency),
+        reason: String(error?.message || error)
+      };
+      wispCooldowns.set(candidate.url, Date.now() + WISP_FAILURE_COOLDOWN);
+      saveWispHealth();
+      console.warn("[n3xn Scramjet] Wisp failed end-to-end probe:", candidate.url, error);
+    }
+  }
+  throw new Error("No Wisp passed the end-to-end HTTP probe" + (lastError ? ": " + (lastError.message || lastError) : ""));
+}
+async function rotateWisp(failedWisp) {
+  if (failedWisp) {
+    wispCooldowns.set(failedWisp, Date.now() + WISP_FAILURE_COOLDOWN);
+    wispHealth[failedWisp] = { ...(wispHealth[failedWisp] || {}), healthy: false, failedAt: Date.now(), reason: "request-failover" };
+    saveWispHealth();
+  }
+  return selectWorkingWisp(null, { exclude: failedWisp ? [failedWisp] : [] });
+}
+if (typeof navigator !== "undefined" && navigator.serviceWorker) {
+  navigator.serviceWorker.addEventListener("message", event => {
+    const data = event.data || {};
+    if (data.type !== "N3XN_SCRAMJET_FAILOVER" || !event.ports?.[0]) return;
+    const port = event.ports[0];
+    rotateWisp(data.failedWisp || activeWisp).then(
+      wisp => { port.postMessage({ ok: true, wisp }); port.close(); },
+      error => { port.postMessage({ ok: false, error: error?.message || String(error) }); port.close(); }
+    );
+  });
+}
 
 function reportInit(phase, detail = null, level = "info") {
   initPhase = phase;
@@ -149,9 +279,9 @@ export async function initialize({ wisp } = {}) {
       stage = "connecting-bare-mux-shared-worker";
       reportInit(stage);
       bareMuxConnection = new BareMux.BareMuxConnection(new URL("bareworker.js", BASE).href);
-      stage = "configuring-wisp-transport";
-      reportInit(stage, desiredWisp);
-      await configureTransport(desiredWisp);
+      stage = "selecting-end-to-end-tested-wisp";
+      reportInit(stage, desiredWisp || "automatic pool selection");
+      await selectWorkingWisp(desiredWisp);
 
       window.__n3xnScramjetReady = true;
       window.__n3xnScramjetPrefix = PREFIX;
@@ -284,14 +414,16 @@ export function getStatus() {
     prefix: PREFIX,
     controllerAssets: new URL(".", BASE).href,
     wasm: WASM_URL,
-    offlineCache: "n3xn-scramjet-offline-v1"
+    offlineCache: "n3xn-scramjet-offline-v1",
+    wispPool: BUILTIN_WISPS.length,
+    wispHealth: { ...wispHealth }
   };
 }
 export function getController() { return controller; }
 export function getBareMuxConnection() { return bareMuxConnection; }
 
 const api = {
-  initialize, setWisp, createFrame, openUrl, injectScript, injectStyle,
+  initialize, setWisp, selectWorkingWisp, getWispPool, createFrame, openUrl, injectScript, injectStyle,
   evaluate, registerInitScript, onFrameLoad, getStatus, getController,
   getBareMuxConnection
 };

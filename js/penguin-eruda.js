@@ -67,17 +67,12 @@
 const N3XN_MONACO_CDN_BASE = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/";
 
 function getN3xnMonacoBases(_win) {
-  // Resolve the local mirror from the n3xn shell, never from the inspected
-  // page. Pop-out/srcdoc/blob documents can have opaque or unrelated origins.
-  let localBase = "";
-  try {
-    if (N3XN_VENDOR_BASE) localBase = new URL("monaco/", N3XN_VENDOR_BASE).href;
-  } catch (_) {}
+  // Use pinned, real package roots. The Pages /monaco/ path may be an SPA
+  // fallback until the complete Monaco distribution is uploaded.
   return [
-    localBase,
     "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/",
     "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/"
-  ].filter(Boolean);
+  ];
 }
 function loadN3xnMonaco(win, doc) {
   if (win.monaco && win.monaco.editor && win.require && win.require.config)
@@ -113,8 +108,11 @@ function loadN3xnMonaco(win, doc) {
           throw new Error("AMD loader did not expose require.config");
         win.__n3xnMonacoBase = base;
         win.MonacoEnvironment = {getWorkerUrl: function() {
-          const worker = "self.MonacoEnvironment={baseUrl:" + JSON.stringify(base) +
-            "};importScripts(" + JSON.stringify(base + "vs/base/worker/workerMain.js") + ");";
+          // Keep worker bootstrap on the same pinned CDN as the validated loader.
+          // A Pages /monaco/ miss can otherwise return index.html to importScripts().
+          const workerBase = N3XN_MONACO_CDN_BASE;
+          const worker = "self.MonacoEnvironment={baseUrl:" + JSON.stringify(workerBase) +
+            "};importScripts(" + JSON.stringify(workerBase + "vs/base/worker/workerMain.js") + ");";
           return "data:text/javascript;charset=utf-8," + encodeURIComponent(worker);
         }};
         win.require.config({paths:{vs:base + "vs"}});
@@ -150,6 +148,21 @@ function getPenguinErudaPrefs(win) {
   } catch (_) { return defaults; }
 }
 
+function n3xnMonacoHexColor(value, fallback = "#000000") {
+  const input = String(value || "").trim();
+  const hex = input.match(/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+  if (hex) {
+    const raw = hex[1];
+    if (raw.length === 3) return "#" + raw.split("").map(ch => ch + ch).join("");
+    return "#" + raw.toUpperCase();
+  }
+  const rgb = input.match(/^rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)(?:\\s*,\\s*([\\d.]+))?\\s*\\)$/i);
+  if (!rgb) return fallback;
+  const channel = n => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, "0");
+  const alpha = rgb[4] == null ? "" : channel(Math.round(Math.max(0, Math.min(1, Number(rgb[4]))) * 255));
+  return "#" + channel(rgb[1]) + channel(rgb[2]) + channel(rgb[3]) + alpha;
+}
+
 function definePenguinMonacoTheme(win) {
   if (!win.monaco?.editor) return "vs-dark";
   const root = win.eruda?._$el?.get ? win.eruda._$el.get(0) : null;
@@ -175,20 +188,20 @@ function definePenguinMonacoTheme(win) {
         "editor.background": background,
         "editor.foreground": foreground,
         "editorCursor.foreground": foreground,
-        "editor.selectionBackground": "rgba(255,51,79,0.38)",
-        "editor.inactiveSelectionBackground": "rgba(255,51,79,0.22)",
-        "editor.selectionHighlightBackground": "rgba(255,51,79,0.16)",
-        "editor.wordHighlightBackground": "rgba(255,51,79,0.14)",
-        "editor.wordHighlightStrongBackground": "rgba(255,51,79,0.24)",
-        "editor.lineHighlightBackground": "rgba(255,255,255,0.045)",
-        "editorLineNumber.foreground": "rgba(210,220,235,0.42)",
+        "editor.selectionBackground": "#FF334F61",
+        "editor.inactiveSelectionBackground": "#FF334F38",
+        "editor.selectionHighlightBackground": "#FF334F29",
+        "editor.wordHighlightBackground": "#FF334F24",
+        "editor.wordHighlightStrongBackground": "#FF334F3D",
+        "editor.lineHighlightBackground": "#FFFFFF0B",
+        "editorLineNumber.foreground": "#D2DCEB6B",
         "editorLineNumber.activeForeground": foreground,
         "editorWidget.background": background,
-        "editorWidget.border": "rgba(255,255,255,0.14)",
+        "editorWidget.border": "#FFFFFF24",
         "editorSuggestWidget.background": background,
-        "editorSuggestWidget.border": "rgba(255,255,255,0.14)",
+        "editorSuggestWidget.border": "#FFFFFF24",
         "editorHoverWidget.background": background,
-        "editorHoverWidget.border": "rgba(255,255,255,0.14)",
+        "editorHoverWidget.border": "#FFFFFF24",
         "minimap.background": background,
         "editorGutter.background": background
       }

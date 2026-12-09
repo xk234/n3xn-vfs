@@ -91,8 +91,7 @@
     "script": "sw.js",
     "actions": [
       "cache.clear",
-      "cache.keys",
-      "cache.prefetch"
+      "cache.keys"
     ],
     "caches": {
       "enabled": true,

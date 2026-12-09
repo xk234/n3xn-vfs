@@ -221,6 +221,7 @@ const SHELL_URLS = [
   "./js/compress.js",
   "./js/offline-proxy.js",
   "./scramjet/index.html",
+  "./scramjet/README.md",
   "./scramjet/app.css",
   "./scramjet/app.js",
   "./scramjet/penguinproxy-sw.reference.js",

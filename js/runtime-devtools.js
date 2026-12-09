@@ -5,7 +5,7 @@
   win.__n3xnErudaBootStarted=true;
   const boot=doc.currentScript;
   const bundleUrl=boot&&boot.src?new URL("../eruda/eruda.js",boot.src).href:"/eruda/eruda.js";
-  function initialize(){
+  async function initialize(){
     try{
       if(!win.eruda||typeof win.eruda.init!=="function")throw new Error("Eruda bundle did not expose its API.");
       if(!win.__n3xnErudaInitPromise){

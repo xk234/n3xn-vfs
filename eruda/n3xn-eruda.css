@@ -77,3 +77,19 @@ input::selection, textarea::selection, [contenteditable="true"]::selection {
   color: #fff;
 }
 .n3xn-eruda-context-item:active { background: rgba(255,51,79,.24); }
+
+
+/* The embedded Monaco editor follows the same CRT selection treatment. */
+.monaco-editor .selected-text,
+.monaco-editor .cslr.selected-text,
+.monaco-editor .monaco-selection {
+  background-color: rgba(255, 51, 79, .38) !important;
+}
+.monaco-editor .view-overlays .current-line,
+.monaco-editor .view-overlays .current-line-exact {
+  background: rgba(255, 51, 79, .055) !important;
+}
+.monaco-editor .cursor,
+.monaco-editor .monaco-mouse-cursor-text {
+  border-color: #ff334f !important;
+}

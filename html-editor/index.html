@@ -8,7 +8,9 @@
   <link rel="stylesheet" href="./css/editor.css">
   <script src="../monaco/min/vs/loader.js"></script>
   <script>
-    if (window.require) require.config({ paths: { vs: "../monaco/min/vs" } });
+    const monacoBase = new URL("../monaco/min/", location.href).href;
+    window.MonacoEnvironment = { getWorkerUrl: function () { const js = "self.MonacoEnvironment={baseUrl:" + JSON.stringify(monacoBase) + "};importScripts(" + JSON.stringify(monacoBase + "vs/base/worker/workerMain.js") + ");"; return URL.createObjectURL(new Blob([js], { type: "application/javascript" })); } };
+    if (window.require) require.config({ paths: { vs: monacoBase + "vs" } });
   </script>
 </head>
 <body>
@@ -33,6 +35,10 @@
           <button id="btn-draw">✎ Draw asset</button>
           <button id="btn-visual">▧ Visual designer</button>
           <button id="btn-check">✓ Check page</button>
+          <button id="btn-import">⇧ Import files</button>
+          <button id="btn-import-folder">▣ Import folder</button>
+          <input id="file-import-input" type="file" multiple hidden>
+          <input id="folder-import-input" type="file" multiple webkitdirectory directory hidden>
           <button id="btn-export">⇩ Export project</button>
         </div>
       </aside>

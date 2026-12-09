@@ -700,6 +700,10 @@ async function workspaceVfsResponse(event, url) {
     if (!result.ok) return new Response(result.error || "Workspace file not found", { status: result.status || 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Workspace": workspaceId } });
     const headers = new Headers(result.headers || {});
     headers.set("X-N3XN-Workspace", workspaceId);
+    headers.set("Access-Control-Allow-Origin", "*");
+    headers.set("Access-Control-Allow-Methods", "GET, HEAD, PUT, POST, DELETE, OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With");
+    headers.set("Access-Control-Expose-Headers", "X-N3XN-Workspace, Content-Type");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Cache-Control", "no-store");
     return new Response(event.request.method === "HEAD" ? null : result.body, { status: result.status || 200, headers });
@@ -724,9 +728,9 @@ self.addEventListener("fetch", (event) => {
       event.respondWith(workspaceVfsResponse(event, url));
     } else if (req.method === "OPTIONS") {
       event.respondWith(new Response(null, { status: 204, headers: {
-        "Access-Control-Allow-Origin": url.origin,
+        "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, HEAD, PUT, POST, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With",
         "Access-Control-Max-Age": "600"
       }}));
     }

@@ -2,6 +2,8 @@
    Installed plugin modules are stored inside the encrypted VFS (OPFS-backed).
    Plugins execute with app privileges; only install code you trust. */
 
+import * as securityReview from "./security-review.js";
+
 const API_VERSION = 1;
 const MANIFEST_PATH = "/.n3xn/plugins/manifest.json";
 const plugins = new Map();
@@ -91,6 +93,8 @@ async function readManifest(fs) {
 async function loadLocalPlugin(fs, entry) {
   const file = await fs.readFile(entry.path);
   const source = new TextDecoder().decode(file.content);
+  const mayRun = await securityReview.reviewSource(source, entry.path, { title: "Local plugin: " + entry.id });
+  if (!mayRun) throw Object.assign(new Error("Plugin launch cancelled after security review"), { code: "N3XN_RUN_CANCELLED" });
   const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
   try {
     const mod = await import(url);

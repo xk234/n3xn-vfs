@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.67-beta — Scramjet config readiness + transport guards */
-const SHELL = "n3xn-shell-v4-0-67";
+/* n3xn VFS SW v4.0.68-beta — Scramjet frame Eruda injection + app shell */
+const SHELL = "n3xn-shell-v4-0-68";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -1006,7 +1006,7 @@ function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
     } else if (!/<head(?:\s[^>]*)?>/i.test(out)) {
       out = out.replace(/<html(?:\s[^>]*)?>/i, match => match + "<head><meta charset=\"utf-8\"></head>");
     }
-    const runtimeId = String(requestUrl || "scramjet") + "@" + Date.now().toString(36);
+    const runtimeId = "scramjet@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
     const devtoolsUrl = new URL("/js/penguin-eruda.js", self.location.origin).href;
     const agentUrl = new URL("/js/runtime-agent.js", self.location.origin).href;
     const tags = '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1"></script>\n' +

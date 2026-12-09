@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.73-beta — per-tab Eruda bootstrap and YukiOS-style tabs */
-const SHELL = "n3xn-shell-v4-0-73";
+/* n3xn VFS SW v4.0.74-beta — per-tab Eruda bootstrap and YukiOS-style tabs */
+const SHELL = "n3xn-shell-v4-0-74";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -83,7 +83,53 @@ function n3xnCodecXor(bytes, nonce) {
   }
   return bytes;
 }
-function unshuffleRoutePayload(value) {
+
+const N3XN_SHUFFLE_BASE = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
+function n3xnShuffleRng(seed) {
+  let state = seed >>> 0;
+  if (!state) state = 0x6d2b79f5;
+  return () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return state >>> 0; };
+}
+function n3xnShuffleDictionary(nonce) {
+  const chars = N3XN_SHUFFLE_BASE.split("");
+  const random = n3xnShuffleRng((nonce ^ 0x9e3779b9) >>> 0);
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = random() % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+function n3xnShuffleString(value, dictionary, reverse = false) {
+  const input = String(value);
+  let output = "";
+  for (let i = 0; i < input.length; i++) {
+    const char = input.charAt(i);
+    if (char === "%" && i + 2 < input.length && /^[0-9a-f]{2}$/i.test(input.slice(i + 1, i + 3))) {
+      output += input.slice(i, i + 3); i += 2; continue;
+    }
+    const index = reverse ? dictionary.indexOf(char) : N3XN_SHUFFLE_BASE.indexOf(char);
+    if (index < 0) { output += char; continue; }
+    const shifted = ((index + (reverse ? -i : i)) % N3XN_SHUFFLE_BASE.length + N3XN_SHUFFLE_BASE.length) % N3XN_SHUFFLE_BASE.length;
+    output += reverse ? N3XN_SHUFFLE_BASE.charAt(shifted) : dictionary.charAt(shifted);
+  }
+  return output;
+}
+function n3xnShuffleRoutePayload(value) {
+  const bytes = new Uint32Array(1);
+  if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(bytes);
+  else bytes[0] = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  const nonce = (bytes[0] || 0x6d2b79f5) >>> 0;
+  return "_n3" + nonce.toString(16).padStart(8, "0") + "_" +
+    n3xnShuffleString(value, n3xnShuffleDictionary(nonce), false);
+}
+function n3xnUnshuffleRoutePayload(value) {
+  const raw = String(value || "");
+  const match = /^_n3([0-9a-f]{8})_/i.exec(raw);
+  if (!match) return null;
+  const nonce = parseInt(match[1], 16) >>> 0;
+  return n3xnShuffleString(raw.slice(match[0].length), n3xnShuffleDictionary(nonce), true);
+}
+\nfunction unshuffleRoutePayload(value) {
   const raw = String(value || "");
   if (raw.startsWith("~n1")) {
     const shuffled = raw.slice(3);

@@ -1,10 +1,10 @@
 /**
- * n3xn VFS v4.0.60-beta
+ * n3xn VFS v4.0.61-beta
  */
-export const VERSION = "4.0.60-beta";
+export const VERSION = "4.0.61-beta";
 export const VERSION_LABEL = "v" + VERSION;
 export const CODENAME =
-  "CRT phosphor · account themes · modular Theme Studio · OPFS primary filesystem · unified diagnostics · blob-safe CDN offline URLs · PenguinProxy XD/blob app shell · immersive PWA display modes · app shortcuts · live title/favicon sync · device-aware privacy tools · N3XN WorkSpaces virtual-origin runtime · live connection diagnostics · per-file encoding and binary-safe editing · JSPaint VFS integration · modular HTML+ Studio with multi-file projects, WorkSpaces publishing and image tools";
+  "CRT phosphor · account themes · modular Theme Studio · OPFS primary filesystem · unified diagnostics · blob-safe CDN offline URLs · PenguinProxy XD/blob app shell · immersive PWA display modes · app shortcuts · live title/favicon sync · device-aware privacy tools · N3XN WorkSpaces virtual-origin runtime · live connection diagnostics · per-file encoding and binary-safe editing · JSPaint VFS integration · modular HTML+ Studio with multi-file projects, WorkSpaces publishing, image tools and integrated Eruda diagnostics";
 
 export function applyVersionToDom() {
   document.querySelectorAll(".n3xn-version, #n3xn-version").forEach((el) => {

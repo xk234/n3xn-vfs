@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.60-beta — complete Monaco 0.52.2 package cache */
-const SHELL = "n3xn-shell-v4-0-60";
+/* n3xn VFS SW v4.0.61-beta — complete Monaco 0.52.2 package cache */
+const SHELL = "n3xn-shell-v4-0-61";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

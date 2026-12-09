@@ -85,10 +85,14 @@ function bind(){
  window.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();$("btn-save").click();}if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){$("btn-preview").click();}});
 }
 async function boot(){
+ // Wire the shell immediately. A VFS or Monaco startup failure must not leave
+ // every visible control inert; the status bar and Eruda remain usable.
+ try { bind(); } catch (error) { console.error("[HTML+] UI binding failed:", error); status("UI binding failed: " + error.message); }
  try{
   const params=new URLSearchParams(location.search);const root=params.get("root");const path=params.get("path");const workspace=params.get("workspace");
   await loadProject({root,path,workspaceId:workspace});
-  await initCodeEditor($("monaco-editor"));bind();renderFiles();$("project-name").textContent=state.root.split("/").filter(Boolean).pop()||"My website";
+  renderFiles();$("project-name").textContent=state.root.split("/").filter(Boolean).pop()||"My website";
+  await initCodeEditor($("monaco-editor"));
   const entry=state.files.find(f=>f.path===state.entry&&f.type==="file")?state.entry:state.files.find(f=>/\.html?$/i.test(f.path))?.path;
   if(entry)await openFile(entry);else $("editor-empty").hidden=false;
   status("Connected to encrypted n3xn VFS · "+state.files.length+" entries");

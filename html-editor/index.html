@@ -25,6 +25,7 @@
         <button id="btn-save" class="primary">Save all</button>
         <button id="btn-preview">▶ Preview</button>
         <button id="btn-workspace">WorkSpace</button>
+        <button id="btn-devtools" class="devtools-button" type="button" title="Open HTML+ DevTools">⌘ DevTools</button>
         <button id="btn-close" class="quiet">✕</button>
       </div>
     </header>
@@ -93,6 +94,64 @@
     <header><strong>Live preview</strong><div><button data-preview-width="100%">Desktop</button><button data-preview-width="768px">Tablet</button><button data-preview-width="390px">Mobile</button><button id="btn-preview-close">Close preview</button></div></header>
     <div class="preview-wrap"><iframe id="preview-frame" title="HTML+ live preview" sandbox="allow-scripts allow-forms allow-modals allow-popups" referrerpolicy="no-referrer"></iframe></div>
   </section>
+  <script src="../eruda/eruda.js"></script>
+  <script>
+    (function () {
+      const report = (level, message, detail) => {
+        try {
+          const tool = window.eruda && window.eruda.get && window.eruda.get("console");
+          if (tool && typeof tool[level] === "function") tool[level](message, detail || "");
+          else console[level === "error" ? "error" : "warn"]("[HTML+]", message, detail || "");
+        } catch (_) {}
+      };
+      window.addEventListener("error", event => {
+        report("error", event.message || "Runtime error", { file:event.filename, line:event.lineno, column:event.colno, error:event.error });
+      });
+      window.addEventListener("unhandledrejection", event => report("error", "Unhandled promise rejection", event.reason));
+      const init = () => {
+        const button = document.getElementById("btn-devtools");
+        const open = () => {
+          if (!window.eruda) {
+            const status = document.getElementById("status-message");
+            if (status) status.textContent = "Eruda did not load. Check /eruda/eruda.js in Network.";
+            return;
+          }
+          try { window.eruda.show(); } catch (error) { report("error", "Could not open Eruda", error); }
+        };
+        button?.addEventListener("click", open);
+        if (!window.eruda) {
+          if (button) button.title = "Eruda failed to load — inspect the browser console";
+          report("error", "Eruda bundle unavailable at ../eruda/eruda.js");
+          return;
+        }
+        try {
+          if (window.eruda._isInit !== true) {
+            window.eruda.init({
+              tool: ["console", "elements", "network", "resources", "sources", "info", "snippets"],
+              useShadowDom: true,
+              autoScale: true,
+              defaults: { theme: "AMOLED", transparency: 0.86, displaySize: 46 }
+            });
+          }
+          const root = window.eruda._$el?.get?.(0);
+          const styleRoot = root?.shadowRoot || root;
+          if (styleRoot && !styleRoot.querySelector("[data-n3xn-html-eruda-theme]")) {
+            const link = document.createElement("link");
+            link.rel = "stylesheet";
+            link.href = new URL("../eruda/n3xn-eruda.css", location.href).href;
+            link.dataset.n3xnHtmlErudaTheme = "1";
+            styleRoot.appendChild(link);
+          }
+          window.__n3xnHtmlErudaReady = window.eruda._isInit === true;
+          if (window.__n3xnHtmlErudaReady) report("info", "HTML+ DevTools ready · n3xn CRT theme");
+        } catch (error) {
+          report("error", "Eruda initialization failed", error);
+        }
+      };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once:true });
+      else init();
+    })();
+  </script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

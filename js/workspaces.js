@@ -49,8 +49,13 @@ const DEFAULT_CONFIG = {
     allowRegistration: false,
     script: "sw.js",
     updateViaCache: "none",
-    actions: [],
+    actions: ["cache.clear", "cache.keys", "cache.prefetch"],
     caches: { enabled: true, namespace: "default", maxEntries: 500, maxBytes: 268435456 }
+  },
+  security: {
+    vfs: { encryption: "required", algorithm: "AES-GCM-256", exposeKeys: false, plaintextExport: false, directOpfsAccess: false },
+    filesystem: { scope: "workspace-only", allowConfigWrite: false, allowWorkspaceDelete: false, denyPaths: ["n3xn.app.json", ".n3xn/**"] },
+    isolation: { level: "same-origin-path", warnOnTrustedMode: true }
   },
   storage: {
     persistent: true,
@@ -139,6 +144,12 @@ export function validateWorkspaceConfig(input) {
   if (cors && !CORS_MODES.has(cors)) errors.push("Unsupported CORS mode: " + cors);
   const swMode = input.serviceWorker && input.serviceWorker.mode;
   if (swMode && !SW_MODES.has(swMode)) errors.push("Unsupported service-worker mode: " + swMode);
+  const security = input.security || {};
+  const vfsSecurity = security.vfs || {};
+  if (vfsSecurity.encryption !== "required" || vfsSecurity.algorithm !== "AES-GCM-256") errors.push("VFS encryption is mandatory and cannot be changed by a workspace.");
+  if (vfsSecurity.exposeKeys !== false || vfsSecurity.plaintextExport !== false || vfsSecurity.directOpfsAccess !== false) errors.push("Workspace configuration cannot expose VFS keys, plaintext storage, or direct OPFS access.");
+  const fsSecurity = security.filesystem || {};
+  if (fsSecurity.scope !== "workspace-only" || fsSecurity.allowConfigWrite !== false || fsSecurity.allowWorkspaceDelete !== false) errors.push("Workspace filesystem security cannot be weakened.");
   if (input.network) {
     validateHeaders(input.network.request && input.network.request.headers || {}, "network.request.headers", errors);
     validateHeaders(input.network.response && input.network.response.headers || {}, "network.response.headers", errors);
@@ -330,7 +341,7 @@ function createWorkspaceHandle(id, config) {
       const openTarget = options.target || config.runtime.launch.target || "_blank";
       const opened = options.window || window.open("about:blank", openTarget);
       if (!opened) throw new Error("The browser blocked the workspace window. Allow pop-ups and launch again.");
-      workspaceWindows.set(opened, id);
+      workspaceWindows.set(opened, { id, config: clone(config) });
       if (mode === "http" || mode === "external") {
         const external = config.runtime.origin && config.runtime.origin.url;
         if (!external) throw new Error("Set runtime.origin.url to the external HTTP/HTTPS application URL for this mode.");
@@ -435,7 +446,7 @@ function createWorkspaceHandle(id, config) {
         opened.document.documentElement.style.cssText = "margin:0;width:100%;height:100%;overflow:hidden";
         opened.document.body.style.cssText = "margin:0;width:100%;height:100%";
         opened.document.body.appendChild(frame);
-        workspaceWindows.set(frame.contentWindow, id);
+        workspaceWindows.set(frame.contentWindow, { id, config: clone(config) });
         return { mode, url: "about:blank (srcdoc)", baseUrl: routeRoot, window: opened, frame };
       }
       opened.document.open();
@@ -461,8 +472,10 @@ export function installWorkspaceVfsBridge() {
     const data = event.data || {};
     const port = event.ports && event.ports[0];
     if (!port || !data.type || !String(data.type).startsWith("N3XN_WORKSPACE_")) return;
-    const allowedId = workspaceWindows.get(event.source);
-    if (!allowedId || allowedId !== data.workspaceId) {
+    const workspaceRecord = workspaceWindows.get(event.source);
+    const allowedId = workspaceRecord && workspaceRecord.id;
+    const launchConfig = workspaceRecord && workspaceRecord.config;
+    if (!allowedId || allowedId !== data.workspaceId || !launchConfig) {
       port.postMessage({ error: "Workspace window is not authorized for this VFS project." });
       return;
     }
@@ -474,6 +487,36 @@ export function installWorkspaceVfsBridge() {
         return;
       }
       if (data.type !== "N3XN_WORKSPACE_API") throw new Error("Unknown workspace host API.");
+      const requireApi = name => { if (!launchConfig.apis || launchConfig.apis[name] !== true) throw new Error("Workspace API disabled by policy: " + name); };
+      const safeWorkspacePath = (value, operation = "read") => {
+        const relative = normalizePath(value || "");
+        const lower = relative.toLowerCase();
+        if (lower === WORKSPACE_CONFIG.toLowerCase() || lower.startsWith(".n3xn/") || lower === ".n3xn") {
+          if (operation !== "read") throw new Error("Workspace manifests and internal metadata are host-managed and read-only to applications.");
+        }
+        if (!relative && operation !== "read") throw new Error("Applications cannot modify or delete the workspace root.");
+        const deny = launchConfig.security && launchConfig.security.filesystem && launchConfig.security.filesystem.denyPaths || [];
+        if (deny.some(pattern => pattern === relative || (pattern.endsWith("/**") && relative.startsWith(pattern.slice(0,-3))))) {
+          if (operation !== "read") throw new Error("This path is protected by workspace filesystem policy: " + relative);
+        }
+        return relative;
+      };
+      if (["storage.get","storage.set","storage.delete","storage.clear"].includes(data.method)) {
+        requireApi("workspace");
+        if (!launchConfig.storage || !launchConfig.storage.localStorage) throw new Error("Workspace storage is disabled.");
+      }
+      if (data.method === "python.run") { requireApi("python"); if (!launchConfig.python || !launchConfig.python.enabled) throw new Error("Python is disabled by workspace policy."); }
+      if (["proxy.open","proxy.status","proxy.setWisp"].includes(data.method)) {
+        requireApi(data.method === "proxy.setWisp" ? "wisp" : "proxy");
+        if (data.method === "proxy.setWisp" && (!launchConfig.network.wisp || !launchConfig.network.wisp.enabled)) throw new Error("Wisp is disabled by workspace policy.");
+        if (data.method !== "proxy.setWisp" && (!launchConfig.network.proxy || !launchConfig.network.proxy.enabled)) throw new Error("Proxy access is disabled by workspace policy.");
+      }
+      if (data.method === "serviceWorker.action") {
+        requireApi("serviceWorker");
+        if (!launchConfig.serviceWorker || !launchConfig.serviceWorker.enabled || launchConfig.serviceWorker.mode === "disabled") throw new Error("Workspace service-worker API is disabled.");
+        if (!(launchConfig.serviceWorker.actions || []).includes(String(data.action))) throw new Error("Service-worker action is not allowed by this workspace manifest.");
+      }
+      if (["fs.list","fs.exists","fs.remove","fs.write","fs.readText","fs.read"].includes(data.method)) requireApi("filesystem");
       if (data.method === "storage.get") { const value = localStorage.getItem("n3xn:workspace:" + allowedId + ":" + data.key); result = value == null ? null : JSON.parse(value); }
       else if (data.method === "storage.set") { localStorage.setItem("n3xn:workspace:" + allowedId + ":" + data.key, JSON.stringify(data.value)); result = data.value; }
       else if (data.method === "storage.delete") { localStorage.removeItem("n3xn:workspace:" + allowedId + ":" + data.key); result = true; }
@@ -485,19 +528,20 @@ export function installWorkspaceVfsBridge() {
         if (!controller) throw new Error("N3XN service worker is not controlling the shell.");
         result = await new Promise((resolve,reject)=>{ const channel = new MessageChannel(); const timer=setTimeout(()=>{channel.port1.close();reject(new Error("Workspace SW action timed out."));},10000); channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();e.data&&e.data.error?reject(new Error(e.data.error)):resolve(e.data&&e.data.result);}; controller.postMessage({type:"N3XN_WORKSPACE_ACTION",workspaceId:allowedId,action:String(data.action),data:{...(data.data||{}),namespace:cfg.storage.namespace||allowedId}},[channel.port2]); });
       }
-      else if (data.method === "fs.list") result = fs.ls(workspacePath(allowedId, data.path || ""));
-      else if (data.method === "fs.exists") result = fs.exists(workspacePath(allowedId, data.path || ""));
-      else if (data.method === "fs.remove") { await fs.removeRecursive(workspacePath(allowedId, data.path || "")); result = true; }
+      else if (data.method === "fs.list") result = fs.ls(workspacePath(allowedId, safeWorkspacePath(data.path || "", "read")));
+      else if (data.method === "fs.exists") result = fs.exists(workspacePath(allowedId, safeWorkspacePath(data.path || "", "read")));
+      else if (data.method === "fs.remove") { const relative = safeWorkspacePath(data.path || "", "delete"); await fs.removeRecursive(workspacePath(allowedId, relative)); result = true; }
       else if (data.method === "fs.write") {
-        const target = workspacePath(allowedId, data.path || "");
+        const relative = safeWorkspacePath(data.path || "", "write");
+        const target = workspacePath(allowedId, relative);
         const parent = target.slice(0, target.lastIndexOf("/"));
         if (parent && !fs.exists(parent)) await fs.mkdir(parent, { parents: true });
         await fs.writeFile(target, data.body == null ? "" : data.body, { mime: data.mime || "application/octet-stream" });
         result = { path: data.path, saved: true };
       }
-      else if (data.method === "fs.readText") result = await readText(workspacePath(allowedId, data.path || ""));
+      else if (data.method === "fs.readText") result = await readText(workspacePath(allowedId, safeWorkspacePath(data.path || "", "read")));
       else if (data.method === "fs.read") {
-        const file = await fs.readFile(workspacePath(allowedId, data.path || ""));
+        const file = await fs.readFile(workspacePath(allowedId, safeWorkspacePath(data.path || "", "read")));
         result = file instanceof Blob ? await file.arrayBuffer() : file instanceof Uint8Array ? file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength) : file instanceof ArrayBuffer ? file : new TextEncoder().encode(String(file)).buffer;
       }
       else if (data.method === "python.run") result = await runPython(String(data.code || ""));

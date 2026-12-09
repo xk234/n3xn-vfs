@@ -103,11 +103,11 @@
   "storage": {
     "persistent": true,
     "namespace": "basic-web-app",
-    "localStorage": true,
-    "sessionStorage": true,
-    "indexedDB": true,
-    "cacheStorage": true,
-    "opfs": true,
+    "localStorage": false,
+    "sessionStorage": false,
+    "indexedDB": false,
+    "cacheStorage": false,
+    "opfs": false,
     "backend": "encrypted-vfs",
     "keyValue": true
   },

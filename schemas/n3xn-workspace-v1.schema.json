@@ -1,0 +1,343 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://n3xn.app/schemas/workspace-v1.schema.json",
+  "title": "N3XN Workspace Configuration",
+  "description": "A multi-file N3XN application workspace and runtime policy.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "app",
+    "project",
+    "runtime",
+    "network",
+    "serviceWorker",
+    "storage",
+    "apis"
+  ],
+  "properties": {
+    "format": {
+      "const": "n3xn-workspace"
+    },
+    "version": {
+      "const": 1
+    },
+    "app": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "project": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string"
+        },
+        "entry": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "application",
+            "game",
+            "site",
+            "proxy",
+            "tool",
+            "python",
+            "wasm",
+            "hybrid"
+          ]
+        },
+        "files": {
+          "enum": [
+            "folder",
+            "zip",
+            "vfs"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "runtime": {
+      "type": "object",
+      "properties": {
+        "document": {
+          "enum": [
+            "https",
+            "http",
+            "blob",
+            "about:blank",
+            "srcdoc",
+            "external"
+          ]
+        },
+        "origin": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "virtual",
+                "inherit",
+                "opaque",
+                "external"
+              ]
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            },
+            "inherit": {
+              "type": "string"
+            },
+            "opaque": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": true
+        },
+        "launch": {
+          "type": "object"
+        },
+        "iframe": {
+          "type": "object"
+        },
+        "srcdoc": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    },
+    "network": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "cors": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "native",
+                "same-origin",
+                "n3xn-proxy",
+                "opaque",
+                "disabled"
+              ]
+            },
+            "rewrite": {
+              "type": "boolean"
+            },
+            "preflight": {
+              "type": "string"
+            },
+            "credentials": {
+              "enum": [
+                "omit",
+                "same-origin",
+                "include"
+              ]
+            },
+            "allowedOrigins": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": true
+        },
+        "proxy": {
+          "type": "object"
+        },
+        "wisp": {
+          "type": "object"
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "headers": {
+              "$ref": "#/$defs/headers"
+            },
+            "removeHeaders": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": true
+        },
+        "response": {
+          "type": "object",
+          "properties": {
+            "headers": {
+              "$ref": "#/$defs/headers"
+            },
+            "removeHeaders": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": true
+        },
+        "rewrite": {
+          "type": "object"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "serviceWorker": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "managed",
+            "native",
+            "disabled",
+            "compatibility"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "allowRegistration": {
+          "type": "boolean"
+        },
+        "script": {
+          "type": "string"
+        },
+        "actions": {
+          "type": "array"
+        },
+        "caches": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "persistent": {
+          "type": "boolean"
+        },
+        "namespace": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "localStorage": {
+          "type": "boolean"
+        },
+        "sessionStorage": {
+          "type": "boolean"
+        },
+        "indexedDB": {
+          "type": "boolean"
+        },
+        "cacheStorage": {
+          "type": "boolean"
+        },
+        "opfs": {
+          "type": "boolean"
+        },
+        "quotaBytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "apis": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "python": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "engine": {
+          "const": "pyodide"
+        },
+        "version": {
+          "type": "string"
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "permissions": {
+      "type": "object"
+    },
+    "headers": {
+      "type": "object"
+    },
+    "overrides": {
+      "type": "object"
+    },
+    "debugging": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "headers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number"
+        ]
+      }
+    }
+  },
+  "additionalProperties": true
+}

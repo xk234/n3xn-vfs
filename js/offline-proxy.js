@@ -16,37 +16,106 @@ let routeShuffleEnabled = (() => {
   try { return localStorage.getItem(URL_SHUFFLE_STORAGE_KEY) !== "0"; }
   catch (_) { return true; }
 })();
+
+function n3xnCodecRandom(seed) {
+  let state = seed >>> 0;
+  return function() {
+    state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
+    return state >>> 0;
+  };
+}
+function n3xnCodecBytesToB64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function n3xnCodecB64ToBytes(value) {
+  let base64 = String(value).replace(/-/g, "+").replace(/_/g, "/");
+  base64 += "=".repeat((4 - base64.length % 4) % 4);
+  const binary = atob(base64), bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+function n3xnCodecChecksum(bytes) {
+  let hash = 0x811c9dc5;
+  for (const byte of bytes) { hash ^= byte; hash = Math.imul(hash, 0x01000193) >>> 0; }
+  return hash.toString(16).padStart(8, "0");
+}
+function n3xnCodecTransform(chars, nonce, reverse = false) {
+  const multipliers = [5, 13, 17, 29], inverses = [13, 5, 49, 53];
+  if (!reverse) {
+    for (let round = 0; round < 4; round++) {
+      for (let i = 0; i < chars.length; i++) {
+        const shift = (((nonce >>> ((round * 5) % 24)) & 63) + Math.imul(i, 17 + round * 6) + round * 29) & 63;
+        chars[i] = (chars[i] * multipliers[round] + shift) & 63;
+      }
+    }
+  } else {
+    for (let round = 3; round >= 0; round--) {
+      for (let i = 0; i < chars.length; i++) {
+        const shift = (((nonce >>> ((round * 5) % 24)) & 63) + Math.imul(i, 17 + round * 6) + round * 29) & 63;
+        chars[i] = (Math.imul((chars[i] - shift + 64) & 63, inverses[round])) & 63;
+      }
+    }
+  }
+}
+function n3xnCodecShuffle(chars, nonce, reverse = false) {
+  const random = n3xnCodecRandom((nonce ^ 0x9e3779b9) >>> 0);
+  const swaps = [];
+  for (let i = chars.length - 1; i > 0; i--) swaps.push([i, random() % (i + 1)]);
+  if (!reverse) {
+    for (const [i, j] of swaps) [chars[i], chars[j]] = [chars[j], chars[i]];
+  } else {
+    for (let k = swaps.length - 1; k >= 0; k--) {
+      const [i, j] = swaps[k]; [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+  }
+}
+function n3xnCodecXor(bytes, nonce) {
+  let state = (nonce ^ 0xa5c31e27) >>> 0;
+  for (let i = 0; i < bytes.length; i++) {
+    state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
+    bytes[i] ^= state & 255;
+  }
+  return bytes;
+}
 function shuffleRoutePayload(value) {
   const bytes = new TextEncoder().encode(String(value));
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  const base64 = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-  let output = "~n1";
-  for (let i = 0; i < base64.length; i++) {
-    const value = ROUTE_SHUFFLE_ALPHABET.indexOf(base64[i]);
-    output += ROUTE_SHUFFLE_ALPHABET[(value * 5 + (i * 17 + 29)) % 64];
-  }
-  return output;
+  const nonceBytes = new Uint32Array(1);
+  if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(nonceBytes);
+  else nonceBytes[0] = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  const nonce = nonceBytes[0] >>> 0;
+  const cipher = n3xnCodecXor(bytes.slice(), nonce);
+  const chars = Array.from(n3xnCodecBytesToB64(cipher), ch => ROUTE_SHUFFLE_ALPHABET.indexOf(ch));
+  n3xnCodecShuffle(chars, nonce, false);
+  n3xnCodecTransform(chars, nonce, false);
+  const payload = chars.map(index => ROUTE_SHUFFLE_ALPHABET[index]).join("");
+  return "~n2." + nonce.toString(16).padStart(8, "0") + "." + payload + "." + n3xnCodecChecksum(bytes);
 }
 function unshuffleRoutePayload(value) {
   const raw = String(value || "");
-  if (!raw.startsWith("~n1")) return raw;
-  const shuffled = raw.slice(3);
-  let base64 = "";
-  for (let i = 0; i < shuffled.length; i++) {
-    const value = ROUTE_SHUFFLE_ALPHABET.indexOf(shuffled[i]);
-    if (value < 0) throw new Error("Invalid shuffled Scramjet route");
-    base64 += ROUTE_SHUFFLE_ALPHABET[(((value - (i * 17 + 29)) * 13) % 64 + 64) % 64];
+  if (raw.startsWith("~n1")) {
+    const shuffled = raw.slice(3);
+    let base64 = "";
+    for (let i = 0; i < shuffled.length; i++) {
+      const value = ROUTE_SHUFFLE_ALPHABET.indexOf(shuffled[i]);
+      if (value < 0) throw new Error("Invalid legacy shuffled Scramjet route");
+      base64 += ROUTE_SHUFFLE_ALPHABET[(((value - (i * 17 + 29)) * 13) % 64 + 64) % 64];
+    }
+    return new TextDecoder().decode(n3xnCodecB64ToBytes(base64));
   }
-  base64 = base64.replace(/-/g, "+").replace(/_/g, "/");
-  base64 += "=".repeat((4 - (base64.length % 4)) % 4);
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
+  const match = /^~n2\.([0-9a-f]{8})\.([A-Za-z0-9_-]*)\.([0-9a-f]{8})$/i.exec(raw);
+  if (!match) throw new Error("Unknown or malformed n3xn shuffled route");
+  const nonce = parseInt(match[1], 16) >>> 0;
+  const chars = Array.from(match[2], ch => ROUTE_SHUFFLE_ALPHABET.indexOf(ch));
+  if (chars.some(index => index < 0)) throw new Error("Invalid shuffled route alphabet");
+  n3xnCodecTransform(chars, nonce, true);
+  n3xnCodecShuffle(chars, nonce, true);
+  const bytes = n3xnCodecXor(n3xnCodecB64ToBytes(chars.map(index => ROUTE_SHUFFLE_ALPHABET[index]).join("")), nonce);
+  if (n3xnCodecChecksum(bytes) !== match[3].toLowerCase()) throw new Error("Shuffled route integrity check failed");
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
+
 export function isUrlShuffleEnabled() { return routeShuffleEnabled; }
 export function setUrlShuffleEnabled(enabled) {
   routeShuffleEnabled = !!enabled;
@@ -74,7 +143,7 @@ function installUrlShuffler(instance) {
       const url = new URL(raw, location.origin);
       if (url.origin === location.origin && url.pathname.startsWith(PREFIX)) {
         const payload = url.pathname.slice(PREFIX.length);
-        if (payload.startsWith("~n1")) {
+        if (payload.startsWith("~n1") || payload.startsWith("~n2.")) {
           url.pathname = PREFIX + unshuffleRoutePayload(payload);
           raw = url.href;
         }

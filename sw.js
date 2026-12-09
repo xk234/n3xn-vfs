@@ -1,13 +1,13 @@
 
-/* n3xn VFS SW v4.0.21-beta — local-first Monaco + isolated CDN cache */
-const SHELL = "n3xn-shell-v4-0-21";
+/* n3xn VFS SW v4.0.22-beta — faster activation + resilient Monaco CDN */
+const SHELL = "n3xn-shell-v4-0-22";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v3";
 const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v1";
 const ERUDA_PREFIX = "/eruda/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
-const MONACO_CDN_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/";
+const MONACO_CDN_BASES = ["https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/","https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/"];
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
 const SCRAMJET_CACHE = "n3xn-scramjet-offline-v1";
 const SCRAMJET_PREFIX = new URL("./__n3xn_scramjet__/", self.location.href).pathname;
@@ -225,16 +225,8 @@ self.addEventListener("install", (event) => {
       await saveFlags();
       const cache = await caches.open(SHELL);
       await Promise.all(SHELL_URLS.map((u) => cache.add(u).catch(() => null)));
-      await warmScramjetWasm();
-      await warmMonaco();
-      await warmVortexChat();
-      await warmN3xnChat();
-      await warmMinecraftOffline();
-      await warmExternal();
-      // Required runtime dependencies are warmed regardless of optional CDN/React settings.
-      await Promise.all([warmEruda(), warmJsZip()]);
-      // Pyodide last (largest) — still default on
-      await warmPyodide();
+      // Keep installation lean: do not block activation on optional heavy packs.
+      await Promise.all([warmMonaco(), warmEruda(), warmJsZip()]);
       await self.skipWaiting();
     })()
   );
@@ -348,11 +340,15 @@ async function warmMonaco() {
       if (await cdnCache.match(localUrl)) return true;
       if (rel === "languages.json") return false;
 
-      const remote = await fetch(MONACO_CDN_BASE + rel, {
-        mode: "cors", credentials: "omit", redirect: "follow"
-      });
-      const remoteType = (remote.headers.get("Content-Type") || "").toLowerCase();
-      if (!remote.ok || remoteType.includes("text/html")) throw new Error("CDN HTTP " + remote.status);
+      let remote = null;
+      for (const base of MONACO_CDN_BASES) {
+        try {
+          const candidate = await fetch(base + rel, { mode: "cors", credentials: "omit", redirect: "follow" });
+          const type = (candidate.headers.get("Content-Type") || "").toLowerCase();
+          if (candidate.ok && !type.includes("text/html")) { remote = candidate; break; }
+        } catch (_) {}
+      }
+      if (!remote) throw new Error("All Monaco CDN sources failed for " + rel);
       await cdnCache.put(localUrl, remote.clone());
       return true;
     } catch (error) {
@@ -1027,15 +1023,20 @@ async function monacoAssetProxy(req, url, rel) {
       });
     }
 
-    const remote = MONACO_CDN_BASE + rel + url.search;
-    const cdn = await fetch(remote, {
-      mode: "cors", credentials: "omit", redirect: "follow"
-    });
-    const type = (cdn.headers.get("Content-Type") || "").toLowerCase();
-    if (!cdn.ok) return cdn;
-    if (type.includes("text/html")) {
-      return new Response("Monaco CDN returned HTML instead of an asset: " + rel, {
-        status: 502,
+    let cdn = null;
+    let lastError = null;
+    for (const base of MONACO_CDN_BASES) {
+      try {
+        const candidate = await fetch(base + rel + url.search, { mode: "cors", credentials: "omit", redirect: "follow" });
+        const type = (candidate.headers.get("Content-Type") || "").toLowerCase();
+        if (candidate.ok && !type.includes("text/html")) { cdn = candidate; break; }
+        lastError = new Error("HTTP " + candidate.status + " " + type);
+      } catch (error) { lastError = error; }
+    }
+    if (!cdn) {
+      console.warn("[n3xn sw] Monaco CDN sources failed:", rel, lastError);
+      return new Response("Monaco asset unavailable from configured CDNs: " + rel, {
+        status: 503,
         headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Monaco-Miss": "1" }
       });
     }

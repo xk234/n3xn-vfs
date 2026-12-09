@@ -137,7 +137,9 @@ export function initEditor() {
 
   monacoLoading = (async () => {
     if (window.__n3xnSwReady) await window.__n3xnSwReady;
-    const MONACO_MIN = new URL("/monaco/", location.href).href;
+    const MONACO_MIN = navigator.serviceWorker?.controller
+      ? new URL("/monaco/", location.href).href
+      : "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/";
     const MONACO_VS = MONACO_MIN + "vs";
 
     // CRITICAL: never point the worker at htmlWorker.js directly — those files need AMD `define`.

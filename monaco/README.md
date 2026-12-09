@@ -56,3 +56,8 @@ Keep the upstream MIT license and third-party notices with the vendored package.
 Until the full npm archive is uploaded, the `/monaco/` path is a same-origin virtual vendor tree backed by jsDelivr. The service worker pins the source to Monaco 0.52.0 and caches successful responses under their local `/monaco/` request URLs. It prefers actual repository files before using the CDN, so the later full upload can be deployed without changing the editor loader. Repository-hosted Monaco assets and CDN-backed assets are stored separately, so a later full local upload can take precedence without deleting the cached CDN fallback.
 
 Eruda is independent: `/eruda/eruda.js` and `/eruda/n3xn-eruda.css` are served only from the repository and its local cache.
+
+
+## Monaco loader recovery (4.0.22-beta)
+
+The service worker install phase no longer waits for optional heavyweight packs; it warms only the Monaco core, local Eruda, and JSZip before activation. Monaco CDN requests now try cdnjs first and jsDelivr second, rejecting HTML error pages. The main editor uses the same-origin cache-first route only when the service worker actually controls the page; otherwise it loads from cdnjs. Penguin's Eruda Console and Sources editor use cdnjs directly so blob-backed previews are not dependent on service-worker control.

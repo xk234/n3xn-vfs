@@ -64,6 +64,7 @@
   };
 })(typeof window !== "undefined" ? window : null);
 
+const N3XN_MONACO_CDN_BASE = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/";
 const N3XN_VENDOR_BASE = (() => {
   const scriptUrl = document.currentScript?.src ||
     document.querySelector('script[src*="penguin-eruda.js"]')?.src || location.href;
@@ -359,7 +360,7 @@ function installPenguinEruda(doc, openPanel = false) {
       observer.observe(inputContainer, { attributes: true, attributeFilter: ["class"] });
 
       let editor = null;
-      const base = new URL("monaco/", N3XN_VENDOR_BASE).href;
+      const base = N3XN_MONACO_CDN_BASE;
       const startEditor = () => {
         try {
           if (!win.require || !win.require.config) {
@@ -447,7 +448,7 @@ function installPenguinEruda(doc, openPanel = false) {
       if (!sources || typeof sources._renderHtml !== "function") return false;
 
       win.__penguinMonacoSourcesInstalled = true;
-      const base = win.location.origin + "/monaco/";
+      const base = N3XN_MONACO_CDN_BASE;
       const loadMonaco = (ready, failed) => {
         if (win.monaco && win.monaco.editor) {
           ready();

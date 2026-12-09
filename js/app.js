@@ -52,7 +52,7 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
         try {
           const api = window.n3xn && window.n3xn.workspaces;
           if (!api) throw new Error("N3XN WorkSpaces API is not initialized. Return to N3XN, sign in, and try again.");
-          const starter = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + String(name).replace(/[<>]/g, "") + "</title></head><body style='font:16px system-ui;max-width:760px;margin:3rem auto;padding:1rem'><h1>" + String(name).replace(/[<>]/g, "") + "</h1><p>Your N3XN application workspace is ready.</p><pre>Try n3xn.fs, n3xn.python, n3xn.proxy, and n3xn.storage.</pre></body></html>";
+          const starter = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + String(name).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\x27/g, "&#39;") + "</title></head><body style='font:16px system-ui;max-width:760px;margin:3rem auto;padding:1rem'><h1>" + String(name).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\x27/g, "&#39;") + "</h1><p>Your N3XN application workspace is ready.</p><pre>Try n3xn.fs, n3xn.python, n3xn.proxy, and n3xn.storage.</pre></body></html>";
           const workspace = create ? await api.create({ id, name }, { entryContent: starter }) : await api.open(id);
           const result = await workspace.launch({ window: popup });
           if (result && result.cancelled) setStatus("Launch cancelled during the security review.");
@@ -772,7 +772,7 @@ document.getElementById("zip-input").onchange = async (e) => {
 // Chromebook / Downloads folder import via File System Access API
 document.getElementById("btn-import-downloads").onclick = async () => {
   if (!window.showDirectoryPicker) {
-    await modal.alert("File System Access API not supported in this browser.\\nUse the regular Folder import instead (works on Chromebook too).", { title: "Folder picker unavailable" });
+    await modal.alert("File System Access API not supported in this browser.\nUse the regular Folder import instead (works on Chromebook too).", { title: "Folder picker unavailable" });
     document.getElementById("folder-input").click();
     return;
   }
@@ -934,10 +934,10 @@ if (runSettingsButton) {
     try {
       const current = await db.getFileRunSettings(path);
       const saveResourcesOffline = await modal.confirm(
-        "Save public remote scripts, styles, images, fonts, and related assets for offline replay?\\n\\nCurrent: " + (current.saveResourcesOffline ? "ON" : "OFF"), { title: "Offline resource caching", okText: "Enable" }
+        "Save public remote scripts, styles, images, fonts, and related assets for offline replay?\n\nCurrent: " + (current.saveResourcesOffline ? "ON" : "OFF"), { title: "Offline resource caching", okText: "Enable" }
       );
       const rewriteBaseUrls = await modal.confirm(
-        "Rewrite remote base URLs so relative assets use the N3XN offline cache?\\n\\nCurrent: " + (current.rewriteBaseUrls ? "ON" : "OFF"), { title: "Rewrite base URLs", okText: "Enable" }
+        "Rewrite remote base URLs so relative assets use the N3XN offline cache?\n\nCurrent: " + (current.rewriteBaseUrls ? "ON" : "OFF"), { title: "Rewrite base URLs", okText: "Enable" }
       );
       await db.setFileRunSettings(path, { saveResourcesOffline, rewriteBaseUrls });
       setStatus("Encrypted run settings saved for " + path);
@@ -1158,7 +1158,7 @@ function setupInstallPrompt() {
   if (btn) {
     btn.onclick = async () => {
       if (!deferredInstallPrompt) {
-        await modal.alert("Install not available yet.\\n\\nOn ChromeOS: open the browser menu (⋮) → Install page / Save and share → Install N3XN VFS.\\n\\nNeeds HTTPS + this site opened in Chrome.", { title: "Install N3XN" });
+        await modal.alert("Install not available yet.\n\nOn ChromeOS: open the browser menu (⋮) → Install page / Save and share → Install N3XN VFS.\n\nNeeds HTTPS + this site opened in Chrome.", { title: "Install N3XN" });
         return;
       }
       deferredInstallPrompt.prompt();

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.74-beta — per-tab Eruda bootstrap and YukiOS-style tabs */
-const SHELL = "n3xn-shell-v4-0-74";
+/* n3xn VFS SW v4.0.75-beta — per-tab Eruda bootstrap and YukiOS-style tabs */
+const SHELL = "n3xn-shell-v4-0-75";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

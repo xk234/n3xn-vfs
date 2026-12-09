@@ -63,11 +63,11 @@ const DEFAULT_CONFIG = {
     backend: "encrypted-vfs",
     keyValue: true,
     namespace: null,
-    localStorage: true,
-    sessionStorage: true,
-    indexedDB: true,
-    cacheStorage: true,
-    opfs: true,
+    localStorage: false,
+    sessionStorage: false,
+    indexedDB: false,
+    cacheStorage: false,
+    opfs: false,
     quotaBytes: null
   },
   apis: {
@@ -169,6 +169,7 @@ export function validateWorkspaceConfig(input) {
   const isolation = input.security && input.security.isolation && input.security.isolation.level || (mode === "srcdoc" ? DEFAULT_CONFIG.security.isolation.level : "same-origin-path");
   if (!["same-origin-path","sandboxed-opaque"].includes(isolation)) errors.push("Unsupported workspace isolation level: " + isolation);
   if (isolation === "sandboxed-opaque" && mode !== "srcdoc") errors.push("sandboxed-opaque isolation currently requires runtime.document=srcdoc.");
+  if (isolation === "sandboxed-opaque" && input.storage && ["localStorage","sessionStorage","indexedDB","cacheStorage","opfs"].some(name => input.storage[name] === true)) errors.push("Opaque sandbox mode cannot enable direct browser storage APIs; use encrypted n3xn.storage instead.");
   if (mode === "about:blank" && input.runtime && input.runtime.origin && input.runtime.origin.opaque) {
     errors.push("about:blank inherits its creator's origin; it cannot be configured as an arbitrary opaque origin.");
   }
@@ -608,7 +609,7 @@ export function installWorkspaceVfsBridge() {
       };
       if (["storage.get","storage.set","storage.delete","storage.clear"].includes(data.method)) {
         requireApi("workspace");
-        if (!launchConfig.storage || launchConfig.storage.keyValue === false || launchConfig.storage.localStorage === false) throw new Error("Workspace storage is disabled.");
+        if (!launchConfig.storage || launchConfig.storage.keyValue === false) throw new Error("Workspace storage is disabled.");
       }
       if (["proxy.open","proxy.status","proxy.setWisp"].includes(data.method)) {
         requireApi(data.method === "proxy.setWisp" ? "wisp" : "proxy");

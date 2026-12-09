@@ -1,0 +1,160 @@
+{
+  "$schema": "../../schemas/n3xn-workspace-v1.schema.json",
+  "format": "n3xn-workspace",
+  "version": 1,
+  "app": {
+    "id": "basic-web-app",
+    "name": "Basic Web App",
+    "version": "1.0.0",
+    "description": "Example multi-file application running inside N3XN."
+  },
+  "project": {
+    "root": ".",
+    "entry": "index.html",
+    "type": "application",
+    "files": "folder"
+  },
+  "runtime": {
+    "document": "https",
+    "origin": {
+      "mode": "virtual",
+      "inherit": "workspace",
+      "opaque": false
+    },
+    "launch": {
+      "target": "window",
+      "width": 1100,
+      "height": 760,
+      "resizable": true
+    },
+    "iframe": {
+      "enabled": true,
+      "sandbox": [],
+      "allow": [
+        "fullscreen",
+        "autoplay"
+      ],
+      "referrerPolicy": "no-referrer"
+    },
+    "srcdoc": {
+      "enabled": true,
+      "inheritOrigin": true,
+      "sandbox": []
+    }
+  },
+  "network": {
+    "enabled": true,
+    "cors": {
+      "mode": "native",
+      "rewrite": false,
+      "preflight": "native",
+      "credentials": "same-origin",
+      "allowedOrigins": []
+    },
+    "proxy": {
+      "enabled": false,
+      "provider": "none",
+      "url": null
+    },
+    "wisp": {
+      "enabled": false,
+      "endpoint": null,
+      "transport": "epoxy",
+      "reconnect": true
+    },
+    "request": {
+      "headers": {
+        "X-N3XN-App": "basic-web-app"
+      },
+      "removeHeaders": []
+    },
+    "response": {
+      "headers": {},
+      "removeHeaders": []
+    },
+    "rewrite": {
+      "enabled": false,
+      "html": true,
+      "css": true,
+      "javascript": true,
+      "workers": true,
+      "wasm": false,
+      "preserveRelativePaths": true
+    },
+    "rules": []
+  },
+  "serviceWorker": {
+    "mode": "managed",
+    "enabled": true,
+    "scope": "./",
+    "allowRegistration": false,
+    "script": "sw.js",
+    "actions": [],
+    "caches": {
+      "enabled": true,
+      "namespace": "basic-web-app",
+      "maxEntries": 500
+    }
+  },
+  "storage": {
+    "persistent": true,
+    "namespace": "basic-web-app",
+    "localStorage": true,
+    "sessionStorage": true,
+    "indexedDB": true,
+    "cacheStorage": true,
+    "opfs": true
+  },
+  "apis": {
+    "filesystem": true,
+    "workspace": true,
+    "python": true,
+    "network": true,
+    "proxy": true,
+    "wisp": true,
+    "cache": true,
+    "serviceWorker": true,
+    "windows": true,
+    "terminal": false
+  },
+  "python": {
+    "enabled": true,
+    "engine": "pyodide",
+    "version": "0.26.2",
+    "packages": [],
+    "startup": null
+  },
+  "permissions": {
+    "prompts": [
+      "camera",
+      "microphone",
+      "geolocation",
+      "notifications"
+    ],
+    "allow": [
+      "fullscreen",
+      "autoplay"
+    ],
+    "deny": [],
+    "userGestureRequired": true
+  },
+  "headers": {
+    "request": {},
+    "response": {},
+    "navigation": {}
+  },
+  "overrides": {
+    "global": {},
+    "origin": {},
+    "document": {},
+    "path": [],
+    "rules": []
+  },
+  "debugging": {
+    "enabled": true,
+    "console": true,
+    "network": true,
+    "errors": true,
+    "verbose": false
+  }
+}

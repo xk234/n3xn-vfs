@@ -972,6 +972,32 @@ async function warmExternal() {
   }
 }
 
+function pinScramjetConfig(worker, config) {
+  if (!worker || !config || typeof config.prefix !== "string" ||
+      !config.files || typeof config.files.wasm !== "string") {
+    throw new Error("Cannot pin an invalid Scramjet worker config");
+  }
+  if (worker.__n3xnConfigPinned) {
+    worker.config = config;
+    return worker.config;
+  }
+  let stableConfig = config;
+  // Scramjet's message listener assigns this.config = event.data.config.
+  // Ignore empty/partial loadConfig messages instead of allowing them to erase
+  // the validated config while fetch() is suspended on clients.get().
+  Object.defineProperty(worker, "config", {
+    configurable: true,
+    enumerable: true,
+    get() { return stableConfig; },
+    set(next) {
+      if (next && typeof next.prefix === "string" &&
+          next.files && typeof next.files.wasm === "string") stableConfig = next;
+    }
+  });
+  Object.defineProperty(worker, "__n3xnConfigPinned", { value: true });
+  return worker.config;
+}
+
 async function waitForScramjetConfig(worker, timeoutMs = 15000) {
   const started = Date.now();
   let lastError = null;
@@ -1047,12 +1073,12 @@ async function fetchScramjetOffline(event) {
     // from another controller instance. Keep the validated IndexedDB config
     // pinned on this worker immediately before route() and fetch().
     const config = await waitForScramjetConfig(worker);
-    worker.config = config;
+    pinScramjetConfig(worker, config);
     const routedEvent = scramjetRouteEvent(event);
     if (!worker.route(routedEvent)) return new Response("Not a Scramjet route", { status: 404 });
     // Reassert after route() so a concurrent loadConfig message cannot leave
     // fetch() with an undefined config between the two calls.
-    worker.config = config;
+    pinScramjetConfig(worker, config);
     let response = await worker.fetch(routedEvent);
     if (event.request.method !== "HEAD") response = await injectN3xnErudaIntoScramjetHtml(response, requestUrl.href);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();

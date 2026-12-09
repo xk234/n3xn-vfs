@@ -160,7 +160,7 @@ function scramjetRouteEvent(event) {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCRAMJET_PREFIX)) return event;
   const payload = url.pathname.slice(SCRAMJET_PREFIX.length);
-  if (!payload.startsWith("~n1") && !payload.startsWith("~n2.") && !payload.startsWith("_n3")) return event;
+  if (!payload.startsWith("~n1") && !payload.startsWith("~n2.")) return event;
   const decoded = unshuffleRoutePayload(payload);
   url.pathname = SCRAMJET_PREFIX + decoded;
   const wrapRequest = original => new Proxy(original, {
@@ -2047,5 +2047,13 @@ self.addEventListener("message", (event) => {
         });
       })()
     );
+  }
+});
+
+// The active codec flag is shared with the Scramjet rewriter running in this worker.
+self.addEventListener("message", event => {
+  const data = event.data || {};
+  if (data.type === "N3XN_URL_SHUFFLE" && typeof data.enabled === "boolean") {
+    self.__N3XN_URL_SHUFFLE_ENABLED = data.enabled;
   }
 });

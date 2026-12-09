@@ -23,6 +23,7 @@ const workspaceWindows = new WeakMap();
 const workspaceRuntimeTargets = new Map();
 if (typeof window !== "undefined") window.__n3xnWorkspaceRuntimeTargets = workspaceRuntimeTargets;
 let workspaceSwToken = null;
+const workspaceDiag = (stage,detail,level="info") => { try { window.__n3xnWorkspaceDiag?.log(stage,detail,level); } catch (_) {} };
 const DEFAULT_CONFIG = {
   format: WORKSPACE_FORMAT,
   version: WORKSPACE_VERSION,
@@ -653,6 +654,7 @@ const runtimeAgent = `<script src="${new URL("./runtime-agent.js", import.meta.u
  */
 export function installWorkspaceVfsBridge() {
   if (typeof window === "undefined") return;
+  workspaceDiag("workspace.bridge.install.begin",{alreadyInstalled:!!window.__n3xnWorkspaceBridgeInstalled,serviceWorker:!!navigator.serviceWorker,controller:!!navigator.serviceWorker?.controller});
   if (!window.__n3xnRuntimeMetricsBridgeInstalled) {
     window.__n3xnRuntimeMetricsBridgeInstalled = true;
     window.addEventListener("message", event => {
@@ -663,11 +665,12 @@ export function installWorkspaceVfsBridge() {
         window.__n3xnRuntimeMonitor.ingestWorkspace(record.runtimeId || record.id, data.metrics);
     });
   }
-  if (typeof navigator === "undefined" || !navigator.serviceWorker || window.__n3xnWorkspaceBridgeInstalled) return;
+  if (typeof navigator === "undefined" || !navigator.serviceWorker || window.__n3xnWorkspaceBridgeInstalled) { workspaceDiag("workspace.bridge.install.skipped",{serviceWorker:!!navigator?.serviceWorker,alreadyInstalled:!!window.__n3xnWorkspaceBridgeInstalled},"warn"); return; }
   window.__n3xnWorkspaceBridgeInstalled = true;
   workspaceSwToken = workspaceSwToken || (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2,"0")).join(""));
   const registerWorkspaceSwHost = () => {
     const controller = navigator.serviceWorker.controller;
+    workspaceDiag("workspace.sw-auth.register",{controller:!!controller,scriptURL:controller?.scriptURL||null,tokenPresent:!!workspaceSwToken});
     if (controller) controller.postMessage({ type:"N3XN_WORKSPACE_AUTH", token:workspaceSwToken });
     else navigator.serviceWorker.ready.then(registration => {
       const active = registration.active;
@@ -680,11 +683,14 @@ export function installWorkspaceVfsBridge() {
   window.addEventListener("message", async event => {
     const data = event.data || {};
     const port = event.ports && event.ports[0];
-    if (!port || !data.type || !String(data.type).startsWith("N3XN_WORKSPACE_")) return;
+    if (!data.type || !String(data.type).startsWith("N3XN_WORKSPACE_")) return;
+    workspaceDiag("workspace.host.message.received",{type:data.type,workspaceId:data.workspaceId,hasPort:!!port});
+    if (!port) { workspaceDiag("workspace.host.message.missing-port",{type:data.type},"error"); return; }
     const workspaceRecord = workspaceWindows.get(event.source);
     const allowedId = workspaceRecord && workspaceRecord.id;
     const launchConfig = workspaceRecord && workspaceRecord.config;
     if (!allowedId || allowedId !== data.workspaceId || !launchConfig) {
+      workspaceDiag("workspace.host.authorization.failed",{workspaceId:data.workspaceId,allowedId},"error");
       port.postMessage({ error: "Workspace window is not authorized for this VFS project." });
       return;
     }
@@ -791,8 +797,10 @@ export function installWorkspaceVfsBridge() {
         result = await offlineProxy.openUrl(container, String(data.url || ""), data.options || {});
       } else throw new Error("Unsupported N3XN workspace API: " + data.method);
       const payload = result == null ? null : typeof result === "object" && result.frame ? { ready:true } : result;
+      workspaceDiag("workspace.host.api.complete",{method:data.method,workspaceId:allowedId});
       port.postMessage({ result: payload }, payload instanceof ArrayBuffer ? [payload] : []);
     } catch (error) {
+      workspaceDiag("workspace.host.api.failed",{method:data.method,name:error.name,message:error.message,stack:error.stack},"error");
       try { port.postMessage({ error: error.message || String(error) }); } catch (_) {}
     }
   });
@@ -801,6 +809,7 @@ export function installWorkspaceVfsBridge() {
     const data = event.data || {};
     const port = event.ports && event.ports[0];
     if (data.type !== "N3XN_WORKSPACE_READ" || !port) return;
+    workspaceDiag("workspace.sw-vfs.request",{workspaceId:data.workspaceId,path:data.path,method:data.method||"GET"});
     try {
       const id = cleanId(data.workspaceId);
       const relative = normalizePath(data.path || "index.html") || "index.html";
@@ -841,8 +850,10 @@ export function installWorkspaceVfsBridge() {
         if (!/^(host|content-length|connection|transfer-encoding|upgrade|sec-|proxy-)/i.test(name)) headers[name] = String(value);
       }
       for (const name of config.network && config.network.response && config.network.response.removeHeaders || []) delete headers[name];
+      workspaceDiag("workspace.sw-vfs.complete",{workspaceId:id,path:relative,status:200,bytes:body?.byteLength||0});
       port.postMessage({ ok: true, status: 200, headers, body: method === "HEAD" ? null : body }, body ? [body] : []);
     } catch (error) {
+      workspaceDiag("workspace.sw-vfs.failed",{workspaceId:data.workspaceId,path:data.path,name:error.name,message:error.message,stack:error.stack},"error");
       try { port.postMessage({ ok: false, status: 500, error: error.message || String(error) }); } catch (_) {}
     }
   });
@@ -877,5 +888,6 @@ export function installWorkspaceGlobal() {
   window.n3xn.workspaces = api;
   window.n3xn.workspace = api;
   window.n3xnWorkspaces = api;
+  workspaceDiag("workspace.global.ready",{version:WORKSPACE_VERSION,root:WORKSPACE_ROOT});
   return api;
 }

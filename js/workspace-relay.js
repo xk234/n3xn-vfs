@@ -16,12 +16,15 @@
   (doc.head||doc.documentElement).appendChild(style);
   const panel=doc.createElement("section");panel.id="n3xn-ws-diag";
   panel.innerHTML='<header><strong>WorkSpaces · live connection trace</strong><button type="button" data-action="copy">Copy</button><button type="button" data-action="clear">Clear</button><button type="button" data-action="toggle">Hide</button></header><pre id="n3xn-ws-diag-log" aria-live="polite"></pre>';
-  (doc.body||doc.documentElement).appendChild(panel);
+  const attachPanel=()=>{if(!panel.isConnected)(doc.body||doc.documentElement).appendChild(panel);};
+  if(doc.body)attachPanel();else doc.addEventListener("DOMContentLoaded",attachPanel,{once:true});
   const output=panel.querySelector("pre");
   const format=entry=>Math.max(0,Number(entry.elapsed)||0).toString().padStart(5," ")+"ms ["+String(entry.level||"info").toUpperCase()+"] "+String(entry.stage||"event")+(entry.detail==null?"":"  "+(typeof entry.detail==="string"?entry.detail:JSON.stringify(entry.detail)));
   const append=entry=>{if(!entry)return;const line=doc.createElement("div");line.className=entry.level==="error"?"err":entry.level==="warn"?"warn":"";line.textContent=format(entry);output.appendChild(line);while(output.childNodes.length>500)output.removeChild(output.firstChild);output.scrollTop=output.scrollHeight;};
   const record=entry=>{if(!entry)return;const item={...entry,elapsed:entry.elapsed??Math.max(0,Date.now()-(buffer[0]?.ts||Date.now()))};buffer.push(item);if(buffer.length>500)buffer.splice(0,buffer.length-500);append(item);};
   win.__n3xnWorkspaceLogRender=append;buffer.forEach(append);
+  win.addEventListener("error",event=>record({stage:"popup.window.error",detail:{message:event.message,source:event.filename,line:event.lineno},level:"error"}));
+  win.addEventListener("unhandledrejection",event=>record({stage:"popup.unhandledrejection",detail:String(event.reason?.stack||event.reason?.message||event.reason),level:"error"}));
   panel.addEventListener("click",async event=>{
     const action=event.target&&event.target.getAttribute("data-action");
     if(action==="toggle"){const collapsed=panel.dataset.collapsed!=="true";panel.dataset.collapsed=String(collapsed);event.target.textContent=collapsed?"Show":"Hide";}

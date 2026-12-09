@@ -16,12 +16,13 @@ import * as offlineProxy from "./offline-proxy.js";
 import { installWorkspaceGlobal, installWorkspaceVfsBridge } from "./workspaces.js";
 import { loadSavedAppTheme } from "./themes-catalog.js";
 
-// Apply the saved shell theme before any app screen or editor is initialized.
-loadSavedAppTheme();
+// Independent shell diagnostics record WorkSpaces startup even if later modules fail.
+const workspaceBootLog = (stage, detail, level = "info") => { try { window.__n3xnWorkspaceDiag?.log(stage,detail,level); } catch (_) {} };
+workspaceBootLog("app.module.evaluated",{url:import.meta.url});
+try { loadSavedAppTheme(); workspaceBootLog("app.theme.ready"); } catch (error) { workspaceBootLog("app.theme.failed",{message:error.message,stack:error.stack},"error"); }
 window.n3xnOfflineProxy = offlineProxy;
-// Expose the VFS-backed WorkSpaces manager and app API to the shell.
-installWorkspaceGlobal();
-installWorkspaceVfsBridge();
+try { installWorkspaceGlobal(); workspaceBootLog("workspace.global.installed",{api:!!window.n3xn?.workspaces}); } catch(error) { workspaceBootLog("workspace.global.install.failed",{name:error.name,message:error.message,stack:error.stack},"error"); }
+try { installWorkspaceVfsBridge(); workspaceBootLog("workspace.host-bridge.installed",{serviceWorker:!!navigator.serviceWorker,controller:!!navigator.serviceWorker?.controller}); } catch(error) { workspaceBootLog("workspace.host-bridge.install.failed",{name:error.name,message:error.message,stack:error.stack},"error"); }
 
 // WorkSpaces launcher: visible picker + persistent runtime diagnostics.
 const workspacesButton = document.getElementById("btn-workspaces");
@@ -46,6 +47,7 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
       } catch (_) {}
     };
     const logEvent = (stage, detail = "", level = "info") => {
+      try { window.__n3xnWorkspaceDiag?.log(stage,detail,level); } catch (_) {}
       const entry = { ts: Date.now(), elapsed: Date.now() - startedAt, stage: String(stage), detail, level };
       logBuffer.push(entry);
       if (logBuffer.length > 500) logBuffer.splice(0, logBuffer.length - 500);
@@ -192,6 +194,10 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
       try { popup.document.body.textContent="N3XN WorkSpaces could not start: "+(error.message||error); } catch (_) {}
     }
   });
+  window.__n3xnWorkspacesLauncherBound = true;
+  try { window.__n3xnWorkspaceDiag?.log("launcher.handler.bound",{buttonId:workspacesButton.id}); } catch (_) {}
+} else {
+  try { window.__n3xnWorkspaceDiag?.log("launcher.button.missing",{found:!!workspacesButton},"error"); } catch (_) {}
 }
 
 // Optional modules — dynamic so a missing/CDN MIME failure cannot blank the auth UI

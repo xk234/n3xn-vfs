@@ -162,6 +162,9 @@ export function validateWorkspaceConfig(input) {
   if (mode === "blob" && input.serviceWorker && input.serviceWorker.mode === "native") {
     errors.push("A blob: document cannot be the script URL/scope host for a native service-worker registration.");
   }
+  const isolation = input.security && input.security.isolation && input.security.isolation.level || "same-origin-path";
+  if (!["same-origin-path","sandboxed-opaque"].includes(isolation)) errors.push("Unsupported workspace isolation level: " + isolation);
+  if (isolation === "sandboxed-opaque" && mode !== "srcdoc") errors.push("sandboxed-opaque isolation currently requires runtime.document=srcdoc.");
   if (mode === "about:blank" && input.runtime && input.runtime.origin && input.runtime.origin.opaque) {
     errors.push("about:blank inherits its creator's origin; it cannot be configured as an arbitrary opaque origin.");
   }
@@ -439,7 +442,13 @@ function createWorkspaceHandle(id, config) {
         const frame = opened.document.createElement("iframe");
         frame.title = config.app.name || "N3XN workspace";
         const iframeConfig = config.runtime.iframe || {};
-        if (Array.isArray(iframeConfig.sandbox) && iframeConfig.sandbox.length) frame.setAttribute("sandbox", iframeConfig.sandbox.join(" "));
+        const isolation = config.security && config.security.isolation && config.security.isolation.level;
+        if (isolation === "sandboxed-opaque") {
+          const requested = Array.isArray(iframeConfig.sandbox) ? iframeConfig.sandbox : [];
+          const safeTokens = requested.filter(token => token !== "allow-same-origin");
+          if (!safeTokens.includes("allow-scripts")) safeTokens.push("allow-scripts");
+          frame.setAttribute("sandbox", safeTokens.join(" "));
+        } else if (Array.isArray(iframeConfig.sandbox) && iframeConfig.sandbox.length) frame.setAttribute("sandbox", iframeConfig.sandbox.join(" "));
         if (Array.isArray(iframeConfig.allow) && iframeConfig.allow.length) frame.setAttribute("allow", iframeConfig.allow.join("; "));
         frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
         frame.srcdoc = html;
@@ -482,7 +491,14 @@ export function installWorkspaceVfsBridge() {
     try {
       let result;
       if (data.type === "N3XN_WORKSPACE_PROXY_READ") {
-        const forwarded = new MessageEvent("message", { data: { type:"N3XN_WORKSPACE_READ", workspaceId:allowedId, path:data.path, method:data.method, contentType:data.contentType, body:data.body }, ports:[port] });
+        const method = String(data.method || "GET").toUpperCase();
+        if (!["GET","HEAD","PUT","POST","DELETE"].includes(method)) throw new Error("Unsupported workspace VFS method.");
+        const relative = normalizePath(data.path || "index.html");
+        if (["PUT","POST","DELETE"].includes(method)) {
+          if (!launchConfig.apis || launchConfig.apis.filesystem !== true) throw new Error("Workspace filesystem writes are disabled.");
+          if (!relative || relative.toLowerCase() === WORKSPACE_CONFIG.toLowerCase() || relative.toLowerCase().startsWith(".n3xn/") || relative.toLowerCase() === ".n3xn") throw new Error("Workspace manifest and internal metadata paths are protected.");
+        }
+        const forwarded = new MessageEvent("message", { data: { type:"N3XN_WORKSPACE_READ", workspaceId:allowedId, path:relative, method, contentType:data.contentType, body:data.body }, ports:[port] });
         navigator.serviceWorker.dispatchEvent(forwarded);
         return;
       }

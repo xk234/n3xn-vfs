@@ -4,6 +4,7 @@
  */
 
 import * as fs from "./fs.js";
+import * as db from "./db.js";
 import { createBlobFromText } from "./runner.js";
 
 function offlineCdnUrl(providerPath) {
@@ -149,7 +150,8 @@ export async function runGamePack(path, packId) {
   const pack = PACKS[packId];
   if (!pack) throw new Error("Unknown pack: " + packId + " (try kaboom|phaser|pixi|three|matter|p5)");
 
-  const raw = rewriteCdnImports(await readEntry(path));
+  const runSettings = await db.getFileRunSettings(path);
+  const raw = rewriteCdnImports(await readEntry(path), runSettings);
   const name = (path.split("/").pop() || "game").toLowerCase();
   let html;
 

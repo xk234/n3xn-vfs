@@ -6,6 +6,12 @@ export function normalizePath(path) {
   for (const part of parts) { if (!part || part === ".") continue; if (part === "..") { if (clean.length) clean.pop(); } else clean.push(part); }
   return "/" + clean.join("/");
 }
+export function resolvePath(fromFile, ref) {
+  const value=String(ref||"").trim();
+  if(value.startsWith("/"))return normalizePath(value);
+  const parts=normalizePath(fromFile).split("/");parts.pop();
+  return normalizePath(parts.join("/")+"/"+value);
+}
 export function relativePath(fromFile, toFile) {
   const from = normalizePath(fromFile).split("/"); from.pop();
   const to = normalizePath(toFile).split("/");

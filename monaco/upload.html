@@ -174,6 +174,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       const entries=[];
       const pending=[];
       let packageInfo=null, seen=0, skipped=0;
+      const languageManifest=[];
       async function flushOne(){
         const p=pending.shift();
         if(p) await p;
@@ -196,6 +197,26 @@ button:disabled{opacity:.45;cursor:not-allowed}
         if(fullName==="package/package.json"){
           try{packageInfo=JSON.parse(decoder.decode(data));}catch(_){throw new Error("package/package.json is invalid");}
         }
+        if(fullName.startsWith("package/esm/vs/basic-languages/") && fullName.endsWith(".contribution.js")){
+          const source=decoder.decode(data);
+          const moduleName=fullName.split("/basic-languages/")[1].split("/")[0];
+          for(const raw of source.split("registerLanguage({").slice(1)){
+            const block=raw.split("loader:")[0];
+            const idAt=block.indexOf("id:");
+            if(idAt<0)continue;
+            const q1=block.indexOf('"',idAt), q2=block.indexOf('"',q1+1);
+            if(q1<0||q2<0)continue;
+            const readArray=(field)=>{
+              const at=block.indexOf(field+":");
+              if(at<0)return [];
+              const open=block.indexOf("[",at), close=block.indexOf("]",open);
+              if(open<0||close<0)return [];
+              const matches=block.slice(open+1,close).match(/"[^"]*"/g)||[];
+              return matches.map(value=>value.slice(1,-1));
+            };
+            languageManifest.push({id:block.slice(q1+1,q2),extensions:readArray("extensions"),filenames:readArray("filenames"),aliases:readArray("aliases"),mimetypes:readArray("mimetypes"),module:moduleName});
+          }
+        }
         const path=mapPackagePath(fullName);
         if(!path){skipped++;continue;}
         if(path.length>240)throw new Error("Path is too long: "+path);
@@ -217,8 +238,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
       const got=new Set(entries.map(e=>e.path));
       for(const path of required)if(!got.has(path))throw new Error("Archive is missing required distribution file: "+path);
       if(entries.length!==1467)status("Package validated. Found "+entries.length+" mapped files (archive entries: "+seen+"). Continuing…");
+      if(languageManifest.length<80)throw new Error("Could not build the complete built-in language registry from the ESM contributions (found "+languageManifest.length+"). No branch commit was made.");
+      const packageFileCount=entries.length;
+      const manifestBytes=new TextEncoder().encode(JSON.stringify({version:packageInfo.version,languages:languageManifest}));
+      const manifestSha=await uploadBlob(owner,repo,token,"monaco/languages.json",manifestBytes);
+      entries.push({path:"monaco/languages.json",mode:"100644",type:"blob",sha:manifestSha});
 
-      status("All "+entries.length+" package files uploaded. Checking that the branch has not moved…");
+      status("All "+packageFileCount+" package files plus "+languageManifest.length+" language registrations uploaded. Checking that the branch has not moved…");
       const latest=await api(apiRoot+"/git/ref/heads/"+encodeURIComponent(branch),token,{},"Recheck branch");
       if(latest.object.sha!==initialHead)throw new Error("The target branch changed during upload. Uploaded blobs are harmless orphans; no commit was made. Retry against the new branch head.");
 
@@ -237,7 +263,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         body:JSON.stringify({sha:newCommit.sha,force:false})
       },"Update branch");
       progress(100);
-      status("SUCCESS — Monaco Editor 0.52.0 is committed.\nFiles: "+entries.length+"\nSkipped non-package entries: "+skipped+"\nCommit: "+newCommit.sha+"\nRuntime: /monaco/vs/loader.js\nOther distributions: /monaco/dev/, /monaco/esm/, /monaco/min-maps/\n\nYou can now close this tab. The token has been cleared.");
+      status("SUCCESS — Monaco Editor 0.52.0 is committed.\nPackage files: "+packageFileCount+"\nBuilt-in language registrations: "+languageManifest.length+"\nSkipped non-package entries: "+skipped+"\nCommit: "+newCommit.sha+"\nRuntime: /monaco/vs/loader.js\nOther distributions: /monaco/dev/, /monaco/esm/, /monaco/min-maps/\n\nYou can now close this tab. The token has been cleared.");
     }catch(error){
       status("UPLOAD STOPPED\n"+(error&&error.message?error.message:String(error))+"\n\nNo branch commit is made unless the final Git tree/commit/ref steps all succeed. Any already-uploaded blobs that were not committed are unreachable Git objects.");
       $("status").className="bad";

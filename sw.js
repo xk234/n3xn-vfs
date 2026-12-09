@@ -1,7 +1,6 @@
 
 /* n3xn VFS SW v4.0.19-beta — adaptive OPFS + Scramjet offline resource replay */
 const SHELL = "n3xn-shell-v4-0-19";
-const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v1";
@@ -30,7 +29,6 @@ const PY_PREFIX = "/__pyodide__/";
 const CDN_PREFIX = "/__cdn__/";
 const CDN = "https://cdn.jsdelivr.net/";
 const JSZIP_BUNDLE_URL = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-const VER = "monaco-editor@0.52.0";
 
 // Relay service-worker diagnostics into each controlled page so Eruda can display them.
 (function installN3xnSwLogRelay() {
@@ -243,7 +241,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL, MONACO, LOCAL_VENDOR_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE]);
+      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE]);
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
       await loadFlags();

@@ -1,0 +1,1603 @@
+
+/* n3xn VFS SW v4.0.63-beta — Eruda-enabled XK Paint diagnostics */
+const SHELL = "n3xn-shell-v4-0-63";
+let workspaceAuthToken = null;
+let workspaceAuthClientId = null;
+const PYODIDE_CACHE = "n3xn-pyodide-v1";
+const CDN_CACHE = "n3xn-cdn-v2";
+const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v4";
+const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v2";
+const ERUDA_PREFIX = "/eruda/";
+const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
+const MONACO_LOCAL_PREFIX = "/monaco/";
+const MONACO_VERSION = "0.52.2";
+const JSPAINT_CACHE = "xkpaint-shell-v3";
+const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONACO_VERSION + "/";
+const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco-editor@" + MONACO_VERSION + "/flat";
+const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_manifest_" + MONACO_VERSION + ".json";
+const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
+const SCRAMJET_CACHE = "n3xn-scramjet-offline-v1";
+const SCRAMJET_PREFIX = new URL("./__n3xn_scramjet__/", self.location.href).pathname;
+const SCRAMJET_WASM_LOCAL = new URL("./scramjet/scramjet.wasm.wasm", self.location.href).href;
+const SCRAMJET_WASM_REMOTE = "https://raw.githubusercontent.com/xk234/PenguinProxy/432cc044eacb13b20d004cf7c5ca46ecff545f15/scramjet.wasm.wasm";
+let scramjetWorker = null;
+let scramjetWorkerError = null;
+let scramjetWorkerReady = Promise.resolve(null);
+const SCRAMJET_DB_STORES = ["config", "cookies", "redirectTrackers", "referrerPolicies", "publicSuffixList"];
+
+function openScramjetDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("$scramjet", 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      for (const name of SCRAMJET_DB_STORES) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open $scramjet IndexedDB"));
+  });
+}
+
+function deleteScramjetDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("$scramjet");
+    request.onblocked = () => {
+      console.warn("[n3xn sw] Waiting for old $scramjet database connections to close");
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
+        for (const client of clients) client.postMessage({ type: "N3XN_SCRAMJET_DB_RESET" });
+      }).catch(() => {});
+    };
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error || new Error("Could not reset damaged $scramjet database"));
+  });
+}
+
+async function ensureScramjetDatabase() {
+  let db = await openScramjetDatabase();
+  let missing = SCRAMJET_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
+  if (missing.length) {
+    console.warn("[n3xn sw] Repairing incomplete $scramjet database; missing stores:", missing);
+    db.close();
+    await deleteScramjetDatabase();
+    db = await openScramjetDatabase();
+    missing = SCRAMJET_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
+  }
+  const version = db.version;
+  db.close();
+  if (missing.length) throw new Error("$scramjet database repair incomplete; missing: " + missing.join(", "));
+  return { version, stores: SCRAMJET_DB_STORES.slice() };
+}
+
+try {
+  self.$scramjet = self.$scramjet || {};
+  self.$scramjet.files = {
+    wasm: SCRAMJET_WASM_LOCAL,
+    sync: new URL("./scramjet/scramjet.sync.js", self.location.href).href
+  };
+  importScripts("./scramjet/scramjet.all.js");
+  const { ScramjetServiceWorker } = self.$scramjetLoadWorker();
+  scramjetWorkerReady = ensureScramjetDatabase().then(database => {
+    scramjetWorker = new ScramjetServiceWorker({ prefix: SCRAMJET_PREFIX });
+    console.info("[n3xn sw] Scramjet database ready:", database.version, database.stores);
+    return scramjetWorker;
+  }).catch(error => {
+    scramjetWorkerError = error;
+    console.error("[n3xn sw] Scramjet database/worker initialization failed:", error);
+    return null;
+  });
+} catch (error) {
+  scramjetWorkerError = error;
+  scramjetWorkerReady = Promise.resolve(null);
+  console.warn("[n3xn sw] Scramjet worker unavailable; core VFS remains active:", error);
+}
+const PREFIX = "/__monaco__/";
+const PY_PREFIX = "/__pyodide__/";
+const CDN_PREFIX = "/__cdn__/";
+const CDN = "https://cdn.jsdelivr.net/";
+const JSZIP_BUNDLE_URL = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+const JQUERY_BUNDLE_URLS = [
+  "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.4.1/jquery.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"
+];
+
+// Relay service-worker diagnostics into each controlled page so Eruda can display them.
+(function installN3xnSwLogRelay() {
+  const native = {};
+  for (const level of ["log", "info", "warn", "error", "debug"]) {
+    native[level] = console[level].bind(console);
+    console[level] = (...args) => {
+      try {
+        self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+          for (const client of clients) client.postMessage({ type: "N3XN_SW_LOG", level, args: args.map((value) => {
+            try { return value instanceof Error ? { name: value.name, message: value.message, stack: value.stack } : typeof value === "object" ? JSON.parse(JSON.stringify(value)) : value; }
+            catch (_) { return String(value); }
+          }) });
+        });
+      } catch (_) {}
+      native[level](...args);
+    };
+  }
+})();
+const PY_VER = "v0.26.2";
+const PY_CDN = "https://cdn.jsdelivr.net/pyodide/" + PY_VER + "/full/";
+const VORTEX_GITHUB_URL =
+  "https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/V0RT3X-C0D3S@main/index.html";
+
+const MC_OFFLINE_FILE = "Xclounkit234X.wasm-gc.1.8.better.version.html";
+const MC_OFFLINE_URL = (() => {
+  const host = ["git", "hub", ".com"].join("");
+  const user = ["kbsigmaboy", "67AtSchool"].join("");
+  return "https://" + host + "/" + user + "/minecraft/releases/download/MINECRAFT/" + MC_OFFLINE_FILE;
+})();
+const N3XN_CHAT_SRC = (() => {
+  // preferred path after rename; fallback to V0RT3X jsdelivr
+  return "https://kbsigmaboy67atschool.github.io/V0RT3X-C0D3S/index.html";
+})();
+
+const FLAGS_URL = self.location.origin + "/__n3xn_sw_flags__";
+
+/* Offline ON by default — first install warms packs (can be large) */
+let offlinePyodide = true;
+let offlineReact = true;
+let offlineCdn = true;
+
+const SHELL_URLS = [
+  "./",
+  "./index.html",
+  "./theme/",
+  "./theme/index.html",
+  "./theme/theme.css",
+  "./theme/theme.js",
+  "./theme.html",
+  "./js/account-theme-bridge.js",
+  "./js/app-window-notice.js",
+  "./n3xn-cloak-privacy-tools/device-support.js",
+  "./n3xn-cloak-privacy-tools/app-mode.js",
+  "./n3xn-cloak-privacy-tools/cloak-shell.js",
+  "./n3xn-cloak-privacy-tools/privacy-tools.js",
+  "./n3xn-cloak-privacy-tools/shell-frame.js",
+  "./n3xn-cloak-privacy-tools/cloak-shell.js",
+  "./n3xn-cloak-privacy-tools/index.js",
+  "./explorer/index.html",
+  "./V0RT3X_chat.html",
+  "./n3xn-ai.html",
+  "./n3xn-chat.html",
+  "./manifest.webmanifest",
+  "./monaco/languages.json",
+  "./n3xn-lang-highlights.js",
+  "./css/theme.css",
+  "./css/app.css",
+  "./css/crt-polish.css",
+  "./css/devtools.css",
+  "./devtools.js",
+  "./devtools.css",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./js/app.js",
+  "./js/modal.js",
+  "./js/plugin-system.js",
+  "./plugins/crt-visual.js",
+  "./plugins/monaco-workbench.js",
+  "./plugins/p5-runtime.js",
+  "./js/version.js",
+  "./js/compress.js",
+  "./js/offline-proxy.js",
+  "./scramjet/scramjet.all.js",
+  "./scramjet/scramjet.sync.js",
+  "./scramjet/bareworker.js",
+  "./js/themes-catalog.js",
+  "./js/settings-app.js",
+  "./js/connectors-app.js",
+  "./js/codemirror-loader.js",
+  "./settings/index.html",
+  "./connectors/index.html",
+  "./mc/index.html",
+
+  "./js/chat.js",
+  "./js/collab.js",
+  "./js/crypto.js",
+  "./js/custom-languages.js",
+  "./js/db.js",
+  "./js/encoding.js",
+  "./js/editor.js",
+  "./js/image-editor.js",
+  "./js/jspaint-bridge.js",
+  "./jspaint/index.html",
+  "./jspaint/sw.js",
+  "./jspaint/src/sw-register.js",
+  "./jspaint/src/n3xn-eruda.js",
+  "./eruda/eruda.js",
+  "./eruda/n3xn-eruda.css",
+  "./jspaint/lib/os-gui/MenuBar.js",
+  "./js/fs.js",
+  "./js/opfs-storage.js",
+  "./js/game-runner.js",
+  "./js/github.js",
+  "./js/html-visual.js",
+  "./js/html-editor-host.js",
+  "./html-editor/index.html",
+  "./html-editor/css/editor.css",
+  "./html-editor/src/bridge.js",
+  "./html-editor/src/project.js",
+  "./html-editor/src/editor.js",
+  "./html-editor/src/preview.js",
+  "./html-editor/src/tools.js",
+  "./html-editor/src/workspaces.js",
+  "./html-editor/src/main.js",
+  "./js/lang-runner.js",
+  "./js/media-editor.js",
+  "./js/minecraft.js",
+  "./js/monaco-settings.js",
+  "./js/n3-site.js",
+  "./js/n3xn-config.js",
+  "./js/n3xn-devtools.js",
+  "./js/penguin-eruda.js",
+  "./js/eruda.js",
+  "./js/nexc.js",
+  "./js/nmath.js",
+  "./js/performance.js",
+  "./js/python.js",
+  "./js/react-runner.js",
+  "./js/runner.js",
+  "./js/workspaces.js",
+  "./js/security-review.js",
+  "./js/runtime-monitor.js",
+  "./js/runtime-agent.js",
+  "./js/runtime-devtools.js",
+  "./js/workspace-relay.js",
+  "./js/storage-backends.js",
+  "./js/terminal.js",
+  "./js/vfs-picker.js",
+  "./js/xdebug.js",
+];
+
+const MONACO_CORE = [
+  "languages.json",
+  "min/vs/loader.js",
+  "min/vs/editor/editor.main.js",
+  "min/vs/editor/editor.main.css",
+  "min/vs/base/worker/workerMain.js",
+  "min/vs/language/html/htmlWorker.js",
+  "min/vs/language/css/cssWorker.js",
+  "min/vs/language/json/jsonWorker.js",
+  "min/vs/language/typescript/tsMode.js",
+  "min/vs/language/typescript/tsWorker.js",
+  "min/vs/basic-languages/monaco.contribution.js",
+  "min/vs/basic-languages/javascript/javascript.js",
+  "min/vs/basic-languages/typescript/typescript.js",
+  "min/vs/basic-languages/html/html.js",
+  "min/vs/basic-languages/css/css.js"
+];
+
+const PYODIDE_CORE = [
+  "pyodide.js",
+  "pyodide.asm.js",
+  "pyodide.asm.wasm",
+  "python_stdlib.zip",
+  "pyodide-lock.json",
+  "repodata.json",
+];
+
+/** Absolute URLs warmed into CDN_CACHE */
+const EXTERNAL_CORE = [
+  "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+  "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.9/dist/index.mjs",
+  "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs",
+  "https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.5/babel.min.js",
+  "https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/index.js",
+  "https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/+esm",
+  "https://esm.sh/react@18.3.1",
+  "https://esm.sh/react-dom@18.3.1/client",
+  "https://esm.sh/react@18.3.1?dev",
+  "https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.css",
+  "https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.js",
+  /* game / teaching packs — offline via /__cdn__/ */
+  "https://cdn.jsdelivr.net/npm/kaboom@3000.1.17/dist/kaboom.js",
+  "https://esm.sh/kaboom@3000.1.17",
+  "https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js",
+  "https://cdn.jsdelivr.net/npm/pixi.js@8.6.6/dist/pixi.min.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.min.js",
+  "https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js",
+  "https://cdn.jsdelivr.net/npm/p5@1.11.1/lib/p5.min.js",
+  "https://cdn.jsdelivr.net/npm/sql.js@1.11.0/dist/sql-wasm.js",
+  "https://cdn.jsdelivr.net/npm/sql.js@1.11.0/dist/sql-wasm.wasm",
+  "https://cdn.jsdelivr.net/npm/biwascheme@0.8.0/release/biwascheme-min.js",
+  // WebLLM (browser local AI)
+"https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm",
+"https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.85/+esm",
+"https://esm.sh/@mlc-ai/web-llm",
+"https://esm.run/@mlc-ai/web-llm",
+  // Dreamland Studio (offline via /__cdn__/jsdelivr/ & /__cdn__/esm/)
+  "https://cdn.jsdelivr.net/npm/esbuild-wasm@0.24.2/esm/browser.min.js",
+  "https://cdn.jsdelivr.net/npm/esbuild-wasm@0.24.2/esbuild.wasm",
+  "https://esm.sh/dreamland",
+  "https://esm.sh/dreamland/core",
+  "https://esm.sh/dreamland/router",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      await saveFlags();
+      const cache = await caches.open(SHELL);
+      await Promise.all(SHELL_URLS.map((u) => cache.add(u).catch(() => null)));
+      // Keep installation lean: do not block activation on optional heavy packs.
+      await Promise.all([warmMonaco(), warmEruda(), warmErudaPlugins(), warmJsZip(), warmJQuery()]);
+      await self.skipWaiting();
+    })()
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE, JSPAINT_CACHE]);
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
+      await loadFlags();
+      await self.clients.claim();
+    })()
+  );
+});
+
+function mimeFor(path) {
+  const p = String(path).split("?")[0].toLowerCase();
+  if (p.endsWith(".wasm")) return "application/wasm";
+  if (p.endsWith(".css")) return "text/css; charset=utf-8";
+  if (p.endsWith(".json") || p.endsWith(".lock")) return "application/json";
+  if (p.endsWith(".zip") || p.endsWith(".data")) return "application/octet-stream";
+  if (p.endsWith(".mjs") || p.endsWith(".js")) return "application/javascript; charset=utf-8";
+  if (p.endsWith(".html")) return "text/html; charset=utf-8";
+  if (p.endsWith(".woff2")) return "font/woff2";
+  if (p.endsWith(".woff")) return "font/woff";
+  if (p.endsWith(".ttf")) return "font/ttf";
+  if (p.endsWith(".png")) return "image/png";
+  if (p.endsWith(".svg")) return "image/svg+xml";
+  return "application/octet-stream";
+}
+
+async function loadFlags() {
+  try {
+    const cache = await caches.open(SHELL);
+    const res = await cache.match(FLAGS_URL);
+    if (!res) return;
+    const j = await res.json();
+    if (typeof j.pyodide === "boolean") offlinePyodide = j.pyodide;
+    if (typeof j.react === "boolean") offlineReact = j.react;
+    if (typeof j.cdn === "boolean") offlineCdn = j.cdn;
+  } catch (_) {}
+}
+
+async function saveFlags() {
+  try {
+    const cache = await caches.open(SHELL);
+    await cache.put(
+      FLAGS_URL,
+      new Response(
+        JSON.stringify({
+          pyodide: offlinePyodide,
+          react: offlineReact,
+          cdn: offlineCdn,
+          ts: Date.now(),
+        }),
+        { headers: { "Content-Type": "application/json" } }
+      )
+    );
+  } catch (_) {}
+}
+
+async function cdnFetch(rel) {
+  const res = await fetch(CDN + rel, { mode: "cors", credentials: "omit" });
+  if (!res.ok) return res;
+  const buf = await res.arrayBuffer();
+  const headers = new Headers();
+  const ct = (res.headers.get("Content-Type") || "").toLowerCase();
+  if (rel.endsWith(".css") || ct.includes("css")) headers.set("Content-Type", "text/css; charset=utf-8");
+  else if (rel.endsWith(".js") || ct.includes("javascript") || ct.includes("ecmascript"))
+    headers.set("Content-Type", "application/javascript; charset=utf-8");
+  else if (ct) headers.set("Content-Type", ct);
+  else headers.set("Content-Type", "application/javascript; charset=utf-8");
+  headers.set("Cache-Control", "public, max-age=31536000, no-transform");
+  return new Response(buf, { status: 200, headers });
+}
+
+async function putBoth(cache, localUrl, remoteUrl, buf, contentType) {
+  const headers = new Headers({
+    "Content-Type": contentType || mimeFor(localUrl),
+    "Cache-Control": "public, max-age=31536000, no-transform",
+  });
+  const out = new Response(buf.slice(0), { status: 200, headers });
+  await cache.put(localUrl, out.clone());
+  if (remoteUrl) await cache.put(remoteUrl, out.clone());
+  return out;
+}
+
+async function warmMonaco() {
+  const cache = await caches.open(MONACO_CDN_CACHE);
+  const results = await Promise.all(MONACO_CORE.map(async (rel) => {
+    const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel;
+    try {
+      if (await cache.match(localUrl)) return true;
+      if (rel === "languages.json") {
+        const local = await fetch(localUrl, { cache: "no-cache" });
+        if (local.ok && !(local.headers.get("content-type") || "").includes("text/html")) {
+          await cache.put(localUrl, local.clone());
+          return true;
+        }
+        throw new Error("Local Monaco language registry is missing");
+      }
+      const remote = await fetch(MONACO_PACKAGE_BASE + rel, {
+        mode: "cors", credentials: "omit", redirect: "follow"
+      });
+      const type = (remote.headers.get("content-type") || "").toLowerCase();
+      if (!remote.ok || type.includes("text/html")) throw new Error("HTTP " + remote.status + " / invalid content type " + type);
+      await cache.put(localUrl, remote.clone());
+      return true;
+    } catch (error) {
+      console.warn("[n3xn Monaco] Core asset not warmed:", rel, error);
+      return false;
+    }
+  }));
+  const ready = results.filter(Boolean).length;
+  console.info("[n3xn Monaco] Core warm:", ready + "/" + MONACO_CORE.length);
+  return ready;
+}
+
+// Cache every file in the exact published npm package, including AMD, ESM,
+// source maps, declarations, metadata, and documentation. This is intentionally
+// comprehensive; browser storage quota is reported instead of silently claiming
+// the package is complete.
+async function warmMonacoPackage() {
+  const cache = await caches.open(MONACO_CDN_CACHE);
+  const send = async (detail) => {
+    try {
+      const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of clients) client.postMessage({ type: "N3XN_MONACO_PROGRESS", version: MONACO_VERSION, ...detail });
+    } catch (_) {}
+  };
+  let manifest = null;
+  const savedManifest = await cache.match(MONACO_PACKAGE_MANIFEST_KEY);
+  if (savedManifest) {
+    try { manifest = await savedManifest.json(); } catch (_) {}
+  }
+  if (!manifest) {
+    const response = await fetch(MONACO_PACKAGE_LIST_URL, { mode: "cors", credentials: "omit", cache: "no-cache" });
+    if (!response.ok) throw new Error("jsDelivr package index HTTP " + response.status);
+    manifest = await response.json();
+    if (!Array.isArray(manifest.files)) throw new Error("jsDelivr package index has no files array");
+    await cache.put(MONACO_PACKAGE_MANIFEST_KEY, new Response(JSON.stringify(manifest), {
+      headers: { "Content-Type": "application/json" }
+    }));
+  }
+  const paths = manifest.files
+    .map(file => file.name.replace(/^\/+/, ""))
+    .filter((path, index, all) => path && all.indexOf(path) === index);
+  let completed = 0;
+  let cached = 0;
+  let failed = 0;
+  let cursor = 0;
+  let quotaFailure = null;
+  await send({ phase: "start", total: paths.length, completed, cached, failed });
+  const worker = async () => {
+    while (cursor < paths.length && !quotaFailure) {
+      const path = paths[cursor++];
+      const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + path;
+      try {
+        if (await cache.match(localUrl)) {
+          cached++;
+        } else {
+          const response = await fetch(MONACO_PACKAGE_BASE + path, {
+            mode: "cors", credentials: "omit", redirect: "follow"
+          });
+          const type = (response.headers.get("content-type") || "").toLowerCase();
+          if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
+          await cache.put(localUrl, response.clone());
+          cached++;
+        }
+      } catch (error) {
+        failed++;
+        if (error && (error.name === "QuotaExceededError" || /quota/i.test(error.message || ""))) {
+          quotaFailure = error;
+        } else {
+          console.warn("[n3xn Monaco] Package asset failed:", path, error);
+        }
+      }
+      completed++;
+      if (completed % 20 === 0 || completed === paths.length || quotaFailure) {
+        await send({ phase: quotaFailure ? "quota" : "progress", total: paths.length, completed, cached, failed, current: path, error: quotaFailure ? String(quotaFailure.message || quotaFailure) : undefined });
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  const result = { phase: quotaFailure ? "quota" : failed ? "partial" : "complete", version: MONACO_VERSION, total: paths.length, completed, cached, failed, error: quotaFailure ? String(quotaFailure.message || quotaFailure) : undefined };
+  await send(result);
+  console.info("[n3xn Monaco] Full package cache result:", result);
+  return result;
+}
+
+
+async function warmMinecraftOffline() {
+  const cache = await caches.open(SHELL);
+  const candidates = [
+    self.location.origin + "/github-assets/MINECRAFT/" + MC_OFFLINE_FILE,
+    self.location.origin + "/mc-source.html",
+  ];
+  try { candidates.push(MC_OFFLINE_URL); } catch (_) {}
+
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, { credentials: "omit", redirect: "follow" });
+      if (!res.ok) continue;
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 1000000) continue; // reject SPA / tip pages
+      const sample = new TextDecoder().decode(buf.slice(0, 4000)).toLowerCase();
+      if (sample.includes("n3xn virtual") || sample.includes("minecraft not cached")) continue;
+      const html = new Response(buf, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=86400",
+          "X-N3xn-Mc": "1",
+        },
+      });
+      await cache.put(self.location.origin + "/mc.html", html.clone());
+      await cache.put("/mc.html", html.clone());
+      console.info("[n3xn sw] mc.html cached", buf.byteLength, "bytes");
+      return;
+    } catch (err) {
+      console.warn("[n3xn sw] mc try", String(err && err.message || err).slice(0, 100));
+    }
+  }
+
+  const tip = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Minecraft setup</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;
+background:#0a0a0f;color:#e2e8f0;padding:1.5rem;line-height:1.5}
+.box{max-width:420px;border:1px solid #334155;border-radius:12px;padding:1.5rem;background:#0d1117}
+h1{margin:0 0 .5rem;font-size:1.25rem;color:#00f3ff}
+p{margin:.5rem 0;color:#94a3b8;font-size:.9rem}
+code{background:#1e293b;padding:2px 6px;border-radius:4px;font-size:.8rem}
+button,label.btn{display:inline-block;margin-top:.75rem;padding:.65rem 1rem;border:0;border-radius:8px;
+background:#00f3ff;color:#000;font-weight:700;cursor:pointer;font-size:.9rem}
+button.secondary{background:#1e293b;color:#e2e8f0;margin-left:.5rem}
+#status{margin-top:1rem;font-size:.85rem;color:#a5f3fc;white-space:pre-wrap}
+</style></head><body><div class="box">
+<h1>Minecraft not cached yet</h1>
+<p>Browsers cannot auto-fetch the release (CORS). Do this once:</p>
+<p><strong>1.</strong> Download the HTML (Chrome / Files app).<br>
+<strong>2.</strong> Import it below — seeds <code>/mc.html</code> on this device.</p>
+<label class="btn"><input type="file" id="f" accept=".html,text/html" hidden>Import Minecraft .html</label>
+<button type="button" class="secondary" id="reload">Retry open</button>
+<p style="margin-top:1rem">Or in n3xn terminal: <code>minecraft get 1.8-better</code> then <code>minecraft import</code></p>
+<div id="status"></div>
+<script>
+const status = document.getElementById("status");
+function log(m){ status.textContent = m; }
+document.getElementById("f").onchange = async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  log("Reading " + file.name + "…");
+  try {
+    const buf = await file.arrayBuffer();
+    if (buf.byteLength < 500000) throw new Error("File too small (" + buf.byteLength + " bytes) — pick the full game HTML");
+    const names = ["n3xn-shell-v11","n3xn-shell-v10","n3xn-shell-v9","n3xn-shell-v8"];
+    for (const name of names) {
+      try {
+        const cache = await caches.open(name);
+        const res = new Response(buf.slice(0), {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "X-N3xn-Mc": "1",
+            "Cache-Control": "public, max-age=31536000"
+          }
+        });
+        await cache.put(location.origin + "/mc.html", res.clone());
+        await cache.put("/mc.html", res.clone());
+      } catch (err) { console.warn(err); }
+    }
+    log("Cached " + Math.round(buf.byteLength/1048576) + " MB. Reloading…");
+    location.reload();
+  } catch (err) {
+    log(String(err.message || err));
+  }
+};
+document.getElementById("reload").onclick = () => location.reload();
+</script>
+</div></body></html>`;
+
+  const html = new Response(tip, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8", "X-N3xn-Mc": "0" },
+  });
+  // Only store tip if no real game cached
+  const existing = await cache.match("/mc.html");
+  if (existing) {
+    const x = existing.headers.get("X-N3xn-Mc");
+    if (x === "1") return;
+    const b = await existing.clone().arrayBuffer();
+    if (b.byteLength > 1000000) return;
+  }
+  await cache.put(self.location.origin + "/mc.html", html.clone());
+  await cache.put("/mc.html", html);
+}
+
+async function warmN3xnChat() {
+  const cache = await caches.open(SHELL);
+  try {
+    const res = await fetch(N3XN_CHAT_SRC || VORTEX_GITHUB_URL, { mode: "cors" });
+    if (!res.ok) return;
+    const buf = await res.arrayBuffer();
+    const html = new Response(buf, {
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+    await cache.put(self.location.origin + "/n3xn-chat.html", html.clone());
+    await cache.put("/n3xn-chat.html", html.clone());
+    await cache.put(self.location.origin + "/V0RT3X_chat.html", html.clone());
+  } catch (err) {
+    console.warn("[n3xn sw] n3xn-chat", err);
+  }
+}
+
+async function warmVortexChat() {
+  const cache = await caches.open(SHELL);
+  try {
+    const res = await fetch(VORTEX_GITHUB_URL, { mode: "cors" });
+    if (!res.ok) return;
+    const buf = await res.arrayBuffer();
+    await cache.put(
+      self.location.origin + "/V0RT3X_chat.html",
+      new Response(buf, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } })
+    );
+  } catch (err) {
+    console.error("[n3xn sw] V0RT3X", err);
+  }
+}
+
+async function warmPyodide() {
+  if (!offlinePyodide) return;
+  const cache = await caches.open(PYODIDE_CACHE);
+  for (const f of PYODIDE_CORE) {
+    const remote = PY_CDN + f;
+    const local = self.location.origin + PY_PREFIX + PY_VER + "/full/" + f;
+    try {
+      if (await cache.match(local)) continue;
+      const res = await fetch(remote, { mode: "cors", credentials: "omit" });
+      if (!res.ok) continue;
+      const buf = await res.arrayBuffer();
+      await putBoth(cache, local, remote, buf, mimeFor(f));
+    } catch (_) {}
+  }
+}
+
+
+const ERUDA_PLUGIN_PACKAGES = [
+  "eruda-code@2.2.0",
+  "eruda-monitor@1.1.2",
+  "eruda-features@2.1.0",
+  "eruda-timing@2.0.1",
+  "eruda-benchmark@2.0.1",
+  "eruda-geolocation@2.1.0",
+  "eruda-orientation@2.1.1",
+  "eruda-touches@2.1.0",
+  "eruda-vue@1.1.1"
+];
+
+async function erudaPluginProxy(req, url) {
+  const packagePath = url.pathname.slice(ERUDA_PLUGIN_PREFIX.length);
+  if (!/^eruda-[a-z0-9-]+@\d+\.\d+\.\d+$/.test(packagePath)) {
+    return new Response("Invalid pinned Eruda plugin path", { status: 400 });
+  }
+  const cache = await caches.open(LOCAL_VENDOR_CACHE);
+  const localUrl = self.location.origin + ERUDA_PLUGIN_PREFIX + packagePath;
+  const hit = await cache.match(localUrl);
+  if (hit) return hit;
+  try {
+    const response = await fetch("https://cdn.jsdelivr.net/npm/" + packagePath, {
+      mode: "cors", credentials: "omit", redirect: "follow"
+    });
+    const type = (response.headers.get("content-type") || "").toLowerCase();
+    if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
+    await cache.put(localUrl, response.clone());
+    return response;
+  } catch (error) {
+    console.warn("[n3xn Eruda] Plugin unavailable:", packagePath, error);
+    return new Response("Eruda plugin unavailable offline: " + packagePath, {
+      status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" }
+    });
+  }
+}
+
+async function warmErudaPlugins() {
+  const results = await Promise.all(ERUDA_PLUGIN_PACKAGES.map(async packagePath => {
+    try {
+      const url = new URL(ERUDA_PLUGIN_PREFIX + packagePath, self.location.origin);
+      const response = await erudaPluginProxy(new Request(url), url);
+      return response.ok;
+    } catch (error) {
+      console.warn("[n3xn Eruda] Plugin warm failed:", packagePath, error);
+      return false;
+    }
+  }));
+  console.info("[n3xn Eruda] Plugin packs warmed:", results.filter(Boolean).length + "/" + results.length);
+  return results.filter(Boolean).length;
+}
+
+async function warmEruda() {
+  const cache = await caches.open(LOCAL_VENDOR_CACHE);
+  const files = [
+    ["eruda.js", "application/javascript; charset=utf-8", 10000],
+    ["n3xn-eruda.css", "text/css; charset=utf-8", 100]
+  ];
+  let complete = true;
+  for (const [file, contentType, minimumSize] of files) {
+    const localUrl = self.location.origin + ERUDA_PREFIX + file;
+    if (await cache.match(localUrl)) continue;
+    try {
+      const response = await fetch(localUrl, { cache: "reload" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const source = await response.arrayBuffer();
+      if (source.byteLength < minimumSize) throw new Error("file is empty or incomplete");
+      await cache.put(localUrl, new Response(source, {
+        status: 200,
+        headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=31536000, immutable" }
+      }));
+    } catch (error) {
+      complete = false;
+      console.warn("[n3xn sw] Local Eruda asset missing (" + file + "):", error);
+    }
+  }
+  return complete;
+}
+
+async function warmJQuery() {
+  const cache = await caches.open(CDN_CACHE);
+  let warmed = false;
+  for (const url of JQUERY_BUNDLE_URLS) {
+    if (await cache.match(url)) { warmed = true; continue; }
+    try {
+      const response = await fetch(url, {mode:"cors",credentials:"omit",cache:"reload"});
+      const type = (response.headers.get("content-type") || "").toLowerCase();
+      if (!response.ok || type.includes("text/html")) throw new Error("jQuery CDN returned HTTP/HTML response");
+      const source = await response.arrayBuffer();
+      if (source.byteLength < 20000) throw new Error("jQuery bundle was incomplete");
+      await cache.put(url, new Response(source, {
+        status:200,
+        headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"public, max-age=31536000, immutable"}
+      }));
+      warmed = true;
+    } catch (error) {
+      console.warn("[n3xn sw] jQuery offline warm failed (" + url + "):", error);
+    }
+  }
+  return warmed;
+}
+
+async function warmJsZip() {
+  const cache = await caches.open(CDN_CACHE);
+  if (await cache.match(JSZIP_BUNDLE_URL)) return true;
+  try {
+    const response = await fetch(JSZIP_BUNDLE_URL, { mode: "cors", credentials: "omit", cache: "reload" });
+    if (!response.ok) throw new Error("JSZip bundle HTTP " + response.status);
+    const source = await response.arrayBuffer();
+    if (source.byteLength < 10000) throw new Error("JSZip bundle was incomplete");
+    await cache.put(JSZIP_BUNDLE_URL, new Response(source, {
+      status: 200,
+      headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }
+    }));
+    return true;
+  } catch (error) {
+    console.warn("[n3xn sw] JSZip offline warm failed:", error);
+    return false;
+  }
+}
+
+async function warmScramjetWasm() {
+  const cache = await caches.open(SHELL);
+  if (await cache.match(SCRAMJET_WASM_LOCAL)) return true;
+  try {
+    const response = await fetch(SCRAMJET_WASM_REMOTE, { mode: "cors", credentials: "omit", cache: "reload" });
+    if (!response.ok) throw new Error("Scramjet WASM HTTP " + response.status);
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength < 100000) throw new Error("Scramjet WASM was incomplete");
+    await cache.put(SCRAMJET_WASM_LOCAL, new Response(bytes, {
+      status: 200,
+      headers: { "Content-Type": "application/wasm", "Cache-Control": "public, max-age=31536000, immutable" }
+    }));
+    return true;
+  } catch (error) {
+    console.warn("[n3xn sw] Scramjet WASM warm failed:", error);
+    return false;
+  }
+}
+
+async function warmExternal() {
+  if (!offlineCdn && !offlineReact) return;
+  const cache = await caches.open(CDN_CACHE);
+  for (const u of EXTERNAL_CORE) {
+    try {
+      if (await cache.match(u)) continue;
+      const res = await fetch(u, { mode: "cors", credentials: "omit", redirect: "follow" });
+      if (!res.ok) continue;
+      const buf = await res.arrayBuffer();
+      const ct = res.headers.get("Content-Type") || mimeFor(u);
+      await putBoth(cache, u, null, buf, ct);
+      // proxy mirror
+      let proxied = null;
+      if (u.startsWith("https://cdn.jsdelivr.net/"))
+        proxied = self.location.origin + CDN_PREFIX + "jsdelivr/" + u.slice("https://cdn.jsdelivr.net/".length);
+      else if (u.startsWith("https://esm.sh/"))
+        proxied = self.location.origin + CDN_PREFIX + "esm/" + u.slice("https://esm.sh/".length);
+      else if (u.startsWith("https://cdnjs.cloudflare.com/"))
+        proxied = self.location.origin + CDN_PREFIX + "cdnjs/" + u.slice("https://cdnjs.cloudflare.com/".length);
+      else if (u.startsWith("https://fonts.googleapis.com/"))
+        proxied = self.location.origin + CDN_PREFIX + "gfonts/" + u.slice("https://fonts.googleapis.com/".length);
+      if (proxied) await putBoth(cache, proxied, null, buf, ct);
+    } catch (_) {}
+  }
+}
+
+async function fetchScramjetOffline(event) {
+  const cache = await caches.open(SCRAMJET_CACHE);
+  const isGet = event.request.method === "GET";
+  const requestUrl = new URL(event.request.url);
+  const privateRequest = event.request.headers.has("Authorization") || /[?&](?:token|access_token|auth|signature|sig|key)=/i.test(requestUrl.search);
+  if (isGet && !privateRequest) {
+    const hit = await cache.match(event.request);
+    if (hit) return hit;
+  }
+  try {
+    const worker = scramjetWorker || await scramjetWorkerReady;
+    if (!worker) return new Response("Scramjet worker unavailable: " + (scramjetWorkerError?.message || "initialization failed"), {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Scramjet-Error": "worker-init" }
+    });
+    await worker.loadConfig();
+    if (!worker.route(event)) return new Response("Not a Scramjet route", { status: 404 });
+    const response = await worker.fetch(event);
+    const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
+    const cacheControl = response.headers.get("Cache-Control") || "";
+    const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm)/i.test(contentType);
+    const publicJson = /application\/json/i.test(contentType) && /(?:public|immutable|max-age=)/i.test(cacheControl);
+    if (isGet && !privateRequest && response.status === 200 && (cacheableType || publicJson) && !/(?:no-store|private)/i.test(cacheControl)) {
+      try { await cache.put(event.request, response.clone()); } catch (error) {
+        console.debug("[n3xn sw] Scramjet response not cacheable:", error);
+      }
+    }
+    return response;
+  } catch (error) {
+    console.warn("[n3xn sw] Scramjet proxy request failed:", error);
+    return new Response("n3xn offline proxy miss: " + (error?.message || error), {
+      status: 502,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Offline-Miss": "1" }
+    });
+  }
+}
+
+/**
+ * N3XN WorkSpaces virtual-origin transport.
+ * The SW never reads/decrypts OPFS itself. It asks the controlled shell page
+ * to read a VFS file and returns the bytes as a normal same-origin response.
+ */
+async function workspaceVfsResponse(event, url) {
+  const routeParts = url.pathname.split("/");
+  if (routeParts[1] !== "__n3xn__" || routeParts[2] !== "workspace" || !routeParts[3]) return new Response("Bad workspace URL", { status: 400 });
+  let workspaceId;
+  let relativePath;
+  try {
+    workspaceId = decodeURIComponent(routeParts[3]);
+    relativePath = routeParts.slice(4).map(decodeURIComponent).join("/");
+  } catch (_) { return new Response("Invalid workspace path", { status: 400 }); }
+  const client = event.clientId ? await self.clients.get(event.clientId) : null;
+  if (!client) {
+    const all = await self.clients.matchAll({type:"window",includeUncontrolled:true});
+    for (const target of all) target.postMessage({type:"N3XN_WORKSPACE_DIAGNOSTIC",workspaceId,stage:"sw.vfs.client.missing",detail:{clientId:event.clientId||null,path:relativePath,url:url.href},level:"error",ts:Date.now()});
+    return new Response("Workspace request has no active N3XN client",{status:503,headers:{"X-N3XN-Workspace-Error":"client-missing"}});
+  }
+  const swLog=(stage,detail,level="info")=>{try{client.postMessage({type:"N3XN_WORKSPACE_DIAGNOSTIC",workspaceId,stage,detail,level,ts:Date.now()});}catch(_){}};
+  swLog("sw.vfs.request",{clientId:event.clientId,path:relativePath,method:event.request.method});
+  const channel = new MessageChannel();
+  const answer = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { channel.port1.close(); swLog("sw.vfs.timeout",{path:relativePath,method:event.request.method,timeoutMs:12000},"error"); reject(new Error("VFS bridge timeout after 12000ms")); },12000);
+    channel.port1.onmessage = message => { clearTimeout(timer); channel.port1.close(); const value=message.data||{}; swLog(value.ok===false?"sw.vfs.host.error":"sw.vfs.host.ack",{path:relativePath,status:value.status||null,error:value.error||null},value.ok===false?"error":"info"); resolve(value); };
+  });
+  const method = event.request.method;
+  const requestBody = (method === "PUT" || method === "POST") ? await event.request.arrayBuffer() : null;
+  const message = { type: "N3XN_WORKSPACE_READ", workspaceId, path: relativePath || "index.html", method, contentType: event.request.headers.get("Content-Type") || "", body: requestBody };
+  client.postMessage(message, requestBody ? [channel.port2, requestBody] : [channel.port2]);
+  try {
+    const result = await answer;
+    if (!result.ok) return new Response(result.error || "Workspace file not found", { status: result.status || 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Workspace": workspaceId } });
+    const headers = new Headers(result.headers || {});
+    headers.set("X-N3XN-Workspace", workspaceId);
+    headers.set("Access-Control-Allow-Origin", "*");
+    headers.set("Access-Control-Allow-Methods", "GET, HEAD, PUT, POST, DELETE, OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Requested-With, X-N3XN-App, *");
+    headers.set("Access-Control-Expose-Headers", "X-N3XN-Workspace, Content-Type");
+    headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("Cache-Control", "no-store");
+    return new Response(event.request.method === "HEAD" ? null : result.body, { status: result.status || 200, headers });
+  } catch (error) {
+    swLog("sw.vfs.failed",{path:relativePath,error:error.message||String(error)},"error");
+    return new Response("N3XN workspace VFS bridge failed: " + (error.message || error), { status:503, headers:{"Content-Type":"text/plain; charset=utf-8","X-N3XN-Workspace-Error":"vfs-bridge"} });
+  }
+}
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+
+  // Scramjet must receive non-GET requests too (forms and application APIs).
+  if (url.origin === self.location.origin && url.pathname.startsWith(SCRAMJET_PREFIX)) {
+    event.respondWith(fetchScramjetOffline(event));
+    return;
+  }
+
+  // N3XN multi-file workspace URLs are real same-origin paths, not blob documents.
+  if (url.origin === self.location.origin && url.pathname.startsWith("/__n3xn__/workspace/")) {
+    if (["GET", "HEAD", "PUT", "POST", "DELETE"].includes(req.method)) {
+      event.respondWith(workspaceVfsResponse(event, url));
+    } else if (req.method === "OPTIONS") {
+      event.respondWith(new Response(null, { status: 204, headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, HEAD, PUT, POST, DELETE, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Requested-With, X-N3XN-App, *",
+        "Access-Control-Max-Age": "600"
+      }}));
+    }
+    return;
+  }
+
+  if (req.method !== "GET") return;
+
+  if (url.origin === self.location.origin && url.href === SCRAMJET_WASM_LOCAL) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      const hit = await cache.match(SCRAMJET_WASM_LOCAL);
+      if (hit) return hit;
+      await warmScramjetWasm();
+      return (await cache.match(SCRAMJET_WASM_LOCAL)) || new Response("Scramjet WASM is not cached", { status: 503 });
+    })());
+    return;
+  }
+
+  if (url.origin === self.location.origin && url.pathname.startsWith(SCRAMJET_PREFIX)) {
+    event.respondWith(fetchScramjetOffline(event));
+    return;
+  }
+
+  // Dreamland is fully independent — dreamland/sw.js owns /dreamland/
+  if (
+    url.origin === self.location.origin &&
+    (url.pathname === "/dreamland" ||
+      url.pathname.startsWith("/dreamland/") ||
+      url.pathname.includes("/dreamland/"))
+  ) {
+    return; // do not intercept; let scoped dreamland/sw.js handle
+  }
+
+  // Offline Minecraft — never fall through to SPA index.html
+  if (url.origin === self.location.origin && url.pathname === "/mc.html") {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(SHELL);
+        let hit = (await cache.match(req)) || (await cache.match("/mc.html"));
+        if (hit) {
+          try {
+            const buf = await hit.clone().arrayBuffer();
+            // Drop poisoned SPA cache entries
+            if (buf.byteLength < 500000) {
+              const sample = new TextDecoder().decode(buf.slice(0, 1500)).toLowerCase();
+              if (sample.includes("n3xn virtual") || sample.includes("<div id=\"app\"")) {
+                await cache.delete("/mc.html");
+                await cache.delete(self.location.origin + "/mc.html");
+                hit = null;
+              }
+            }
+          } catch (_) {}
+        }
+        if (!hit) {
+          await warmMinecraftOffline();
+          hit = (await cache.match("/mc.html")) || (await cache.match(self.location.origin + "/mc.html"));
+        }
+        if (hit) return hit;
+        return new Response("mc.html not available — run: minecraft get 1.8-better", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        });
+      })()
+    );
+    return;
+  }
+
+  // Internal JS-only proxy — network only, never SPA
+  if (url.origin === self.location.origin && url.pathname.startsWith("/__proxy__/")) {
+    event.respondWith(fetch(req));
+    return;
+  }
+
+  // Proxy path: let network handle /github-assets (CF _redirects); do not rewrite to index
+  if (url.origin === self.location.origin && url.pathname.startsWith("/github-assets/")) {
+    event.respondWith(
+      fetch(req).catch(
+        () => new Response("github-assets proxy failed", { status: 502 })
+      )
+    );
+    return;
+  }
+
+  // n3xn chat (+ legacy V0RT3X path)
+  if (
+    url.origin === self.location.origin &&
+    (url.pathname === "/n3xn-chat.html" || url.pathname === "/V0RT3X_chat.html")
+  ) {
+    event.respondWith(
+      caches.open(SHELL).then(async (cache) => {
+        const hit =
+          (await cache.match(req)) ||
+          (await cache.match("/n3xn-chat.html")) ||
+          (await cache.match("/V0RT3X_chat.html"));
+        if (hit) return hit;
+        await warmN3xnChat();
+        return (
+          (await cache.match("/n3xn-chat.html")) ||
+          (await cache.match("/V0RT3X_chat.html")) ||
+          cache.match("./index.html")
+        );
+      })
+    );
+    return;
+  }
+
+
+    // Custom Monaco lang defs — stable URL, no SPA fallback
+    if (
+      url.origin === self.location.origin &&
+      (url.pathname === "/n3xn-lang-highlights.js" ||
+        url.pathname.endsWith("/n3xn-lang-highlights.js"))
+    ) {
+      event.respondWith(
+        (async () => {
+          const cache = await caches.open(SHELL);
+          const keys = [
+            req,
+            url.pathname,
+            "./n3xn-lang-highlights.js",
+            self.location.origin + "/n3xn-lang-highlights.js",
+          ];
+          for (const k of keys) {
+            const hit = await cache.match(k);
+            if (hit) {
+              const ct = (hit.headers.get("Content-Type") || "").toLowerCase();
+              if (!ct.includes("text/html")) return hit;
+            }
+          }
+          try {
+            const net = await fetch(req);
+            if (net.ok) {
+              const buf = await net.arrayBuffer();
+              const out = new Response(buf, {
+                status: 200,
+                headers: {
+                  "Content-Type": "application/javascript; charset=utf-8",
+                  "Cache-Control": "no-cache",
+                },
+              });
+              await cache.put("./n3xn-lang-highlights.js", out.clone());
+              await cache.put(self.location.origin + "/n3xn-lang-highlights.js", out.clone());
+              return out;
+            }
+          } catch (_) {}
+          return new Response("/* n3xn-lang-highlights.js offline miss */\nexport default [];\n", {
+            status: 200,
+            headers: { "Content-Type": "application/javascript; charset=utf-8" },
+          });
+        })()
+      );
+      return;
+    }
+
+  // Fully local vendor directories. These never contact a CDN.
+  if (url.origin === self.location.origin && url.pathname.startsWith(ERUDA_PLUGIN_PREFIX)) {
+    event.respondWith(erudaPluginProxy(req, url));
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname.startsWith(ERUDA_PREFIX)) {
+    event.respondWith(localVendorProxy(req, url, ERUDA_PREFIX, LOCAL_VENDOR_CACHE, "Eruda"));
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname.startsWith(MONACO_LOCAL_PREFIX)) {
+    const rel = url.pathname.slice(MONACO_LOCAL_PREFIX.length);
+    event.respondWith(monacoAssetProxy(req, url, rel));
+    return;
+  }
+
+  // Compatibility route for old cached /__monaco__/ URLs; it now resolves through
+  // the same cache-first, pinned-CDN fallback as the canonical /monaco/ path.
+  if (url.origin === self.location.origin && url.pathname.startsWith(PREFIX)) {
+    event.respondWith(monacoProxy(req, url));
+    return;
+  }
+
+  // Pyodide proxy
+  if (url.origin === self.location.origin && url.pathname.startsWith(PY_PREFIX)) {
+    event.respondWith(pyodideProxy(req, url));
+    return;
+  }
+
+  // Generic CDN proxy
+  if (url.origin === self.location.origin && url.pathname.startsWith(CDN_PREFIX)) {
+    event.respondWith(genericCdnProxy(req, url));
+    return;
+  }
+
+  // Pyodide CDN
+  if (url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("/pyodide/")) {
+    event.respondWith(cacheThenNetwork(PYODIDE_CACHE, req, url, offlinePyodide));
+    return;
+  }
+
+  // JSZip remains separately managed; Eruda is served only from /eruda/.
+  if (JQUERY_BUNDLE_URLS.includes(url.href)) {
+    event.respondWith(cacheThenNetwork(CDN_CACHE, req, url, true));
+    return;
+  }
+
+  if (url.href === JSZIP_BUNDLE_URL) {
+    event.respondWith(cacheThenNetwork(CDN_CACHE, req, url, true));
+    return;
+  }
+
+  // Other jsdelivr / esm / cdnjs / google fonts
+  if (
+    url.hostname === "cdn.jsdelivr.net" ||
+    url.hostname === "esm.sh" ||
+    url.hostname === "cdnjs.cloudflare.com" ||
+    url.hostname === "fonts.googleapis.com" ||
+    url.hostname === "fonts.gstatic.com"
+  ) {
+    event.respondWith(cacheThenNetwork(CDN_CACHE, req, url, offlineCdn || offlineReact));
+    return;
+  }
+
+  if (url.origin !== self.location.origin) {
+    if (isCacheableExternalAsset(req, url)) {
+      event.respondWith(offlineExternalAsset(req, event));
+    }
+    return;
+  }
+
+  if (url.pathname.endsWith("/sw.js") || url.pathname === "/sw.js") {
+    event.respondWith(
+      fetch(req).then(async (res) => {
+        const ct = res.headers.get("Content-Type") || "";
+        if (ct.includes("html")) {
+          return new Response("/* sw.js missing on deploy */", {
+            status: 500,
+            headers: { "Content-Type": "application/javascript" },
+          });
+        }
+        return res;
+      })
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.open(SHELL).then(async (cache) => {
+      const isAsset =
+        /\.(png|jpe?g|gif|webp|svg|ico|woff2?|ttf|css|js|mjs|json|webmanifest|map|wasm)$/i.test(
+          url.pathname
+        );
+      try {
+        const net = await fetch(req);
+        const ct = (net.headers.get("Content-Type") || "").toLowerCase();
+        if (net.ok && !(isAsset && ct.includes("text/html"))) {
+          cache.put(req, net.clone()).catch(() => {});
+          return net;
+        }
+        if (net.ok && isAsset && ct.includes("text/html")) {
+          return (await cache.match(req)) || new Response("/* asset missing */", { status: 404 });
+        }
+        return net;
+      } catch {
+        const candidates = [
+          req,
+          url.pathname,
+          "." + url.pathname,
+          "./" + url.pathname.replace(/^\//, ""),
+          self.location.origin + url.pathname,
+        ];
+        let hit = null;
+        for (const k of candidates) {
+          hit = await cache.match(k);
+          if (hit) break;
+        }
+        if (hit) {
+          const hct = (hit.headers.get("Content-Type") || "").toLowerCase();
+          if (
+            (isAsset || /\.m?js$/i.test(url.pathname)) &&
+            hct.includes("text/html")
+          ) {
+            return new Response(
+              "/* offline: blocked html fallback for " + url.pathname + " */",
+              {
+                status: 404,
+                headers: { "Content-Type": "application/javascript; charset=utf-8" },
+              }
+            );
+          }
+          return hit;
+        }
+        if (
+          isAsset ||
+          req.destination === "image" ||
+          req.destination === "font" ||
+          req.destination === "script" ||
+          /\.(m?js|css|wasm|json)$/i.test(url.pathname)
+        ) {
+          const isJs = /\.m?js$/i.test(url.pathname);
+          return new Response(
+            isJs ? "/* offline miss: " + url.pathname + " */" : "",
+            {
+              status: 404,
+              headers: {
+                "Content-Type": isJs
+                  ? "application/javascript; charset=utf-8"
+                  : "text/plain; charset=utf-8",
+              },
+            }
+          );
+        }
+        return (await cache.match("./index.html")) || new Response("offline", { status: 503 });
+      }
+    })
+  );
+});
+
+async function cacheThenNetwork(cacheName, req, url, shouldCache) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  try {
+    const res = await fetch(req, { mode: "cors", credentials: "omit", redirect: "follow" });
+    if (!res.ok) return res;
+    if (!shouldCache) return res;
+    const buf = await res.arrayBuffer();
+    const headers = new Headers({
+      "Content-Type": res.headers.get("Content-Type") || mimeFor(url.pathname),
+      "Cache-Control": "public, max-age=31536000, no-transform",
+    });
+    const out = new Response(buf, { status: 200, headers });
+    await cache.put(req, out.clone());
+    return out;
+  } catch {
+    return (await cache.match(req)) || new Response("/* offline miss */", { status: 503 });
+  }
+}
+
+async function localVendorProxy(req, url, prefix, cacheName, label) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  try {
+    const response = await fetch(req);
+    if (response.ok) await cache.put(req, response.clone());
+    return response;
+  } catch (_) {
+    return new Response("n3xn local " + label + " asset missing offline: " + url.pathname + ". Add the vendor file to the repository at this exact path.", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Local-Asset-Missing": "1" }
+    });
+  }
+}
+
+async function monacoAssetProxy(req, url, rel) {
+  const cache = await caches.open(MONACO_CDN_CACHE);
+  const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel + url.search;
+  const hit = await cache.match(localUrl);
+  if (hit) return hit;
+
+  // The hand-maintained language manifest is a repository asset, not part of
+  // the upstream npm package. Cache it locally and keep it available offline.
+  if (rel === "languages.json") {
+    try {
+      const local = await fetch(req, { cache: "no-cache" });
+      if (local.ok && !(local.headers.get("content-type") || "").includes("text/html")) {
+        await cache.put(localUrl, local.clone());
+        return local;
+      }
+    } catch (_) {}
+    return new Response("Monaco language registry is not available offline.", {
+      status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Monaco-Miss": "1" }
+    });
+  }
+
+  try {
+    // Prefer a committed local override if present, then the exact pinned npm
+    // package. This keeps /monaco/ the only URL surface used by the editor.
+    let local = null;
+    try {
+      const candidate = await fetch(req, { cache: "no-cache" });
+      const type = (candidate.headers.get("content-type") || "").toLowerCase();
+      if (candidate.ok && !type.includes("text/html")) local = candidate;
+    } catch (_) {}
+    if (local) {
+      await cache.put(localUrl, local.clone());
+      return local;
+    }
+
+    const remote = await fetch(MONACO_PACKAGE_BASE + rel + url.search, {
+      mode: "cors", credentials: "omit", redirect: "follow"
+    });
+    const type = (remote.headers.get("content-type") || "").toLowerCase();
+    if (!remote.ok || type.includes("text/html")) {
+      throw new Error("HTTP " + remote.status + " / invalid content type " + type);
+    }
+    await cache.put(localUrl, remote.clone());
+    return remote;
+  } catch (error) {
+    console.warn("[n3xn Monaco] Cache/network miss:", rel, error);
+    return new Response("Monaco 0.52.2 asset unavailable: " + rel, {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Monaco-Miss": "1" }
+    });
+  }
+}
+
+async function monacoProxy(req, url) {
+  let rel = url.pathname.slice(PREFIX.length);
+  const legacyPrefix = "npm/monaco-editor@0.52.2/min/";
+  if (rel.startsWith(legacyPrefix)) rel = rel.slice(legacyPrefix.length);
+  const localUrl = new URL(MONACO_LOCAL_PREFIX + rel + url.search, self.location.origin);
+  const localRequest = new Request(localUrl.href, req);
+  return monacoAssetProxy(localRequest, localUrl, rel);
+}
+
+async function pyodideProxy(req, url) {
+  const rel = url.pathname.slice(PY_PREFIX.length);
+  const remote = "https://cdn.jsdelivr.net/pyodide/" + rel + url.search;
+  const cache = await caches.open(PYODIDE_CACHE);
+  const hit = (await cache.match(req)) || (await cache.match(remote));
+  if (hit) return hit;
+  try {
+    const res = await fetch(remote, { mode: "cors", credentials: "omit" });
+    if (!res.ok) return res;
+    const buf = await res.arrayBuffer();
+    const out = await putBoth(cache, req.url, remote, buf, mimeFor(rel));
+    return out;
+  } catch {
+    return (
+      (await cache.match(req)) ||
+      new Response("/* pyodide offline miss */", {
+        status: 503,
+        headers: { "Content-Type": "application/javascript" },
+      })
+    );
+  }
+}
+
+function isCacheableExternalAsset(req, url) {
+  if (req.method !== "GET" || req.credentials === "include") return false;
+  if (!["script", "style", "image", "font", "worker", "sharedworker"].includes(req.destination)) return false;
+  if (/[?&](?:token|access_token|auth|signature|sig|key)=/i.test(url.search)) return false;
+  return true;
+}
+
+async function offlineExternalAsset(req, event) {
+  const cache = await caches.open(OFFLINE_ASSET_CACHE);
+  const hit = await cache.match(req);
+  const isScript = req.destination === "script" || /\\.m?js(?:$|[?#])/i.test(req.url);
+  const safeMiss = () => new Response(
+    isScript ? "/* n3xn: external script unavailable; an HTML error page was blocked */" :
+      "n3xn offline asset unavailable: " + new URL(req.url).hostname,
+    {status:503, headers:{"Content-Type":isScript ? "application/javascript; charset=utf-8" : "text/plain; charset=utf-8","X-N3xn-Offline-Miss":"1"}}
+  );
+  const validScript = async (response) => {
+    if (!isScript || response.type === "opaque") return true;
+    const type = (response.headers.get("content-type") || "").toLowerCase();
+    if (type.includes("text/html")) return false;
+    const sample = (await response.clone().text()).slice(0, 512).replace(/^\\uFEFF/, "").trimStart();
+    return !/^<(?:!doctype\\s+html|html|head|body)\\b/i.test(sample);
+  };
+  try {
+    const response = await fetch(req);
+    if (response.ok || response.type === "opaque") {
+      if (!(await validScript(response))) {
+        console.warn("[n3xn sw] Blocked HTML response for external script:", req.url);
+        return hit || safeMiss();
+      }
+      if (response.type === "opaque" || !response.headers.get("Cache-Control")?.match(/(?:no-store|private)/i)) {
+        const length = Number(response.headers.get("Content-Length") || 0);
+        if (response.type === "opaque" || length <= 32 * 1024 * 1024) {
+          try { await cache.put(req, response.clone()); } catch (error) {
+            console.debug("[n3xn sw] External asset cache write skipped:", error);
+          }
+        }
+      }
+      return response;
+    }
+    return hit || response;
+  } catch (_) {
+    return hit || safeMiss();
+  }
+}
+
+async function genericCdnProxy(req, url) {
+  const rest = url.pathname.slice(CDN_PREFIX.length);
+  let remote;
+  if (rest.startsWith("jsdelivr/")) remote = "https://cdn.jsdelivr.net/" + rest.slice(9) + url.search;
+  else if (rest.startsWith("esm/")) remote = "https://esm.sh/" + rest.slice(4) + url.search;
+  else if (rest.startsWith("cdnjs/")) remote = "https://cdnjs.cloudflare.com/" + rest.slice(6) + url.search;
+  else if (rest.startsWith("gfonts/")) remote = "https://fonts.googleapis.com/" + rest.slice(7) + url.search;
+  else if (rest.startsWith("gstatic/")) remote = "https://fonts.gstatic.com/" + rest.slice(8) + url.search;
+  else return new Response("bad __cdn__ path", { status: 400 });
+
+  const cache = await caches.open(CDN_CACHE);
+  const hit = (await cache.match(req)) || (await cache.match(remote));
+  if (hit) return hit;
+  try {
+    const res = await fetch(remote, { mode: "cors", credentials: "omit", redirect: "follow" });
+    if (!res.ok) return res;
+    const buf = await res.arrayBuffer();
+    const ct = res.headers.get("Content-Type") || mimeFor(remote);
+    return putBoth(cache, req.url, remote, buf, ct);
+  } catch {
+    return (await cache.match(req)) || new Response("/* cdn offline */", { status: 503 });
+  }
+}
+
+self.addEventListener("message", (event) => {
+  const d = event.data || {};
+  if (d.type === "WARM_CM") {
+    event.waitUntil((async () => {
+      const files = [
+        "https://esm.sh/@codemirror/view",
+        "https://esm.sh/@codemirror/state",
+        "https://esm.sh/@codemirror/basic-setup",
+      ];
+      const cache = await caches.open("n3xn-cdn-v3");
+      for (const u of files) {
+        try {
+          const res = await fetch(u, { mode: "cors" });
+          if (res.ok) await cache.put(u, res.clone());
+        } catch (_) {}
+      }
+    })());
+  }
+});
+// original:
+self.addEventListener("message", (event) => {
+  if (event.data === "SKIP_WAITING") self.skipWaiting();
+  const data = event.data;
+  if (!data || typeof data !== "object") return;
+  if (data.type === "N3XN_SCRAMJET_BOOTSTRAP") {
+    const port = event.ports && event.ports[0];
+    if (port) event.waitUntil(scramjetWorkerReady.then(worker => {
+      port.postMessage(worker
+        ? { ready: true }
+        : { ready: false, error: scramjetWorkerError?.message || "Scramjet service worker did not initialize" });
+      port.close();
+    }).catch(error => {
+      port.postMessage({ ready: false, error: error?.message || String(error) });
+      port.close();
+    }));
+    return;
+  }
+  if (data.type === "N3XN_WORKSPACE_AUTH") {
+    try {
+      const sourceUrl = new URL(event.source && event.source.url || "");
+      if (sourceUrl.origin !== self.location.origin || !["/", "/index.html"].includes(sourceUrl.pathname)) return;
+      if (typeof data.token !== "string" || data.token.length < 32) return;
+      workspaceAuthToken = data.token;
+      workspaceAuthClientId = event.source.id;
+    } catch (_) {}
+    return;
+  }
+  if (data.type === "N3XN_WORKSPACE_ACTION") {
+    event.waitUntil((async () => {
+      const port = event.ports && event.ports[0];
+      if (!port) return;
+      try {
+        if (!workspaceAuthToken && event.source) {
+          try {
+            const sourceUrl = new URL(event.source.url || "");
+            if (sourceUrl.origin === self.location.origin && ["/","/index.html"].includes(sourceUrl.pathname) && typeof data.token === "string" && data.token.length >= 32) {
+              workspaceAuthToken = data.token;
+              workspaceAuthClientId = event.source.id;
+            }
+          } catch (_) {}
+        }
+        if (!workspaceAuthToken || data.token !== workspaceAuthToken || !event.source || event.source.id !== workspaceAuthClientId) {
+          throw new Error("Workspace service-worker action is not authorized by the N3XN shell.");
+        }
+        const namespace = String(data.workspaceId || "default").replace(/[^a-z0-9._-]/gi, "-").slice(0, 80);
+        const cacheName = "n3xn-workspace-" + namespace;
+        let result = null;
+        if (data.action === "cache.clear") {
+          result = await caches.delete(cacheName);
+        } else if (data.action === "cache.keys") {
+          const cache = await caches.open(cacheName);
+          result = (await cache.keys()).map(request => request.url);
+        } else if (data.action === "cache.prefetch") {
+          throw new Error("VFS-aware workspace prefetch is not enabled yet.");
+        } else {
+          throw new Error("Unknown or unsupported workspace SW action: " + data.action);
+        }
+        port.postMessage({ result });
+      } catch (error) {
+        port.postMessage({ error: error.message || String(error) });
+      }
+    })());
+  }
+
+  if (data.type === "WARM_MONACO") event.waitUntil(warmMonaco());
+  if (data.type === "N3XN_MONACO_WARM_ALL") {
+    event.waitUntil((async () => {
+      try {
+        await warmMonaco();
+        await warmMonacoPackage();
+      } catch (error) {
+        console.error("[n3xn Monaco] Full package warm failed:", error);
+        try { event.source?.postMessage?.({ type: "N3XN_MONACO_PROGRESS", version: MONACO_VERSION, phase: "error", error: error?.message || String(error) }); } catch (_) {}
+      }
+    })());
+  }
+  if (data.type === "WARM_PYODIDE") {
+    offlinePyodide = true;
+    event.waitUntil(saveFlags().then(() => warmPyodide()));
+  }
+  if (data.type === "WARM_REACT" || data.type === "WARM_CDN") {
+    offlineReact = true;
+    offlineCdn = true;
+    event.waitUntil(saveFlags().then(() => warmExternal()));
+  }
+  if (data.type === "WARM_DREAMLAND") {
+    offlineCdn = true;
+    event.waitUntil(
+      saveFlags().then(() => Promise.all([warmMonaco(), warmExternal()]))
+    );
+  }
+  if (data.type === "WARM_ALL") {
+    offlinePyodide = offlineReact = offlineCdn = true;
+    event.waitUntil(
+      saveFlags().then(() =>
+        Promise.all([warmMonaco(), warmPyodide(), warmExternal(), warmVortexChat(), warmN3xnChat(), warmMinecraftOffline()])
+      )
+    );
+  }
+  if (data.type === "N3XN_SW_CONFIG") {
+    if (typeof data.pyodide === "boolean") offlinePyodide = data.pyodide;
+    if (typeof data.react === "boolean") offlineReact = data.react;
+    if (typeof data.cdn === "boolean") offlineCdn = data.cdn;
+    event.waitUntil(
+      (async () => {
+        await saveFlags();
+        if (offlinePyodide) await warmPyodide();
+        if (offlineReact || offlineCdn) await warmExternal();
+        event.source?.postMessage?.({
+          type: "N3XN_SW_CONFIG_OK",
+          pyodide: offlinePyodide,
+          react: offlineReact,
+          cdn: offlineCdn,
+        });
+      })()
+    );
+  }
+  if (data.type === "N3XN_SW_STATUS") {
+    event.waitUntil(
+      (async () => {
+        await loadFlags();
+        event.source?.postMessage?.({
+          type: "N3XN_SW_STATUS",
+          pyodide: offlinePyodide,
+          react: offlineReact,
+          cdn: offlineCdn,
+        });
+      })()
+    );
+  }
+});

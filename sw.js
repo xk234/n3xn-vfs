@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.70-beta — Scramjet config guard, new-tab home, and version sync */
-const SHELL = "n3xn-shell-v4-0-70";
+/* n3xn VFS SW v4.0.71-beta — initialize Scramjet's internal codec before routing */
+const SHELL = "n3xn-shell-v4-0-71";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -1019,6 +1019,32 @@ async function waitForScramjetConfig(worker, timeoutMs = 15000) {
   throw new Error("Scramjet controller config is not ready in $scramjet IndexedDB; expected prefix " + SCRAMJET_PREFIX + detail);
 }
 
+async function initializeScramjetWorkerConfig(worker) {
+  if (worker.__n3xnCodecInitialized) return worker.config;
+
+  // The controller posts "loadConfig" to the root SW. Scramjet's message
+  // handler assigns worker.config directly, but does NOT run its internal
+  // config initializer (Nk), which installs the module-level codec used by
+  // URL decoding. Because loadConfig() returns early when this.config exists,
+  // explicitly clear that message-populated value and reload from IndexedDB
+  // through Scramjet's own loader before routing any requests.
+  await waitForScramjetConfig(worker);
+  worker.config = null;
+  await worker.loadConfig();
+
+  const initialized = worker.config;
+  if (!initialized || typeof initialized.prefix !== "string" ||
+      initialized.prefix !== SCRAMJET_PREFIX ||
+      !initialized.files || typeof initialized.files.wasm !== "string") {
+    throw new Error("Scramjet's internal config initialization did not restore a valid worker config");
+  }
+
+  pinScramjetConfig(worker, initialized);
+  Object.defineProperty(worker, "__n3xnCodecInitialized", { value: true });
+  console.info("[n3xn sw] Scramjet worker config and URL codec initialized");
+  return worker.config;
+}
+
 function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
   if (!response || response.status === 204 || response.status === 304) return Promise.resolve(response);
   const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
@@ -1069,16 +1095,12 @@ async function fetchScramjetOffline(event) {
       status: 503,
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Scramjet-Error": "worker-init" }
     });
-    // The bundled Scramjet worker can receive a late/empty loadConfig message
-    // from another controller instance. Keep the validated IndexedDB config
-    // pinned on this worker immediately before route() and fetch().
-    const config = await waitForScramjetConfig(worker);
+    // Initialize both the instance config and Scramjet's module-level codec
+    // before route()/fetch(). A controller message alone only sets this.config.
+    const config = await initializeScramjetWorkerConfig(worker);
     pinScramjetConfig(worker, config);
     const routedEvent = scramjetRouteEvent(event);
     if (!worker.route(routedEvent)) return new Response("Not a Scramjet route", { status: 404 });
-    // Reassert after route() so a concurrent loadConfig message cannot leave
-    // fetch() with an undefined config between the two calls.
-    pinScramjetConfig(worker, config);
     let response = await worker.fetch(routedEvent);
     if (event.request.method !== "HEAD") response = await injectN3xnErudaIntoScramjetHtml(response, requestUrl.href);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();

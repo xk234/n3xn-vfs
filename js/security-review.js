@@ -8,7 +8,7 @@ const DISMISS_KEY = "n3xn.securityReview.dismissed.v1";
 const MAX_FILES = 250, MAX_FILE_CHARS = 1500000, MAX_TOTAL_CHARS = 8000000;
 const TEXT_EXT = /\.(?:html?|xhtml|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|json|xml|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go|sql)$/i;
 const RULES = [
-  {id:"ip-endpoint",severity:"high",title:"Explicit IP / geolocation lookup",re:/(?:api\.ipify\.org|ipinfo\.io|ip-api\.com|ipwho\.is|icanhazip\.com|ifconfig\.me|checkip\.amazonaws\.com|ipgeolocation|geoip|geolocation)/ig,why:"References a service commonly used to obtain an IP address or location. A request can reveal the user's public IP to that service."},
+  {id:"ip-endpoint",severity:"high",title:"Explicit IP lookup endpoint",re:/(?:api\\d*\\.ipify\\.org|ipinfo\\.io|ip-api\\.com|ipwho\\.is|icanhazip\\.com|ifconfig\\.me|checkip\\.amazonaws\\.com|ipgeolocation|ipapi\\.co|ident\\.me|seeip\\.org)/ig,why:"References a service commonly used to obtain the user's public IP address. A request can reveal that IP and connection metadata to the service."},
   {id:"network",severity:"info",title:"Network request / remote resource",re:/(?:\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\s*\(|\bEventSource\s*\(|\bsendBeacon\s*\(|\.src\s*=|\bimport\s*\(|\bhttps?:\/\/|\burl\s*\()/ig,why:"Network access can expose the user's public IP, request timing, headers, and connection metadata. This is common functionality, not proof of malicious intent."},
   {id:"webrtc",severity:"medium",title:"WebRTC / peer connection",re:/(?:RTCPeerConnection|webkitRTCPeerConnection|iceServers|stun:|turn:)/ig,why:"WebRTC can establish peer connections and reveal network information to peers or STUN/TURN infrastructure, depending on browser privacy protections."},
   {id:"dynamic-code",severity:"high",title:"Dynamic code execution",re:/(?:\beval\s*\(|\bnew\s+Function\s*\(|\bFunction\s*\(|setTimeout\s*\(\s*['"]|setInterval\s*\(\s*['"])/ig,why:"Executes code assembled at runtime, making behavior harder to review and potentially enabling injected code."},
@@ -138,7 +138,7 @@ export async function reviewVfsFile(path, source, options = {}) {
     }
     const candidate = "/" + normalized.join("/");
     if (seen.has(candidate) || !TEXT_EXT.test(candidate) || !fs.exists(candidate)) continue;
-    seen.add(candidate);
+    const notice=options.notice?el("p","n3xn-security-notice",options.notice):null;
     try { files.push({ path: candidate, content: await readVfsText(candidate) }); } catch (_) {}
   }
   return reviewFiles(files, options);
@@ -157,7 +157,7 @@ function showReview(report,options={}){
     const risks=el("ul","n3xn-security-risks");
     [
       "IP collection, tracking, analytics, remote requests, and data exfiltration.",
-      "Malicious scripts, injected code, XSS, obfuscated payloads, and remote dependencies that change after scanning.",
+    footer.append(cancel,once,always);panel.append(header,intro);if(notice)panel.append(notice);panel.append(risks,summary,results,rememberRow,footer);overlay.append(panel);document.body.append(overlay);
       "Access to data the running app can reach, including its own decrypted workspace files and permissions you grant.",
       "Unsafe commands or code that may alter or delete data when the runtime exposes those capabilities.",
       "Credential, cookie, clipboard, location, camera, microphone, or notification access where browser permissions allow it.",

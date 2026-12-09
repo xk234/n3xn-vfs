@@ -69,6 +69,18 @@
       <button id="apply-wisp" value="apply" class="primary">Apply transport</button>
     </form>
   </dialog>
-  <script type="module" src="./app.js"></script>
+  <script type="module">
+    import { cloakShellResult } from "../n3xn-cloak-privacy-tools/cloak-shell.js";
+    // Match the main n3xn entry: activate the same blob/iframe shell only
+    // when the browser reports an installed app display mode. The nested
+    // HTTPS document sees itself as a child frame and boots the browser UI.
+    if (!cloakShellResult.activated) {
+      import("./app.js").catch(error => {
+        console.error("[n3xn Scramjet] Browser UI startup failed:", error);
+        const status = document.getElementById("status-text");
+        if (status) status.textContent = "Browser UI failed: " + (error.message || error);
+      });
+    }
+  </script>
 </body>
 </html>

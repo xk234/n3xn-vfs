@@ -598,7 +598,12 @@ function simpleMarkdown(src) {
   s = s.replace(/^# (.+)$/gm, "<h1>$1</h1>");
   s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   s = s.replace(/\*(.+?)\*/g, "<em>$1</em>");
-  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, rawHref) => {
+    const href = rawHref.trim();
+    return /^(?:https?:\/\/|mailto:|\/(?!\/)|\.{1,2}\/|#)/i.test(href)
+      ? '<a href="' + href + '" target="_blank" rel="noopener">' + label + '</a>'
+      : label;
+  });
   s = s.replace(/^---$/gm, "<hr/>");
   s = s.replace(/^\* (.+)$/gm, "<li>$1</li>");
   s = s.replace(/(<li>.*<\/li>\n?)+/g, (m) => `<ul>${m}</ul>`);

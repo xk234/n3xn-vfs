@@ -60,3 +60,12 @@ The root worker uses `/scramjet/proxy/` as Scramjet's encoded request prefix. St
 - A successful Bare-Mux setup only confirms local transport configuration. The remote Wisp must still accept WebSocket connections.
 - Eruda is n3xn's local bundle and is initialized by the browser shell.
 - This is the first integrated browser/backend layer. Additional browser features (downloads UI, bookmarks/history manager, permissions, app packaging, richer injection lifecycle) can build on this API.
+
+
+## URL compatibility and route shuffling
+
+- `file:///Workspaces/project/index.html` is accepted as an alias for the n3xn VFS virtual origin. It does **not** grant access to arbitrary files on the Chromebook; keep the signed-in VFS host open.
+- Scramjet proxy paths can be shuffled with the browser setting. The codec is reversible and is decoded by the root service worker before Scramjet routing. It is cosmetic URL obfuscation, not encryption or access control.
+- The route codec leaves ordinary Scramjet requests unchanged when the setting is disabled and continues to decode already-shuffled routes.
+
+The root service worker records the currently active Wisp endpoint and passes it into request failover, so a failed relay can be excluded explicitly rather than relying on an implicit page-side value.

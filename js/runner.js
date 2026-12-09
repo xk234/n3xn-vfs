@@ -275,7 +275,8 @@ export async function runHtmlWindow(path) {
       const rewritten = gr.rewriteCdnImports(f.text(), runSettings);
       if (rewritten !== f.text()) {
         const { url } = createBlobFromText(rewritten, "text/html", "html-offline:" + path);
-        window.open(url, "_blank", "noopener");
+        const opened = window.open(url, "_blank");
+        if (opened) window.__n3xnRuntimeMonitor?.registerStandaloneTarget("html-offline:" + path, opened);
         termPrint(`Opened HTML window (CDN→offline rewrite): ${path}`, "ok");
         return url;
       }
@@ -284,6 +285,7 @@ export async function runHtmlWindow(path) {
   const { url } = await createBlobFromPath(path, "text/html");
   const w = window.open(url, "_blank");
   if (!w) throw new Error("Popup blocked — allow popups for this site");
+  window.__n3xnRuntimeMonitor?.registerStandaloneTarget(path, w);
   termPrint(`Opened HTML window: ${path}`, "ok");
   return url;
 }
@@ -303,6 +305,7 @@ export async function runHtml(path) {
   const { url } = createBlobFromText(source, "text/html", "html-offline:" + path);
   const frame = createVfsFrame({ src: url, title: `n3xn preview: ${path}`, allow: IFRAME_ALLOW });
   showPreviewFrame(frame, `HTML · ${path}`, url);
+  window.__n3xnRuntimeMonitor?.registerStandaloneTarget("html-offline:" + path, frame.contentWindow);
   termPrint(`HTML preview (in-app): ${path}`, "ok");
   return url;
 }

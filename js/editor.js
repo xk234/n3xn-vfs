@@ -46,20 +46,8 @@ export function initEditor() {
   if (monacoLoading) return monacoLoading;
 
   monacoLoading = (async () => {
-    let useProxy = false;
-    try {
-      if (window.__n3xnSwReady) await window.__n3xnSwReady;
-      useProxy = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-    } catch (_) {
-      useProxy = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-    }
-
-    const VER = "0.52.0";
-    const origin = location.origin;
-    // Base URL must end with /min/ for workerMain AMD (not /min/vs/)
-    const MONACO_MIN = useProxy
-      ? origin + "/__monaco__/npm/monaco-editor@" + VER + "/min/"
-      : "https://cdn.jsdelivr.net/npm/monaco-editor@" + VER + "/min/";
+    if (window.__n3xnSwReady) await window.__n3xnSwReady;
+    const MONACO_MIN = new URL("/monaco/", location.href).href;
     const MONACO_VS = MONACO_MIN + "vs";
 
     // CRITICAL: never point the worker at htmlWorker.js directly — those files need AMD `define`.

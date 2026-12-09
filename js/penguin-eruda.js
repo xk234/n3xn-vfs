@@ -890,6 +890,7 @@ function installPenguinEruda(doc, openPanel = false) {
               defaults: getPenguinErudaPrefs(win),
             });
             win.__penguinErudaInitialized = true;
+            if (win.__n3xnRuntimeMonitor) win.__n3xnRuntimeMonitor.installTool(win.eruda);
             const consoleTool = win.eruda.get && win.eruda.get("console");
             if (consoleTool && consoleTool.config && consoleTool.config.set) {
               const consoleDefaults = {

@@ -92,8 +92,8 @@ export async function openEruda() {
           autoScale: true,
           defaults: {
             theme: "AMOLED",
-            transparency: 0.84,
-            displaySize: 47,
+            transparency: 0.71,
+            displaySize: 46,
           },
         });
         window.__n3xnErudaInitialized = true;

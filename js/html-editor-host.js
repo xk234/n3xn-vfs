@@ -28,7 +28,8 @@ function showEditorFrame(options={}){
     bar.append(close);overlay.append(bar);document.body.append(overlay);
   }
   frame=document.createElement("iframe");frame.title="n3xn HTML+ Studio";frame.allow="clipboard-read; clipboard-write";frame.referrerPolicy="same-origin";frame.style.cssText="border:0;flex:1;min-height:0;width:100%;background:#080b12";
-  const root=cleanPath(options.root|| (options.path?cleanPath(options.path).replace(/\\/[^/]*$/,""):"/Sites/My Website"));
+  const cleanEntry=options.path?cleanPath(options.path):null;
+  const root=cleanPath(options.root||(cleanEntry?cleanEntry.slice(0,cleanEntry.lastIndexOf("/"))||"/":"/Sites/My Website"));
   activeRoot=root;
   const url=new URL("/html-editor/index.html",location.origin);
   url.searchParams.set("root",root);
@@ -71,7 +72,7 @@ async function handle(child,action,args={}){
     case "workspace.list": return workspaces.listWorkspaces();
     case "workspace.create": {
       const root=cleanPath(args.root||activeRoot);
-      const entry=cleanPath(args.entry||"index.html").replace(/^\\//,"");
+      const entry=String(args.entry||"index.html").split("/").filter(Boolean).join("/");
       const files=fs.flatten(root).filter(x=>x.type==="file");
       const entryPath=cleanPath(root+"/"+entry);
       const entryRecord=await fs.readFile(entryPath);
@@ -79,7 +80,7 @@ async function handle(child,action,args={}){
       for(const file of files){
         if(file.path===entryPath)continue;
         const record=await fs.readFile(file.path);
-        const relative=file.path.slice(root.length).replace(/^\\//,"");
+        const relative=file.path.slice(root.length).split("/").filter(Boolean).join("/");
         await handle.fs.write(relative,record.content||new Uint8Array(),{mime:record.mime||"application/octet-stream"});
       }
       return {id:handle.id,root:handle.root,entry};
@@ -109,7 +110,8 @@ async function handle(child,action,args={}){
 }
 export function openHtmlEditor(options={}){
   const path=options.path||null;
-  const root=options.root||(path?cleanPath(path).replace(/\\/[^/]*$/,""):"/Sites/My Website");
+  const cleanEntry=path?cleanPath(path):null;
+  const root=options.root||(cleanEntry?cleanEntry.slice(0,cleanEntry.lastIndexOf("/"))||"/":"/Sites/My Website");
   if(!fs.exists(root))fs.mkdir(root,{parents:true}).catch(error=>console.warn("[HTML+] project folder init failed",error));
   showEditorFrame({...options,root});
   return true;

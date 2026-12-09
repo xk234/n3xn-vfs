@@ -75,7 +75,7 @@ function bind(){
  $("btn-add-drawing").onclick=insertSavedDrawing;
  $("btn-visual").onclick=()=>host.openVisual(state.activePath||state.entry);
  $("btn-check").onclick=checkPage;$("btn-meta").onclick=addMetadata;$("btn-export").onclick=exportProject;
- $("btn-image-edit").onclick=async()=>{const src=getValue().match(/<img[^>]+src=[\"']([^\"']+)/i)?.[1];if(!src){status("Select or add an image element first.");return;}const path=src.startsWith("/")?src:state.root.replace(/\/$/,"")+"/"+src.replace(/^\.\//,"");try{await editImage(path);}catch(e){status("Image edit failed: "+e.message);}};
+ $("btn-image-edit").onclick=async()=>{const src=getValue().match(/<img[^>]+src=[\"']([^\"']+)/i)?.[1];if(!src){status("Select or add an image element first.");return;}const path=resolvePath(state.activePath||state.entry,src);try{await editImage(path);}catch(e){status("Image edit failed: "+e.message);}};
  $("btn-import").onclick=()=>$("file-import-input").click();$("btn-import-folder").onclick=()=>$("folder-import-input").click();
  const importInputs=[$("file-import-input"),$("folder-import-input")];
  importInputs.forEach(input=>input.addEventListener("change",async()=>{const picked=[...(input.files||[])];if(!picked.length)return;try{for(const file of picked){const relative=file.webkitRelativePath||file.name;const rootPrefix=state.root.endsWith("/")?state.root.slice(0,-1):state.root;const path=rootPrefix+"/"+relative;await host.write(path,file,{mime:file.type||"application/octet-stream"});}await refreshFiles();renderFiles();status("Imported "+picked.length+" file(s) into the project.");}catch(error){status("Import failed: "+error.message);}finally{input.value="";}}));

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.51-beta — WorkSpaces connection diagnostics */
-const SHELL = "n3xn-shell-v4-0-51";
+/* n3xn VFS SW v4.0.52-beta — WorkSpaces connection diagnostics */
+const SHELL = "n3xn-shell-v4-0-52";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

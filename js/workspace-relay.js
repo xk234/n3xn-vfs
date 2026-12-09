@@ -20,6 +20,7 @@
   const output=panel.querySelector("pre");
   const format=entry=>Math.max(0,Number(entry.elapsed)||0).toString().padStart(5," ")+"ms ["+String(entry.level||"info").toUpperCase()+"] "+String(entry.stage||"event")+(entry.detail==null?"":"  "+(typeof entry.detail==="string"?entry.detail:JSON.stringify(entry.detail)));
   const append=entry=>{if(!entry)return;const line=doc.createElement("div");line.className=entry.level==="error"?"err":entry.level==="warn"?"warn":"";line.textContent=format(entry);output.appendChild(line);while(output.childNodes.length>500)output.removeChild(output.firstChild);output.scrollTop=output.scrollHeight;};
+  const record=entry=>{if(!entry)return;const item={...entry,elapsed:entry.elapsed??Math.max(0,Date.now()-(buffer[0]?.ts||Date.now()))};buffer.push(item);if(buffer.length>500)buffer.splice(0,buffer.length-500);append(item);};
   win.__n3xnWorkspaceLogRender=append;buffer.forEach(append);
   panel.addEventListener("click",async event=>{
     const action=event.target&&event.target.getAttribute("data-action");
@@ -38,11 +39,11 @@
     if(!activeFrame||event.source!==activeFrame.contentWindow)return;
     if(data.type==="N3XN_RUNTIME_METRICS"){try{opener.postMessage(data,"*");}catch(_){}return;}
     if(data.type==="N3XN_WORKSPACE_DIAGNOSTIC"){
-      append({ts:data.ts||Date.now(),elapsed:Date.now()-(buffer[0]?.ts||Date.now()),stage:data.stage,detail:data.detail,level:data.level||"info"});
+      record({ts:data.ts||Date.now(),stage:data.stage,detail:data.detail,level:data.level||"info"});
       try{opener.postMessage(data,"*");}catch(_){}return;
     }
     if(port&&data.type&&String(data.type).startsWith("N3XN_WORKSPACE_")){try{opener.postMessage(data,"*",[port]);}catch(_){try{port.postMessage({error:"Workspace relay unavailable."});}catch(__){}}}
   });
-  if(win.navigator.serviceWorker)win.navigator.serviceWorker.addEventListener("message",event=>{const data=event.data||{};if(data.type==="N3XN_WORKSPACE_DIAGNOSTIC")append({stage:data.stage,detail:data.detail,level:data.level||"info",elapsed:Date.now()-(buffer[0]?.ts||Date.now())});});
-  append({stage:"runtime.relay.ready",detail:{opener:!!opener,iframePresent:!!frame()},level:"info"});
+  if(win.navigator.serviceWorker)win.navigator.serviceWorker.addEventListener("message",event=>{const data=event.data||{};if(data.type==="N3XN_WORKSPACE_DIAGNOSTIC")record({ts:data.ts||Date.now(),stage:data.stage,detail:data.detail,level:data.level||"info"});});
+  record({stage:"runtime.relay.ready",detail:{opener:!!opener,iframePresent:!!frame()},level:"info"});
 })(window,document);

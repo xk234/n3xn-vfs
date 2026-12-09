@@ -94,6 +94,8 @@ function shuffleRoutePayloadV2(value) {
 }
 function unshuffleRoutePayload(value) {
   const raw = String(value || "");
+  const n3xnDecoded = n3xnUnshuffleRoutePayload(raw);
+  if (n3xnDecoded !== null) return n3xnDecoded;
   if (raw.startsWith("~n1")) {
     const shuffled = raw.slice(3);
     let base64 = "";
@@ -181,8 +183,8 @@ function installUrlShuffler(instance) {
     const base = hashAt < 0 ? route : route.slice(0, hashAt);
     const hash = hashAt < 0 ? "" : route.slice(hashAt);
     const payload = base.slice(PREFIX.length);
-    if (!payload || payload.startsWith("~n1") || payload.startsWith("~n2.")) return route;
-    return PREFIX + shuffleRoutePayload(payload) + hash;
+    if (!payload || payload.startsWith("~n1") || payload.startsWith("~n2.") || payload.startsWith("_n3")) return route;
+    return PREFIX + n3xnShuffleRoutePayload(payload) + hash;
   };
   instance.decodeUrl = function(input) {
     let raw = input instanceof URL ? input.href : String(input);

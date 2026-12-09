@@ -135,8 +135,14 @@ function loadN3xnMonaco(win, doc) {
   return win.__n3xnMonacoLoaderPromise;
 }
 const N3XN_VENDOR_BASE = (() => {
-  const scriptUrl = document.currentScript?.src ||
-    document.querySelector('script[src*="penguin-eruda.js"]')?.src || location.href;
+  const bootScript = document.currentScript ||
+    document.querySelector('script[data-n3xn-runtime-devtools],script[src*="penguin-eruda.js"]');
+  const explicitBase = bootScript?.dataset?.n3xnAssetBase ||
+    bootScript?.getAttribute?.("data-n3xn-asset-base");
+  if (explicitBase) {
+    try { return new URL(explicitBase, location.href).href.replace(/\/?$/, "/"); } catch (_) {}
+  }
+  const scriptUrl = bootScript?.src || location.href;
   try { return new URL("/", scriptUrl).href; }
   catch (_) { return location.origin && location.origin !== "null" ? location.origin + "/" : ""; }
 })();
@@ -997,6 +1003,10 @@ function installPenguinEruda(doc, openPanel = false) {
       const bundleUrl = window.URL.createObjectURL(new window.Blob([source], { type: "text/javascript" }));
       const script = doc.createElement("script");
       script.async = true;
+      const bootNonce = doc.querySelector('script[data-n3xn-runtime-devtools][nonce],script[data-n3xn-runtime-devtools][data-nonce]');
+      const inheritedNonce = bootNonce?.nonce || bootNonce?.getAttribute("data-nonce") ||
+        doc.querySelector("script[nonce]")?.nonce;
+      if (inheritedNonce) script.nonce = inheritedNonce;
       script.src = bundleUrl;
       const releaseBundleUrl = () => window.URL.revokeObjectURL(bundleUrl);
       script.onload = () => {

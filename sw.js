@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.24-beta — faster activation + resilient Monaco CDN */
-const SHELL = "n3xn-shell-v4-0-24";
+/* n3xn VFS SW v4.0.25-beta — shell-context Monaco loader + jQuery URL routing */
+const SHELL = "n3xn-shell-v4-0-25";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v3";
@@ -865,7 +865,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // JSZip remains separately managed; Eruda is served only from /eruda/.
-  if (url.href === JQUERY_BUNDLE_URL) {
+  if (JQUERY_BUNDLE_URLS.includes(url.href)) {
     event.respondWith(cacheThenNetwork(CDN_CACHE, req, url, true));
     return;
   }

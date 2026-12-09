@@ -9,6 +9,7 @@ The Scramjet runtime lives under `/scramjet/`. The single root n3xn service work
 - `bareworker.js`: uploaded PenguinProxy Bare-Mux worker.
 - `../scramjet.wasm.wasm`: uploaded WASM binary retained at the repository root; the runtime points to this exact asset.
 - `penguinproxy-sw.reference.js`: the uploaded PenguinProxy SW retained as reference, **not registered**.
+- `penguinproxy-script.reference.js`: the linked PenguinProxy browser/transport source retained as reference; n3xn uses its transport setup ideas with a separate UI.
 - `../sw.js`: n3xn's root service worker, which initializes Scramjet, owns proxy fetches, caches public responses, and keeps VFS/WorkSpaces routes available.
 
 ## Start the browser

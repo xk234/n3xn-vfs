@@ -17,7 +17,9 @@ function toHandle(path) { return HANDLE_PREFIX + String(path || ""); }
 function normalizePath(path) {
   const value = String(path || "").trim().replace(/\\/g, "/");
   if (!value) throw new Error("A VFS path is required.");
-  return value.startsWith("/") ? value : "/" + value;
+  const normalized = value.startsWith("/") ? value : "/" + value;
+  if (normalized.split("/").some((part) => part === "." || part === "..")) throw new Error("Relative path segments are not allowed in VFS paths.");
+  return normalized;
 }
 function guessName(path, fallback = "untitled.png") {
   return path ? String(path).replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() || fallback : fallback;
@@ -60,6 +62,26 @@ function showPaintError(win, message, error) {
   try { if (typeof win.show_error_message === "function") win.show_error_message(message, error); else console.error("[n3xn jspaint]", message, error); }
   catch (nested) { console.error("[n3xn jspaint]", message, error, nested); }
 }
+async function chooseVfsOpenPath() {
+  const picker = window.__n3xnVfsPicker;
+  if (typeof picker?.pickVfsPath === "function") return picker.pickVfsPath({ mode: "file", title: "Open image from n3xn VFS" });
+  const entered = window.prompt("Open image from n3xn VFS path:", "/images/");
+  return entered ? normalizePath(entered) : null;
+}
+async function chooseVfsSavePath(defaultName, defaultPath) {
+  const picker = window.__n3xnVfsPicker;
+  if (typeof picker?.pickVfsPath === "function") {
+    const dir = await picker.pickVfsPath({ mode: "dir", title: "Choose a folder in n3xn VFS" });
+    if (!dir) return null;
+    const name = window.prompt("Save image as:", defaultName || "untitled.png");
+    if (!name) return null;
+    const cleanName = String(name).trim().replace(/^\\/+/, "");
+    if (!cleanName || cleanName.split("/").some((part) => part === "." || part === "..")) throw new Error("Invalid file name.");
+    return normalizePath(dir === "/" ? "/" + cleanName : dir + "/" + cleanName);
+  }
+  const entered = window.prompt("Save image to n3xn VFS path:", defaultPath || "/images/" + (defaultName || "untitled.png"));
+  return entered ? normalizePath(entered) : null;
+}
 let hostEl = null, frameEl = null, onCloseCb = null;
 function ensureHost() {
   if (hostEl && document.body.contains(hostEl)) return hostEl;
@@ -97,9 +119,8 @@ function wireSystemHooks(win, session) {
   hooks.showSaveFileDialog = async ({ formats = [], defaultFileName, defaultPath, defaultFileFormatID, getBlob, savedCallbackUnreliable } = {}) => {
     try {
       const suggested = guessName(pathFromHandle(defaultPath) || session.path, defaultFileName || session.fileName || "untitled.png");
-      const entered = window.prompt("Save image to n3xn VFS path:", session.path || "/images/" + suggested);
-      if (!entered) return;
-      const path = normalizePath(entered);
+      const path = await chooseVfsSavePath(suggested, session.path || "/images/" + suggested);
+      if (!path) return;
       const format = formats.find((item) => item.formatID === defaultFileFormatID) || formats[0];
       if (typeof getBlob !== "function") throw new Error("JS Paint did not provide a blob encoder.");
       const blob = await getBlob(format?.formatID);
@@ -113,9 +134,9 @@ function wireSystemHooks(win, session) {
     } catch (error) { showPaintError(win, "Could not save the image.", error); }
   };
   hooks.showOpenFileDialog = async () => {
-    const entered = window.prompt("Open image from n3xn VFS path:", session.path || "/images/");
-    if (!entered) throw new DOMException("Open cancelled", "AbortError");
-    const path = normalizePath(entered);
+    const selectedPath = await chooseVfsOpenPath();
+    if (!selectedPath) throw new DOMException("Open cancelled", "AbortError");
+    const path = normalizePath(selectedPath);
     const blob = await vfsReadBlob(path);
     const file = new File([blob], guessName(path), { type: blob.type || "application/octet-stream" });
     session.path = path;

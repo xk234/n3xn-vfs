@@ -999,21 +999,21 @@ function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
   if (!contentType.includes("text/html")) return Promise.resolve(response);
   return response.clone().text().then(html => {
     if (!html || /data-n3xn-runtime-devtools=["']1["']/.test(html)) return response;
-    let out = String(html).replace(/^\\uFEFF/, "");
+    let out = String(html).replace(/^\uFEFF/, "");
     if (typeof out.toWellFormed === "function") out = out.toWellFormed();
-    if (!/<html(?:\\s[^>]*)?>/i.test(out)) {
+    if (!/<html(?:\s[^>]*)?>/i.test(out)) {
       out = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>" + out + "</body></html>";
-    } else if (!/<head(?:\\s[^>]*)?>/i.test(out)) {
-      out = out.replace(/<html(?:\\s[^>]*)?>/i, match => match + "<head><meta charset=\"utf-8\"></head>");
+    } else if (!/<head(?:\s[^>]*)?>/i.test(out)) {
+      out = out.replace(/<html(?:\s[^>]*)?>/i, match => match + "<head><meta charset=\"utf-8\"></head>");
     }
     const runtimeId = String(requestUrl || "scramjet") + "@" + Date.now().toString(36);
     const devtoolsUrl = new URL("/js/penguin-eruda.js", self.location.origin).href;
     const agentUrl = new URL("/js/runtime-agent.js", self.location.origin).href;
-    const tags = '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1"></script>\\n' +
+    const tags = '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1"></script>\n' +
       '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' +
-      encodeURIComponent(runtimeId) + '"></script>\\n';
-    if (/<\\/head>/i.test(out)) out = out.replace(/<\\/head>/i, tags + "</head>");
-    else out = out.replace(/<head(?:\\s[^>]*)?>/i, match => match + tags);
+      encodeURIComponent(runtimeId) + '"></script>\n';
+    if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
+    else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
     const headers = new Headers(response.headers);
     for (const name of ["Content-Length", "Content-Encoding", "Content-MD5", "ETag", "Content-Range", "Accept-Ranges"]) headers.delete(name);
     headers.set("X-N3XN-Eruda-Injected", "1");

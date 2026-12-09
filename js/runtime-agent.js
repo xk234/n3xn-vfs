@@ -12,6 +12,8 @@
   let paused=false,fps=0,frames=0,frameStart=win.performance.now(),lastFrame=0;
   let consoleAttached=false;
   const safe=(value,max=1200)=>String(value==null?"":value).slice(0,max);
+  const redactUrl=value=>{try{const url=new URL(String(value),win.location.href);url.username="";url.password="";for(const key of url.searchParams.keys())if(/token|key|auth|session|signature|sig|password|secret|credential/i.test(key))url.searchParams.set(key,"[redacted]");url.hash="";return safe(url.href,1200);}catch(_){return safe(value,1200);}};
+  const safeHeaders=headers=>{const out={};if(!headers||typeof headers!=="object")return out;for(const [name,value] of Object.entries(headers).slice(0,80))out[safe(name,100)]=/authorization|cookie|token|api[-_]?key|secret|password|credential/i.test(name)?"[redacted]":safe(value,500);return out;};
   const serialize=value=>{
     try{
       if(value instanceof Error)return safe(value.stack||value.message,1200);
@@ -22,7 +24,7 @@
   };
   const push=(type,detail)=>{events.push({time:Date.now(),type,detail});if(events.length>120)events.splice(0,events.length-120);};
   const classify=url=>{
-    const value=safe(url,1200),match=value.match(/^([a-z][a-z0-9+.-]*):/i),scheme=match?match[1].toLowerCase():"relative";
+    const value=redactUrl(url),match=value.match(/^([a-z][a-z0-9+.-]*):/i),scheme=match?match[1].toLowerCase():"relative";
     const kind=scheme==="wss"||scheme==="ws"?( /wisp/i.test(value)?"wisp-websocket":"websocket" ):scheme==="https"?"https":scheme==="http"?"http":scheme==="blob"?"blob":scheme==="file"?"file":scheme==="data"?"data":scheme;
     return{scheme,kind};
   };
@@ -46,7 +48,7 @@
     try{const observer=new win.PerformanceObserver(list=>list.getEntries().forEach(entry=>{try{callback(entry);}catch(_){}}));observer.observe({type,buffered:true});}catch(_){}
   }
   observe("resource",entry=>{
-    const url=safe(entry.name,1200),kind=classify(url);
+    const url=redactUrl(entry.name),kind=classify(url);
     const item={time:Date.now(),url,scheme:kind.scheme,kind:kind.kind,initiator:safe(entry.initiatorType,40),duration:Math.round(entry.duration*10)/10,transferSize:Number(entry.transferSize||0),encodedBodySize:Number(entry.encodedBodySize||0),decodedBodySize:Number(entry.decodedBodySize||0),responseStatus:Number(entry.responseStatus||0)};
     connections.push(item);if(connections.length>250)connections.splice(0,connections.length-250);
     if(entry.duration>1500)push("spike",{kind:"slow-resource",url,duration:item.duration+"ms"});
@@ -59,7 +61,7 @@
   win.addEventListener("unhandledrejection",event=>push("unhandled-rejection",serialize(event.reason)));
   win.addEventListener("securitypolicyviolation",event=>push("csp",{directive:safe(event.violatedDirective,200),blockedURI:safe(event.blockedURI,1000),file:safe(event.sourceFile,1000)}));
   win.addEventListener("n3xn-eruda-error",event=>push("eruda-error",safe(event.detail,500)));
-  win.addEventListener("n3xn-wisp-config",event=>{const endpoint=safe(event.detail&&event.detail.endpoint,1200);if(endpoint)push("wisp-config",{endpoint,kind:"wisp-websocket"});});
+  win.addEventListener("n3xn-wisp-config",event=>{const endpoint=redactUrl(event.detail&&event.detail.endpoint||"");if(endpoint)push("wisp-config",{endpoint,kind:"wisp-websocket"});});
   function attachEruda(){
     const eruda=win.eruda;if(!eruda||typeof eruda.get!=="function")return;
     try{
@@ -83,8 +85,8 @@
       if(!requests)return;
       for(const [requestId,request] of Object.entries(requests)){
         if(!request||typeof request!=="object")continue;
-        const url=safe(request.url,1200),kind=classify(url);
-        const item={time:Date.now(),url,scheme:kind.scheme,kind:kind.kind,method:safe(request.method||"GET",20),status:Number(request.status||0),type:safe(request.type,40),subType:safe(request.subType,60),size:Number(request.size||0),duration:Number(request.time||0),failed:!!request.hasErr,done:!!request.done,source:"eruda-network"};
+        const url=redactUrl(request.url),kind=classify(url);
+        const item={time:Date.now(),url,scheme:kind.scheme,kind:kind.kind,method:safe(request.method||"GET",20),status:Number(request.status||0),type:safe(request.type,40),subType:safe(request.subType,60),size:Number(request.size||0),duration:Number(request.time||0),failed:!!request.hasErr,done:!!request.done,requestHeaders:safeHeaders(request.reqHeaders),responseHeaders:safeHeaders(request.resHeaders),source:"eruda-network"};
         const signature=[item.status,item.size,item.duration,item.failed,item.done,item.type,item.subType].join("|");
         if(networkSeen.get(requestId)!==signature){
           networkSeen.set(requestId,signature);connections.push(item);
@@ -124,7 +126,7 @@
     }).then(result=>port.postMessage({result}),error=>port.postMessage({error:safe(error.message,500)})).finally(()=>port.close());
   });
   win.__n3xnRuntimeAgent={runtimeId,workspaceId,capabilities,snapshot,send,pause(){paused=true;},resume(){paused=false;send();}};
-  const workspaceConfig=win.n3xn&&win.n3xn.workspace&&win.n3xn.workspace.config;const wispEndpoint=workspaceConfig&&workspaceConfig.network&&workspaceConfig.network.wisp&&workspaceConfig.network.wisp.endpoint;if(wispEndpoint)push("wisp-config",{endpoint:safe(wispEndpoint,1200),kind:"wisp-websocket",enabled:!!workspaceConfig.network.wisp.enabled});
+  const workspaceConfig=win.n3xn&&win.n3xn.workspace&&win.n3xn.workspace.config;const wispEndpoint=workspaceConfig&&workspaceConfig.network&&workspaceConfig.network.wisp&&workspaceConfig.network.wisp.endpoint;if(wispEndpoint)push("wisp-config",{endpoint:redactUrl(wispEndpoint),kind:"wisp-websocket",enabled:!!workspaceConfig.network.wisp.enabled});
   push("runtime-ready",{runtimeId,workspaceId:workspaceId||null,protocol:win.location.protocol,capabilities:capabilities()});
   win.setInterval(send,1000);
   win.setInterval(()=>{attachEruda();pollErudaNetwork();},500);

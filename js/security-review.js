@@ -6,7 +6,7 @@ import * as fs from "./fs.js";
 
 const DISMISS_KEY = "n3xn.securityReview.dismissed.v1";
 const MAX_FILES = 250, MAX_FILE_CHARS = 1500000, MAX_TOTAL_CHARS = 8000000;
-const TEXT_EXT = /\.(?:html?|xhtml|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|json|xml|wasm|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go|sql)$/i;
+const TEXT_EXT = /\.(?:html?|xhtml|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|json|xml|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go|sql)$/i;
 const RULES = [
   {id:"ip-endpoint",severity:"high",title:"Explicit IP / geolocation lookup",re:/(?:api\.ipify\.org|ipinfo\.io|ip-api\.com|ipwho\.is|icanhazip\.com|ifconfig\.me|checkip\.amazonaws\.com|ipgeolocation|geoip|geolocation)/ig,why:"References a service commonly used to obtain an IP address or location. A request can reveal the user's public IP to that service."},
   {id:"network",severity:"info",title:"Network request / remote resource",re:/(?:\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\s*\(|\bEventSource\s*\(|\bsendBeacon\s*\(|\.src\s*=|\bimport\s*\(|\bhttps?:\/\/|\burl\s*\()/ig,why:"Network access can expose the user's public IP, request timing, headers, and connection metadata. This is common functionality, not proof of malicious intent."},
@@ -32,6 +32,7 @@ function rank(value){return value==="high"?3:value==="medium"?2:value==="info"?1
 export function scanSource(source,path="source"){
   const text=String(source??""),findings=[];
   for(const rule of RULES){
+    if(rule.id==="python-danger"&&!/\\.(?:py|pyw)$/i.test(path))continue;
     rule.re.lastIndex=0;let match,count=0;
     while((match=rule.re.exec(text))&&count<30){
       const line=lineAt(text,match.index),key=rule.id+":"+path+":"+line;

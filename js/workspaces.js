@@ -126,7 +126,7 @@ function validateHeaders(headers, label, errors) {
   for (const [name, value] of Object.entries(headers)) {
     if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name)) errors.push(label + " contains an invalid header name: " + name);
     if (typeof value !== "string" && typeof value !== "number") errors.push(label + "." + name + " must be a string or number.");
-    if (/^(host|content-length|connection|transfer-encoding|upgrade|sec-|proxy-|cookie2?|origin|referer|accept-encoding|set-cookie2?)$/i.test(name)) {
+    if (/^(host|content-length|connection|transfer-encoding|upgrade|origin|referer|cookie2?|accept-encoding|accept-charset|access-control-request-headers|access-control-request-method|date|dnt|expect|keep-alive|permissions-policy|te|trailer|via|set-cookie2?|sec-.*|proxy-.*)$/i.test(name)) {
       errors.push(label + "." + name + " is browser-controlled and cannot be overridden by page JavaScript.");
     }
   }

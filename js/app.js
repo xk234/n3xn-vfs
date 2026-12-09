@@ -33,8 +33,6 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
     try {
       popup.document.open();
       const assetUrl = path => new URL("../" + path, import.meta.url).href;
-      const managerRuntimeId = "workspaces-manager@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
-      window.__n3xnRuntimeMonitor?.registerStandaloneTarget("WorkSpaces manager", popup);
       popup.document.write(`<!doctype html>
 <html lang="en">
 <head>
@@ -69,7 +67,6 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
   </style>
   <script src="${assetUrl("js/runtime-monitor.js")}"></script>
   <script src="${assetUrl("js/penguin-eruda.js")}"></script>
-  <script src="${assetUrl("js/runtime-agent.js")}" data-n3xn-runtime-agent="1" data-runtime-id="${managerRuntimeId}"></script>
 </head>
 <body>
   <main>

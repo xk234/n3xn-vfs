@@ -1020,6 +1020,25 @@ function installPenguinEruda(doc, openPanel = false) {
       }
       parent.appendChild(script);
     }).catch((error) => {
+      // Opaque srcdoc sandboxes have origin "null", so a CORS fetch may be
+      // rejected even though a classic script resource is permitted.
+      if (win.location && win.location.origin === "null") {
+        const fallback = doc.createElement("script");
+        fallback.async = true;
+        fallback.dataset.n3xnErudaBundleFallback = "1";
+        fallback.src = new URL("eruda/eruda.js", N3XN_VENDOR_BASE).href;
+        fallback.onload = () => {
+          win.__penguinErudaLoading = false;
+          initializeErudaHidden();
+        };
+        fallback.onerror = () => {
+          win.__penguinErudaLoading = false;
+          if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.restoreToNative();
+          console.warn("[Penguin Pop Out] Eruda script fallback failed:", fallback.src);
+        };
+        (doc.head || doc.documentElement).appendChild(fallback);
+        return;
+      }
       win.__penguinErudaLoading = false;
       if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.restoreToNative();
       console.warn("[Penguin Pop Out] Could not load Eruda bundle:", error);

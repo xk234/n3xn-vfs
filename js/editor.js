@@ -185,7 +185,10 @@ export function initEditor() {
       });
     }
 
-    // Register Monaco 0.52 built-in language IDs; tokenizers load lazily on first use.\n    await installMonacoBasicLanguages();\n\n    // Load Monaco Settings BEFORE editor creation. This removes the first-paint
+    // Register Monaco 0.52 built-in language IDs; tokenizers load lazily on first use.
+    await installMonacoBasicLanguages();
+
+    // Load Monaco Settings BEFORE editor creation. This removes the first-paint
     // mismatch where the editor briefly used n3xn-dark and Settings replaced it later.
     const monacoSettings = await import("./monaco-settings.js");
     monacoSettings.defineExtraThemes();
@@ -599,7 +602,11 @@ function detectLanguage(path) {
   // built-in nmath/nexc before plaintext fallback (custom loader also registers these)
   if (lower.endsWith(".nmath")) return "nmath";
   if (lower.endsWith(".nexc")) return "nexc";
-  try {\n    const builtin = window.__n3xnResolveBuiltinLanguage?.(path);\n    if (builtin) return builtin;\n  } catch (_) {}\n    const ext = lower.includes(".") ? lower.split(".").pop() : "";
+  try {
+    const builtin = window.__n3xnResolveBuiltinLanguage?.(path);
+    if (builtin) return builtin;
+  } catch (_) {}
+  const ext = lower.includes(".") ? lower.split(".").pop() : "";
   const map = {
     js: "javascript",
     mjs: "javascript",

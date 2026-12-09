@@ -34,7 +34,7 @@ export function installWorkspaceLauncher() {
       #n3xn-workspaces-overlay .ws-status.error{color:var(--error,#fb7185)}
       #n3xn-workspaces-overlay .ws-log{height:190px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#05080d;color:#b9f6d2;border:1px solid var(--border,#293449);border-radius:7px;padding:10px;font:11px/1.5 ui-monospace,monospace;user-select:text}
       #n3xn-workspaces-overlay .ws-runtime{flex:1;min-height:0;display:none}
-      #n3xn-workspaces-overlay .ws-runtime.active{display:block}
+      #n3xn-workspaces-overlay .ws-runtime.active{display:block;position:relative}
       #n3xn-workspaces-overlay .ws-runtime iframe{display:block;width:100%;height:100%;border:0;background:white}
       #n3xn-workspaces-overlay .ws-picker[hidden]{display:none}
       @media(max-width:560px){#n3xn-workspaces-overlay .ws-create{grid-template-columns:1fr}#n3xn-workspaces-overlay .ws-log{height:150px}}

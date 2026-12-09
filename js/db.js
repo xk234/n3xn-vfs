@@ -4,6 +4,7 @@
 
 import { encrypt, decrypt, deriveKey, toBase64, fromBase64, hashPassword, verifyPassword } from "./crypto.js";
 import { compressForStorage, decompressFromStorage, getCompressionLevel } from "./compress.js";
+import { decodeText, detectTextEncoding } from "./encoding.js";
 
 const DB_NAME = "n3xn_vfs_v2";
 const DB_VERSION = 1;
@@ -566,10 +567,13 @@ export async function getFile(path) {
       ? fromBase64(records.data)
       : await readEncryptedFromOPFS(path);
     const plain = await decryptEncryptedPayload(encrypted, currentPassword);
+    const detected = detectTextEncoding(plain, records.encoding);
     return {
       ...records,
+      encoding: records.encoding || detected.encoding,
+      bom: records.bom ?? detected.bom,
       content: plain,
-      text: () => new TextDecoder().decode(plain),
+      text: (encoding) => decodeText(plain, encoding || records.encoding || detected.encoding),
     };
   } catch (error) {
     throw new Error("Decryption/read failed — file is missing, corrupted, or the password is invalid: " + (error.message || error));

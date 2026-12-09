@@ -124,7 +124,7 @@ export function reviewFiles(files,options={}){return showReview(scanFiles(files)
 export function reviewSource(source,path,options={}){return reviewFiles([{path,content:source}],options);}
 export function isReviewableFile(path, mode) {
   if (["html","html-window","js","python","py","lua","c","cpp","rust","go","react","jsx","tsx","n3-site","n3site","kaboom","phaser","pixi","three","matter","p5","game","blob-open"].includes(String(mode || "").toLowerCase())) return true;
-  return /\\.(?:html?|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|wasm|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go)$/i.test(String(path || ""));
+  return /\.(?:html?|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|wasm|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go)$/i.test(String(path || ""));
 }
 export async function reviewWorkspace(root,options={}){return reviewFiles(await collectWorkspaceFiles(root,options),options);}
 

@@ -1,6 +1,6 @@
 # Complete local Monaco Editor distribution
 
-n3xn vendors the official **Monaco Editor 0.52.0** npm distribution locally. There is no Monaco CDN fallback.
+n3xn targets the official **Monaco Editor 0.52.0** npm distribution. While the full package waits for upload, the service worker uses a cache-first same-origin `/monaco/` route with a pinned jsDelivr fallback. Eruda remains fully local under `/eruda/` and never falls back to a CDN.
 
 ## Upload the complete package
 
@@ -35,11 +35,11 @@ The existing n3xn loader uses:
 - `/monaco/vs/editor/editor.main.js`
 - `/monaco/vs/base/worker/workerMain.js`
 
-Worker URLs are bootstrapped from the same-origin `/monaco/` root. Keep the minified `vs/` tree at exactly this path; do not nest it under another `min/` directory. The editor registers all 89 language IDs from `/monaco/languages.json` and loads each AMD tokenizer/configuration module lazily when a file using that language is opened. The additional dev, ESM, and source-map distributions are preserved for future use and are not downloaded by the editor unless requested.
+Worker URLs are bootstrapped from the same-origin `/monaco/` root. Keep the minified `vs/` tree at exactly this path; do not nest it under another `min/` directory. The editor registers all 89 language IDs from the committed `/monaco/languages.json` registry, generated from Monaco 0.52.0's upstream ESM language contributions, and loads each AMD tokenizer/configuration module lazily when a file using that language is opened. The additional dev, ESM, and source-map distributions are preserved for future use and are not downloaded by the editor unless requested.
 
 ## Offline behavior and Chromebook memory
 
-The service worker routes all `/monaco/` requests through its local-vendor cache. It warms only the small set of core runtime files during installation, then caches additional language modules, workers, fonts, CSS, and other package files as they are requested. It intentionally does **not** eagerly load the full 94 MB unpacked package into cache at install time; this avoids a large first-install memory/network spike on low-memory Chromebooks. Once a file has been successfully cached, it can be served offline.
+The service worker routes all `/monaco/` requests through a persistent cache-first proxy. It first checks the cache, then prefers a same-origin file if one has been uploaded, and otherwise fetches the exact matching file from `https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/`. The response is stored under the same-origin `/monaco/` URL, so AMD modules and workers continue to use stable same-origin paths. The small core runtime set is warmed during service-worker installation; language tokenizers, workers, themes, CSS, fonts, and other assets are cached lazily when requested. It does **not** eagerly download the full 94 MB package. After each asset has been fetched once successfully, it is available offline. If an asset has not yet been fetched and the device is offline, that first request cannot be fulfilled.
 
 ## Package provenance and license
 
@@ -49,3 +49,10 @@ The service worker routes all `/monaco/` requests through its local-vendor cache
 - npm archive: https://registry.npmjs.org/monaco-editor/-/monaco-editor-0.52.0.tgz
 
 Keep the upstream MIT license and third-party notices with the vendored package.
+
+
+## Temporary CDN-backed runtime
+
+Until the full npm archive is uploaded, the `/monaco/` path is a same-origin virtual vendor tree backed by jsDelivr. The service worker pins the source to Monaco 0.52.0 and caches successful responses under their local `/monaco/` request URLs. It prefers actual repository files before using the CDN, so the later full upload can be deployed without changing the editor loader. The service worker cache is versioned separately from the app shell; a future transition to a fully local package can invalidate the CDN-backed entries by bumping the vendor cache name.
+
+Eruda is independent: `/eruda/eruda.js` and `/eruda/n3xn-eruda.css` are served only from the repository and its local cache.

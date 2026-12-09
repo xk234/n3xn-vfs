@@ -1,11 +1,12 @@
 
-/* n3xn VFS SW v4.0.19-beta — adaptive OPFS + Scramjet offline resource replay */
-const SHELL = "n3xn-shell-v4-0-19";
+/* n3xn VFS SW v4.0.20-beta — cache-first Monaco CDN bootstrap + adaptive OPFS/Scramjet */
+const SHELL = "n3xn-shell-v4-0-20";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
-const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v1";
+const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v2";
 const ERUDA_PREFIX = "/eruda/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
+const MONACO_CDN_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/";
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
 const SCRAMJET_CACHE = "n3xn-scramjet-offline-v1";
 const SCRAMJET_PREFIX = new URL("./__n3xn_scramjet__/", self.location.href).pathname;
@@ -93,6 +94,7 @@ const SHELL_URLS = [
   "./n3xn-ai.html",
   "./n3xn-chat.html",
   "./manifest.webmanifest",
+  "./monaco/languages.json",
   "./n3xn-lang-highlights.js",
   "./css/theme.css",
   "./css/app.css",
@@ -158,7 +160,6 @@ const MONACO_CORE = [
   "vs/loader.js",
   "vs/editor/editor.main.js",
   "vs/editor/editor.main.css",
-  "vs/editor/editor.main.nls.js",
   "vs/base/worker/workerMain.js",
   "vs/language/html/htmlWorker.js",
   "vs/language/css/cssWorker.js",
@@ -168,8 +169,7 @@ const MONACO_CORE = [
   "vs/basic-languages/javascript/javascript.js",
   "vs/basic-languages/typescript/typescript.js",
   "vs/basic-languages/html/html.js",
-  "vs/basic-languages/css/css.js",
-  "vs/basic-languages/json/json.js"
+  "vs/basic-languages/css/css.js"
 ];
 
 const PYODIDE_CORE = [
@@ -325,14 +325,34 @@ async function putBoth(cache, localUrl, remoteUrl, buf, contentType) {
 
 async function warmMonaco() {
   const cache = await caches.open(LOCAL_VENDOR_CACHE);
-  await Promise.all(MONACO_CORE.map(async (rel) => {
+  const results = await Promise.all(MONACO_CORE.map(async (rel) => {
     const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel;
     try {
-      if (await cache.match(localUrl)) return;
-      const res = await fetch(localUrl);
-      if (res.ok) await cache.put(localUrl, res.clone());
-    } catch (_) {}
+      if (await cache.match(localUrl)) return true;
+      let response = null;
+      try {
+        const local = await fetch(localUrl, { cache: "no-cache" });
+        const localType = (local.headers.get("Content-Type") || "").toLowerCase();
+        if (local.ok && !localType.includes("text/html")) response = local;
+      } catch (_) {}
+      if (!response && rel !== "languages.json") {
+        const remote = await fetch(MONACO_CDN_BASE + rel, {
+          mode: "cors", credentials: "omit", redirect: "follow"
+        });
+        const remoteType = (remote.headers.get("Content-Type") || "").toLowerCase();
+        if (remote.ok && !remoteType.includes("text/html")) response = remote;
+      }
+      if (!response) throw new Error("asset unavailable");
+      await cache.put(localUrl, response.clone());
+      return true;
+    } catch (error) {
+      console.warn("[n3xn sw] Monaco core asset not warmed:", rel, error);
+      return false;
+    }
   }));
+  const ready = results.filter(Boolean).length;
+  console.info("[n3xn sw] Monaco core warm:", ready + "/" + MONACO_CORE.length);
+  return ready;
 }
 
 
@@ -781,12 +801,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.origin === self.location.origin && url.pathname.startsWith(MONACO_LOCAL_PREFIX)) {
-    event.respondWith(localVendorProxy(req, url, MONACO_LOCAL_PREFIX, LOCAL_VENDOR_CACHE, "Monaco"));
+    const rel = url.pathname.slice(MONACO_LOCAL_PREFIX.length);
+    event.respondWith(monacoAssetProxy(req, url, rel));
     return;
   }
 
-  // Compatibility route for old cached /__monaco__/ URLs, redirected internally
-  // to the repository-local /monaco/ tree without any CDN fallback.
+  // Compatibility route for old cached /__monaco__/ URLs; it now resolves through
+  // the same cache-first, pinned-CDN fallback as the canonical /monaco/ path.
   if (url.origin === self.location.origin && url.pathname.startsWith(PREFIX)) {
     event.respondWith(monacoProxy(req, url));
     return;
@@ -960,13 +981,51 @@ async function localVendorProxy(req, url, prefix, cacheName, label) {
   }
 }
 
+async function monacoAssetProxy(req, url, rel) {
+  const cache = await caches.open(LOCAL_VENDOR_CACHE);
+  const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel + url.search;
+  const hit = await cache.match(localUrl);
+  if (hit) return hit;
+  try {
+    let response = null;
+    try {
+      const local = await fetch(req, { cache: "no-cache" });
+      const localType = (local.headers.get("Content-Type") || "").toLowerCase();
+      if (local.ok && !localType.includes("text/html")) response = local;
+    } catch (_) {}
+    if (!response && rel !== "languages.json") {
+      const remote = MONACO_CDN_BASE + rel + url.search;
+      const cdn = await fetch(remote, {
+        mode: "cors", credentials: "omit", redirect: "follow"
+      });
+      const type = (cdn.headers.get("Content-Type") || "").toLowerCase();
+      if (cdn.ok && !type.includes("text/html")) response = cdn;
+      else if (!cdn.ok) return cdn;
+    }
+    if (!response) {
+      return new Response("Monaco asset unavailable: " + rel, {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Monaco-Miss": "1" }
+      });
+    }
+    await cache.put(localUrl, response.clone());
+    return response;
+  } catch (error) {
+    console.warn("[n3xn sw] Monaco cache/CDN miss:", rel, error);
+    return new Response("Monaco asset is not cached and the CDN is unreachable: " + rel, {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Monaco-Miss": "1" }
+    });
+  }
+}
+
 async function monacoProxy(req, url) {
   let rel = url.pathname.slice(PREFIX.length);
   const legacyPrefix = "npm/monaco-editor@0.52.0/min/";
   if (rel.startsWith(legacyPrefix)) rel = rel.slice(legacyPrefix.length);
   const localUrl = new URL(MONACO_LOCAL_PREFIX + rel + url.search, self.location.origin);
   const localRequest = new Request(localUrl.href, req);
-  return localVendorProxy(localRequest, localUrl, MONACO_LOCAL_PREFIX, LOCAL_VENDOR_CACHE, "Monaco");
+  return monacoAssetProxy(localRequest, localUrl, rel);
 }
 
 async function pyodideProxy(req, url) {

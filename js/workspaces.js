@@ -649,7 +649,7 @@ export function installWorkspaceVfsBridge() {
         if (!controller) throw new Error("N3XN service worker is not controlling the shell.");
         result = await new Promise((resolve,reject)=>{ const channel = new MessageChannel(); const timer=setTimeout(()=>{channel.port1.close();reject(new Error("Workspace SW action timed out."));},10000); channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();e.data&&e.data.error?reject(new Error(e.data.error)):resolve(e.data&&e.data.result);}; controller.postMessage({type:"N3XN_WORKSPACE_ACTION",workspaceId:allowedId,token:workspaceSwToken,action:String(data.action),data:{...(data.data||{}),namespace:cfg.storage.namespace||allowedId}},[channel.port2]); });
       }
-      else if (data.method === "fs.list") result = fs.ls(workspacePath(allowedId, safeWorkspacePath(data.path || "", "read")));
+      else if (data.method === "fs.list") result = fs.ls(workspacePath(allowedId, safeWorkspacePath(data.path || "", "read"))).filter(item => item.name !== ".n3xn");
       else if (data.method === "fs.exists") result = fs.exists(workspacePath(allowedId, safeWorkspacePath(data.path || "", "read")));
       else if (data.method === "fs.remove") { const relative = safeWorkspacePath(data.path || "", "delete"); await fs.removeRecursive(workspacePath(allowedId, relative)); result = true; }
       else if (data.method === "fs.write") {

@@ -690,7 +690,10 @@ async function workspaceVfsResponse(event, url) {
     const timer = setTimeout(() => { channel.port1.close(); reject(new Error("VFS bridge timeout")); }, 12000);
     channel.port1.onmessage = message => { clearTimeout(timer); channel.port1.close(); resolve(message.data || {}); };
   });
-  client.postMessage({ type: "N3XN_WORKSPACE_READ", workspaceId, path: relativePath || "index.html", method: event.request.method }, [channel.port2]);
+  const method = event.request.method;
+  const requestBody = (method === "PUT" || method === "POST") ? await event.request.arrayBuffer() : null;
+  const message = { type: "N3XN_WORKSPACE_READ", workspaceId, path: relativePath || "index.html", method, contentType: event.request.headers.get("Content-Type") || "", body: requestBody };
+  client.postMessage(message, requestBody ? [channel.port2, requestBody] : [channel.port2]);
   try {
     const result = await answer;
     if (!result.ok) return new Response(result.error || "Workspace file not found", { status: result.status || 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Workspace": workspaceId } });

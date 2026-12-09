@@ -8,7 +8,7 @@ const BARE_MUX_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1
 const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs";
 const BASE = new URL("../scramjet/", import.meta.url);
 const PREFIX = new URL("proxy/", BASE).pathname;
-const WASM_URL = new URL("scramjet.wasm.wasm", BASE).href;
+const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
 const WISP_KEY = "n3xn_scramjet_wisp";
 const BUILTIN_WISPS = [
   "wss://wisp.mercurywork.shop/",

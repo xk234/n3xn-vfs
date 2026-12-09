@@ -380,6 +380,20 @@ function createWorkspaceHandle(id, config) {
     async list(path = "") { return rpc("N3XN_WORKSPACE_API", {method:"fs.list",path}); },
     async exists(path) { return rpc("N3XN_WORKSPACE_API",{method:"fs.exists",path}); }
   };
+  const networkApi = {
+    fetch(url, init = {}) {
+      const target = new URL(String(url), base);
+      const corsMode = config.network && config.network.cors && config.network.cors.mode || "native";
+      if (corsMode === "same-origin" && target.origin !== location.origin) return Promise.reject(new Error("Workspace CORS policy allows same-origin requests only."));
+      if (corsMode === "disabled") return Promise.reject(new Error("Workspace network access is disabled by config."));
+      if (corsMode === "n3xn-proxy") return Promise.reject(new Error("Proxy-mediated fetch is not yet available for this request type; use n3xn.proxy.open() for proxied browsing."));
+      const request = config.network && config.network.request || {};
+      const headers = new Headers(request.headers || {});
+      new Headers(init.headers || {}).forEach((value,key)=>headers.set(key,value));
+      (request.removeHeaders || []).forEach(name=>headers.delete(name));
+      return fetch(target.href,{...init,headers,credentials:init.credentials || request.credentials || "same-origin"});
+    }
+  };
   const storage = {
     get(key) { return rpc("N3XN_WORKSPACE_API",{method:"storage.get",key}); },
     set(key,value) { return rpc("N3XN_WORKSPACE_API",{method:"storage.set",key,value}); },
@@ -396,7 +410,7 @@ function createWorkspaceHandle(id, config) {
     action(name,data={}) { if(!config.serviceWorker || !config.serviceWorker.enabled) return Promise.reject(new Error("Workspace SW API disabled.")); return rpc("N3XN_WORKSPACE_API",{method:"serviceWorker.action",action:name,data}); }
   };
   window.n3xn = window.n3xn || {};
-  Object.assign(window.n3xn,{app:config.app,workspace:{id,config,root:base},fs:fsApi,storage,python,network:{fetch:apiFetch},proxy,wisp:{set:endpoint=>proxy.setWisp(endpoint),status:()=>proxy.status()},serviceWorker,cache:{prefetch:urls=>serviceWorker.action("cache.prefetch",{urls:Array.isArray(urls)?urls:[urls]}),keys:()=>serviceWorker.action("cache.keys"),clear:()=>serviceWorker.action("cache.clear")}});
+  Object.assign(window.n3xn,{app:config.app,workspace:{id,config,root:base},fs:fsApi,storage,python,network:networkApi,proxy,wisp:{set:endpoint=>proxy.setWisp(endpoint),status:()=>proxy.status()},serviceWorker,cache:{prefetch:urls=>serviceWorker.action("cache.prefetch",{urls:Array.isArray(urls)?urls:[urls]}),keys:()=>serviceWorker.action("cache.keys"),clear:()=>serviceWorker.action("cache.clear")}});
 })();
 </script>`;
       const html = /<head(?:\s[^>]*)?>/i.test(source)

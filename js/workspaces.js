@@ -556,6 +556,10 @@ export function installWorkspaceVfsBridge() {
   const registerWorkspaceSwHost = () => {
     const controller = navigator.serviceWorker.controller;
     if (controller) controller.postMessage({ type:"N3XN_WORKSPACE_AUTH", token:workspaceSwToken });
+    else navigator.serviceWorker.ready.then(registration => {
+      const active = registration.active;
+      if (active) active.postMessage({ type:"N3XN_WORKSPACE_AUTH", token:workspaceSwToken });
+    }).catch(() => {});
   };
   registerWorkspaceSwHost();
   navigator.serviceWorker.addEventListener("controllerchange", registerWorkspaceSwHost);

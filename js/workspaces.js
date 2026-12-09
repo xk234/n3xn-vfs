@@ -332,7 +332,7 @@ function createWorkspaceHandle(id, config) {
     }
   };
   const cache = {
-    async prefetch(urls) { assertApi("cache"); const prefix = "/__n3xn__/workspace/" + encodeURIComponent(id) + "/"; const list = (Array.isArray(urls) ? urls : [urls]).map(value => new URL(String(value).replace(/^\\/+/, ""), location.origin + prefix).href); return serviceWorker.action("cache.prefetch", { namespace: id, urls: list }); },
+    async prefetch(urls) { assertApi("cache"); const prefix = "/__n3xn__/workspace/" + encodeURIComponent(id) + "/"; const list = (Array.isArray(urls) ? urls : [urls]).map(value => { const relative = String(value); return new URL(relative.startsWith("/") ? relative.slice(1) : relative, location.origin + prefix).href; }); return serviceWorker.action("cache.prefetch", { namespace: id, urls: list }); },
     async keys() { assertApi("cache"); return serviceWorker.action("cache.keys", { namespace: config.storage.namespace }); },
     async clear() { assertApi("cache"); return serviceWorker.action("cache.clear", { namespace: config.storage.namespace }); }
   };

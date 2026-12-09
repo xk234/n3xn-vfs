@@ -6,7 +6,7 @@ import * as fs from "./fs.js";
 
 const DISMISS_KEY = "n3xn.securityReview.dismissed.v1";
 const MAX_FILES = 250, MAX_FILE_CHARS = 1500000, MAX_TOTAL_CHARS = 8000000;
-const TEXT_EXT = /\.(?:html?|xhtml|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|json|xml|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go|sql)$/i;
+const TEXT_EXT = /\.(?:html?|xhtml|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|json|xml|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go|sql|scm)$/i;
 const RULES = [
   {id:"ip-endpoint",severity:"high",title:"Explicit IP lookup endpoint",re:/(?:api\d*\.ipify\.org|ipinfo\.io|ip-api\.com|ipwho\.is|icanhazip\.com|ifconfig\.me|checkip\.amazonaws\.com|ipgeolocation|ipapi\.co|ident\.me|seeip\.org)/ig,why:"References a service commonly used to obtain the user's public IP address. A request can reveal that IP and connection metadata to the service."},
   {id:"network",severity:"info",title:"Network request / remote resource",re:/(?:\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\s*\(|\bEventSource\s*\(|\bsendBeacon\s*\(|\.src\s*=|\bimport\s*\(|\bhttps?:\/\/|\burl\s*\()/ig,why:"Network access can expose the user's public IP, request timing, headers, and connection metadata. This is common functionality, not proof of malicious intent."},
@@ -124,7 +124,7 @@ export function reviewFiles(files,options={}){return showReview(scanFiles(files)
 export function reviewSource(source,path,options={}){return reviewFiles([{path,content:source}],options);}
 export function isReviewableFile(path, mode) {
   if (["html","html-window","js","python","py","lua","c","cpp","rust","go","react","jsx","tsx","n3-site","n3site","kaboom","phaser","pixi","three","matter","p5","game","blob-open"].includes(String(mode || "").toLowerCase())) return true;
-  return /\.(?:html?|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|wasm|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go)$/i.test(String(path || ""));
+  return /\.(?:html?|svg|js|mjs|cjs|jsx|ts|tsx|py|pyw|sh|bash|zsh|bat|cmd|ps1|css|wasm|lua|rb|php|java|c|cc|cpp|h|hpp|rs|go|scm)$/i.test(String(path || ""));
 }
 export async function reviewWorkspace(root,options={}){return reviewFiles(await collectWorkspaceFiles(root,options),options);}
 
@@ -181,7 +181,7 @@ function showReview(report,options={}){
     if(report.findings.length){
       for(const finding of report.findings.slice(0,150)){
         const item=el("article","n3xn-security-finding"),top=el("div","n3xn-security-finding-top");
-        top.append(el("strong","",finding.title),el("span","n3xn-security-badge",finding.severity.toUpperCase()));
+        const badge=el("span","n3xn-security-badge",finding.severity.toUpperCase());badge.dataset.level=finding.severity;top.append(el("strong","",finding.title),badge);
         item.append(top,el("code","n3xn-security-location",finding.path+":"+finding.line),el("p","",finding.explanation),el("code","n3xn-security-sample",finding.sample));results.append(item);
       }
       if(report.findings.length>150)results.append(el("p","","Showing 150 of "+report.findings.length+" indicators."));

@@ -94,3 +94,11 @@ The service worker also warms Eruda and JSZip independently of optional CDN sett
 - Web pages cannot extend ChromeOS/Chrome's native context menu. The custom menu applies only inside Eruda; the browser's normal context menu remains available elsewhere.
 - Global text selection and Monaco selection now use n3xn's red CRT accent.
 - Vendor files retain their upstream licenses and notices. The actual Eruda bundle and complete Monaco `vs/` tree are intentionally left for manual vendor upload; the directory READMEs describe exact destinations.
+
+
+## Top-level proxied-page shell and URL route codec (4.0.73-beta)
+
+- Scramjet HTML responses receive a lightweight bootstrap for the existing PenguinProxy-style blob/iframe shell. It activates only when the proxied HTML is a top-level HTTPS document; pages already inside an iframe are left alone, preventing recursive wrappers in the Scramjet browser and VFS previews.
+- The shell keeps the original proxied URL in its inner frame and uses the same cloak implementation as the VFS installed-app shell. This is a presentation/framing layer, not encryption, anonymity, or a way to override browser/device security policy.
+- New proxy route payloads use the versioned `~n2` codec: a fresh nonce per encode, byte-level stream scrambling, deterministic Fisher–Yates position shuffling, four reversible alphabet-transform rounds, and an FNV-1a corruption check. The service worker and browser controller share matching synchronous logic so request routing can decode before Scramjet handles the request.
+- Existing `~n1` URLs remain readable for backward compatibility. The checksum detects accidental corruption; the codec is obfuscation, not cryptographic confidentiality or authentication.

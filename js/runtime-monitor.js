@@ -57,9 +57,7 @@ const runButton=win.document.createElement("button");runButton.textContent="Run 
 const callButton=win.document.createElement("button");callButton.textContent="Call function";callButton.onclick=()=>{let request;try{request=JSON.parse(commandInput.value);}catch(_){commandOutput.textContent='Use JSON: {"path":"myFunction","args":[]}';return;}runCommand("call",request);};
 commandButtons.append(runButton,callButton);
 commandBox.append(commandInput,commandButtons);
-panel.append(style,bar,summary,commandBox,commandOutput,output);
-root.appendChild(panel);
-const refresh=win.document.createElement("div");summary.className="n3xn-rt-summary";output=win.document.createElement("pre");panel.append(style,bar,summary,output);root.appendChild(panel);const refresh=()=>{const current=select.value;while(select.options.length>1)select.remove(1);workspaceList().forEach(w=>select.add(new Option("Runtime: "+w.id,w.id)));select.value=current;};refresh();render();this._n3xnTimer=win.setInterval(refresh,2000);},show(){render();},hide(){}});}catch(e){push("monitor-tool-error",str(e.message));}}
+summary=win.document.createElement("div");summary.className="n3xn-rt-summary";output=win.document.createElement("pre");panel.append(style,bar,summary,commandBox,commandOutput,output);root.appendChild(panel);const refresh=()=>{const current=select.value;while(select.options.length>1)select.remove(1);workspaceList().forEach(w=>select.add(new Option("Runtime: "+w.id,w.id)));select.value=current;};refresh();render();this._n3xnTimer=win.setInterval(refresh,2000);},show(){render();},hide(){}});}catch(e){push("monitor-tool-error",str(e.message));}}
 const api={push,ingestWorkspace,workspaceList,registerStandaloneTarget,controlWorkspace,snapshot,clear,installTool,setPaused(v){paused=!!v;},get paused(){return paused;}};
 win.__n3xnRuntimeMonitor=api;
 win.addEventListener("beforeunload",()=>{try{win.cancelAnimationFrame(raf);}catch(_){}});

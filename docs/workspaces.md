@@ -9,9 +9,9 @@ WorkSpaces are VFS-backed application projects. Each workspace owns a folder und
 - The service worker does not decrypt OPFS. It asks the active N3XN shell page to read or write the encrypted VFS through a MessageChannel bridge.
 - HTTPS, blob, about:blank, and srcdoc launch documents get a small bootstrap bridge. It relays VFS requests to the N3XN shell host.
 - The same-origin HTTPS virtual path is the multi-file URL space. Relative HTML, CSS, JS, image, worker and WASM URLs can resolve beneath the workspace base URL.
-- The workspace bootstrap exposes `window.n3xn` APIs. Pyodide and Wisp/proxy operations are hosted by the N3XN shell.
+- The workspace bootstrap exposes `window.n3xn` APIs. Pyodide runs inside the isolated workspace frame; Wisp/proxy operations are mediated by the N3XN shell.
 
-The bridge requires the N3XN shell window/account session to remain open. The secure default uses a sandboxed opaque-origin frame; trusted same-origin launch modes remain explicitly less isolated.
+The bridge requires the N3XN shell window/account session to remain open. The secure default uses a sandboxed opaque-origin frame; trusted same-origin launch modes remain explicitly less isolated. Pyodide executes in the app frame rather than in the privileged shell so Python's `js` module cannot reach the N3XN shell DOM or storage.
 
 ## VFS security invariants
 
@@ -34,7 +34,7 @@ Encryption at rest does not protect plaintext while an authorized application is
 | `blob` | Creates a top-level HTML Blob document and supplies a workspace `<base>`. | Blob inherits the creator's origin. It is a document wrapper, not a real multi-file server; SW registration is not supported as a native blob scope. |
 | `about:blank` | Writes the app document into a new about:blank window and supplies a workspace `<base>`. | Inherits its creator's origin. Its behavior depends on the opener/context. |
 | `srcdoc` | Creates an iframe with the app HTML in `srcdoc`. | Inherits parent origin unless sandboxed without `allow-same-origin`; sandbox flags can disable scripts, storage, or bridge access. |
-| `external` | Opens the configured external HTTP(S) URL. | External origin rules remain in force; N3XN cannot rewrite the remote server's origin. |
+| `external` | Opens the configured external HTTP(S) URL. | External origin rules remain in force; N3XN cannot rewrite the remote server's origin. Remote windows do not receive the privileged workspace bridge. |
 
 All modes are configurable. They are not interchangeable browser security contexts, and N3XN will not label an emulation as a native browser capability.
 
@@ -69,6 +69,8 @@ n3xn.storage.set("save", { level: 3 });
 const save = n3xn.storage.get("save");
 
 await n3xn.python.run("print('hello from Pyodide')");
+await n3xn.python.loadPackage(["numpy"]);
+await n3xn.python.runFile("scripts/main.py");
 
 const response = await n3xn.network.fetch("https://example.com/data.json");
 const data = await response.json();

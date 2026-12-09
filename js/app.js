@@ -21,6 +21,37 @@ window.n3xnOfflineProxy = offlineProxy;
 // Expose the VFS-backed WorkSpaces manager and app API to the shell.
 installWorkspaceGlobal();
 
+// Minimal WorkSpaces launcher. The full manifest remains editable as a VFS file.
+const workspacesButton = document.getElementById("btn-workspaces");
+if (workspacesButton && !workspacesButton.__n3xnBound) {
+  workspacesButton.__n3xnBound = true;
+  workspacesButton.addEventListener("click", async () => {
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) { alert("Allow pop-ups to launch a N3XN workspace."); return; }
+    try {
+      const api = window.n3xn.workspaces;
+      const items = await api.list();
+      const listing = items.length ? items.map(item => item.id).join("\\n") : "(no workspaces yet)";
+      const id = prompt("Enter a workspace ID to open, or type a new ID to create one:\\n\\n" + listing);
+      if (!id) { popup.close(); return; }
+      const existing = items.some(item => item.id === id.trim().toLowerCase());
+      let workspace;
+      if (existing) {
+        workspace = await api.open(id);
+      } else {
+        const name = prompt("Name for the new workspace:", id) || id;
+        const starter = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name.replace(/[<>]/g,"")}</title></head><body style="font:16px system-ui;max-width:760px;margin:3rem auto;padding:1rem"><h1>${name.replace(/[<>]/g,"")}</h1><p>Your N3XN application workspace is ready.</p><pre id="status">Try <code>n3xn.fs</code>, <code>n3xn.python</code>, <code>n3xn.proxy</code>, and <code>n3xn.storage</code>.</pre></body></html>`;
+        workspace = await api.create({ id, name }, { entryContent: starter });
+      }
+      await workspace.launch({ window: popup });
+    } catch (error) {
+      try { popup.close(); } catch (_) {}
+      alert("WorkSpaces: " + (error.message || error));
+    }
+  });
+}
+
+
 // Optional modules — dynamic so a missing/CDN MIME failure cannot blank the auth UI
 async function loadMonacoSettings() {
   return import("./monaco-settings.js");

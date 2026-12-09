@@ -1063,12 +1063,12 @@ function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
     const agentUrl = new URL("/js/runtime-agent.js", self.location.origin).href;
     // Carry an existing page nonce onto the injected bootstrap. The Eruda
     // helper then carries it forward to its per-document classic bundle.
-    const nonceMatch = out.match(/<script\\b[^>]*\\bnonce\\s*=\\s*["']([^"']+)["']/i);
+    const nonceMatch = out.match(/<script\b[^>]*\bnonce\s*=\s*["']([^"']+)["']/i);
     const nonceAttr = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' : "";
     const assetBase = self.location.origin + "/";
-    const tags = '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="' + assetBase + '"' + nonceAttr + '></script>\\n' +
+    const tags = '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="' + assetBase + '"' + nonceAttr + '></script>\n' +
       '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' +
-      encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\\n';
+      encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
     if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
     else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
     const headers = new Headers(response.headers);

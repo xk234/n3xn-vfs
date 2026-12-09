@@ -99,6 +99,12 @@ function termPrintLink(label, url) {
   el.scrollTop = el.scrollHeight;
 }
 
+function openRuntimeWindow(url, label, features) {
+  const target = window.open(url, "_blank", features);
+  if (target) window.__n3xnRuntimeMonitor?.registerStandaloneTarget(label || "n3xn-window", target);
+  return target;
+}
+
 function escapeHtml(s) {
   return String(s)
     .replace(/&/g, "&amp;")
@@ -277,17 +283,15 @@ export async function runHtmlWindow(path) {
       const rewritten = gr.rewriteCdnImports(f.text(), runSettings);
       if (rewritten !== f.text()) {
         const { url } = createBlobFromText(rewritten, "text/html", "html-offline:" + path);
-        const opened = window.open(url, "_blank");
-        if (opened) window.__n3xnRuntimeMonitor?.registerStandaloneTarget("html-offline:" + path, opened);
+        const opened = openRuntimeWindow(url, "html-offline:" + path);
         termPrint(`Opened HTML window (CDN→offline rewrite): ${path}`, "ok");
         return url;
       }
     }
   } catch (_) {}
   const { url } = await createBlobFromPath(path, "text/html");
-  const w = window.open(url, "_blank");
+  const w = openRuntimeWindow(url, path);
   if (!w) throw new Error("Popup blocked — allow popups for this site");
-  window.__n3xnRuntimeMonitor?.registerStandaloneTarget(path, w);
   termPrint(`Opened HTML window: ${path}`, "ok");
   return url;
 }
@@ -572,7 +576,7 @@ pre{background:#050508;border:1px solid #222;padding:12px;overflow:auto;border-r
 a{color:#8cf}
 </style></head><body><article>${body}</article></body></html>`;
   const { url } = createBlobFromText(page, "text/html", `md:${path}`);
-  const w = window.open(url, "_blank");
+  const w = openRuntimeWindow(url, `md:${path}`);
   if (!w) showPreview(iframeHtml(url), `Markdown · ${path}`, url);
   else termPrint(`Markdown opened: ${path}`, "ok");
   return url;
@@ -617,7 +621,7 @@ export async function runJson(path) {
 <style>body{margin:0;background:#0a0a0f;color:#cde;font-family:ui-monospace,monospace;font-size:13px;padding:16px;white-space:pre-wrap}</style>
 </head><body>${escapeHtml(pretty)}</body></html>`;
   const { url } = createBlobFromText(page, "text/html", `json:${path}`);
-  window.open(url, "_blank");
+  openRuntimeWindow(url, `json:${path}`);
   termPrint(`JSON opened: ${path}`, "ok");
   return url;
 }
@@ -639,7 +643,7 @@ export async function runCss(path) {
   </div>
 </body></html>`;
   const { url } = createBlobFromText(demo, "text/html", `css:${path}`);
-  const w = window.open(url, "_blank");
+  const w = openRuntimeWindow(url, `css:${path}`);
   if (!w) showPreview(iframeHtml(url), `CSS · ${path}`, url);
   else termPrint(`CSS demo opened: ${path}`, "ok");
   return url;
@@ -648,7 +652,7 @@ export async function runCss(path) {
 /* ========== 8. Raw blob open (any type) ========== */
 export async function runBlobOpen(path) {
   const { url, mime } = await createBlobFromPath(path);
-  const w = window.open(url, "_blank");
+  const w = /html/i.test(mime) ? openRuntimeWindow(url, path) : window.open(url, "_blank");
   if (!w) throw new Error("Popup blocked");
   termPrint(`Opened blob (${mime}): ${path}`, "ok");
   return url;

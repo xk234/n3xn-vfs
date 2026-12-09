@@ -1296,7 +1296,7 @@ self.addEventListener("message", (event) => {
         if (!workspaceAuthToken || data.token !== workspaceAuthToken || !event.source || event.source.id !== workspaceAuthClientId) {
           throw new Error("Workspace service-worker action is not authorized by the N3XN shell.");
         }
-        const namespace = String(data.data && data.data.namespace || data.workspaceId || "default").replace(/[^a-z0-9._-]/gi, "-").slice(0, 80);
+        const namespace = String(data.workspaceId || "default").replace(/[^a-z0-9._-]/gi, "-").slice(0, 80);
         const cacheName = "n3xn-workspace-" + namespace;
         let result = null;
         if (data.action === "cache.clear") {

@@ -19,6 +19,7 @@ export const WORKSPACE_VERSION = 1;
 const ORIGIN_MODES = new Set(["https", "http", "blob", "about:blank", "srcdoc", "external"]);
 const CORS_MODES = new Set(["native", "same-origin", "n3xn-proxy", "opaque", "disabled"]);
 const SW_MODES = new Set(["managed", "native", "disabled", "compatibility"]);
+const workspaceWindows = new WeakMap();
 const DEFAULT_CONFIG = {
   format: WORKSPACE_FORMAT,
   version: WORKSPACE_VERSION,
@@ -321,43 +322,56 @@ function createWorkspaceHandle(id, config) {
       const mode = options.mode || config.runtime.document;
       if (!ORIGIN_MODES.has(mode)) throw new Error("Unsupported document mode: " + mode);
       const routeRoot = new URL("/__n3xn__/workspace/" + encodeURIComponent(id) + "/", location.origin).href;
-      const url = routeRoot + entry.split("/").map(encodeURIComponent).join("/");
+      const virtualUrl = routeRoot + entry.split("/").map(encodeURIComponent).join("/");
       const openTarget = options.target || config.runtime.launch.target || "_blank";
-      if (mode === "https") {
-        const opened = window.open(url, openTarget);
-        if (!opened) throw new Error("The browser blocked the workspace window. Allow pop-ups and launch again.");
-        return { mode, url, window: opened };
-      }
       if (mode === "http" || mode === "external") {
         const external = config.runtime.origin && config.runtime.origin.url;
         if (!external) throw new Error("Set runtime.origin.url to the external HTTP/HTTPS application URL for this mode.");
         const parsed = new URL(external);
         if (mode === "http" && parsed.protocol !== "http:") throw new Error("HTTP mode requires an http:// runtime.origin.url.");
         if (mode === "external" && !/^https?:$/.test(parsed.protocol)) throw new Error("External mode currently accepts HTTP or HTTPS URLs.");
-        const opened = window.open(parsed.href, openTarget);
-        if (!opened) throw new Error("The browser blocked the external application window.");
-        return { mode, url: parsed.href, window: opened };
+        const externalWindow = window.open(parsed.href, openTarget);
+        if (!externalWindow) throw new Error("The browser blocked the external application window.");
+        return { mode, url: parsed.href, window: externalWindow };
       }
       const source = await readText(path(entry));
-      if (!/^\\s*(?:<!doctype|<html|<head)/i.test(source)) throw new Error("The configured entry file is not an HTML document.");
+      if (!/^\s*(?:<!doctype|<html|<head)/i.test(source)) throw new Error("The configured entry file is not an HTML document.");
       const baseTag = '<base href="' + routeRoot.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '">';
-      const html = /<head(?:\\s[^>]*)?>/i.test(source)
-        ? source.replace(/<head(?:\\s[^>]*)?>/i, match => match + baseTag)
-        : '<!doctype html><html><head>' + baseTag + '</head><body>' + source + '</body></html>';
+      const bridgeScript = `<script data-n3xn-workspace-bridge="1">
+(() => {
+  const forward = (event) => {
+    const data = event.data || {};
+    const incoming = event.ports && event.ports[0];
+    if (data.type !== "N3XN_WORKSPACE_READ" || !incoming) return;
+    const host = window.top && window.top.opener ? window.top.opener : window.opener;
+    if (!host) { incoming.postMessage({ ok:false, status:503, error:"Workspace host window is unavailable." }); return; }
+    const channel = new MessageChannel();
+    channel.port1.onmessage = reply => {
+      const result = reply.data || {};
+      try { incoming.postMessage(result, result.body ? [result.body] : []); } catch (_) { incoming.postMessage({ ok:false, status:500, error:"Could not relay workspace response." }); }
+      channel.port1.close();
+    };
+    const body = data.body;
+    const message = { type:"N3XN_WORKSPACE_PROXY_READ", workspaceId:data.workspaceId, path:data.path, method:data.method, contentType:data.contentType, body };
+    try { host.postMessage(message, "*", body ? [channel.port2, body] : [channel.port2]); }
+    catch (_) { incoming.postMessage({ ok:false, status:500, error:"Could not contact the N3XN workspace host." }); }
+  };
+  navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", forward);
+})();
+</script>`;
+      const html = /<head(?:\s[^>]*)?>/i.test(source)
+        ? source.replace(/<head(?:\s[^>]*)?>/i, match => match + baseTag + bridgeScript)
+        : '<!doctype html><html><head>' + baseTag + bridgeScript + '</head><body>' + source + '</body></html>';
       if (mode === "blob") {
         const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
-        const opened = window.open(blobUrl, openTarget);
-        if (!opened) { URL.revokeObjectURL(blobUrl); throw new Error("The browser blocked the blob workspace window."); }
-        return { mode, url: blobUrl, baseUrl: routeRoot, window: opened };
+        const blobWindow = window.open(blobUrl, openTarget);
+        if (!blobWindow) { URL.revokeObjectURL(blobUrl); throw new Error("The browser blocked the blob workspace window."); }
+        workspaceWindows.set(blobWindow, id);
+        return { mode, url: blobUrl, baseUrl: routeRoot, window: blobWindow };
       }
       const opened = window.open("about:blank", openTarget);
-      if (!opened) throw new Error("The browser blocked the about:blank workspace window.");
-      if (mode === "about:blank") {
-        opened.document.open();
-        opened.document.write(html);
-        opened.document.close();
-        return { mode, url: "about:blank", baseUrl: routeRoot, window: opened };
-      }
+      if (!opened) throw new Error("The browser blocked the workspace window.");
+      workspaceWindows.set(opened, id);
       if (mode === "srcdoc") {
         const frame = opened.document.createElement("iframe");
         frame.title = config.app.name || "N3XN workspace";
@@ -369,9 +383,18 @@ function createWorkspaceHandle(id, config) {
         opened.document.documentElement.style.cssText = "margin:0;width:100%;height:100%;overflow:hidden";
         opened.document.body.style.cssText = "margin:0;width:100%;height:100%";
         opened.document.body.appendChild(frame);
+        workspaceWindows.set(frame.contentWindow, id);
         return { mode, url: "about:blank (srcdoc)", baseUrl: routeRoot, window: opened, frame };
       }
-      throw new Error("Unsupported workspace launch mode: " + mode);
+      opened.document.open();
+      opened.document.write(html);
+      opened.document.close();
+      if (mode === "https") {
+        // Keep the active document/client while giving it a stable HTTPS URL.
+        opened.history.replaceState({ n3xnWorkspace: id }, config.app.name || "N3XN workspace", virtualUrl);
+        return { mode, url: virtualUrl, window: opened };
+      }
+      return { mode, url: "about:blank", baseUrl: routeRoot, window: opened };
     }
   });
 }
@@ -382,6 +405,21 @@ function createWorkspaceHandle(id, config) {
 export function installWorkspaceVfsBridge() {
   if (typeof navigator === "undefined" || !navigator.serviceWorker || window.__n3xnWorkspaceBridgeInstalled) return;
   window.__n3xnWorkspaceBridgeInstalled = true;
+  window.addEventListener("message", event => {
+    const data = event.data || {};
+    const port = event.ports && event.ports[0];
+    if (data.type !== "N3XN_WORKSPACE_PROXY_READ" || !port) return;
+    const allowedId = workspaceWindows.get(event.source);
+    if (!allowedId || allowedId !== data.workspaceId) {
+      port.postMessage({ ok: false, status: 403, error: "Workspace window is not authorized for this VFS project." });
+      return;
+    }
+    const forwarded = new MessageEvent("message", {
+      data: { type: "N3XN_WORKSPACE_READ", workspaceId: allowedId, path: data.path, method: data.method, contentType: data.contentType, body: data.body },
+      ports: [port]
+    });
+    navigator.serviceWorker.dispatchEvent(forwarded);
+  });
   navigator.serviceWorker.addEventListener("message", async event => {
     const data = event.data || {};
     const port = event.ports && event.ports[0];

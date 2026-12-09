@@ -83,7 +83,28 @@ const RUNTIME_MONITOR_SRC = new URL("./runtime-monitor.js", import.meta.url).hre
 // Eruda is a baseline runtime tool, not an opt-in n3xn DevTools preference.
 // Inject it into every generated HTML document, including user-created VFS files.
 function injectPenguinEruda(html, meta = {}) {
-  let out = String(html || "");
+  let out = String(html || "").replace(/^\\uFEFF/, "");
+  if (typeof out.toWellFormed === "function") out = out.toWellFormed();
+  else {
+    let normalized = "";
+    for (let i = 0; i < out.length; i++) {
+      const code = out.charCodeAt(i);
+      if (code >= 0xD800 && code <= 0xDBFF) {
+        const next = out.charCodeAt(i + 1);
+        if (next >= 0xDC00 && next <= 0xDFFF) normalized += out[i] + out[++i];
+        else normalized += String.fromCharCode(0xFFFD);
+      } else if (code >= 0xDC00 && code <= 0xDFFF) normalized += String.fromCharCode(0xFFFD);
+      else normalized += out[i];
+    }
+    out = normalized;
+  }
+  if (/<head(?:\\s[^>]*)?>/i.test(out)) {
+    out = out.replace(/<head(?:\\s[^>]*)?>/i, match => match + '<meta charset="utf-8">');
+  } else if (/<html[^>]*>/i.test(out)) {
+    out = out.replace(/<html[^>]*>/i, match => match + '<head><meta charset="utf-8"></head>');
+  } else {
+    out = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + out + '</body></html>';
+  }
   const hasEruda = /data-penguin-eruda(?:\s|=|>)/i.test(out);
   if (/data-n3xn-standalone-runtime=/.test(out)) return out;
   const runtimeId = String(meta.path || "standalone");

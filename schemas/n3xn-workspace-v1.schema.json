@@ -291,6 +291,12 @@
             "null"
           ],
           "minimum": 0
+        },
+        "backend": {
+          "const": "encrypted-vfs"
+        },
+        "keyValue": {
+          "type": "boolean"
         }
       },
       "additionalProperties": true

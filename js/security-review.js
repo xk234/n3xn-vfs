@@ -156,7 +156,8 @@ export async function reviewVfsFile(path, source, options = {}) {
 
 
 function showReview(report,options={}){
-  if(isGeneralWarningDismissed()&&report.findings.length===0&&!options.force)return Promise.resolve(true);
+  const dismissed=isGeneralWarningDismissed();
+  if(dismissed&&report.findings.length===0&&!options.force)return Promise.resolve(true);
   return new Promise(resolve=>{
     document.getElementById("n3xn-security-review")?.remove();
     const overlay=el("div","n3xn-security-overlay");overlay.id="n3xn-security-review";
@@ -193,7 +194,7 @@ function showReview(report,options={}){
     if(!report.complete)results.append(el("p","n3xn-security-limit","Scan was partial. Skipped: "+report.skipped.slice(0,12).join(", ")));
     const rememberRow=el("label","n3xn-security-remember"),remember=document.createElement("input");remember.type="checkbox";rememberRow.append(remember,el("span","","Don't show the general warning again"));
     const footer=el("footer","n3xn-security-actions"),cancel=el("button","n3xn-security-cancel","Cancel"),once=el("button","n3xn-security-continue","Continue once"),always=el("button","n3xn-security-remember-button","Continue & don't show again");
-    footer.append(cancel,once,always);panel.append(header,intro);if(notice)panel.append(notice);panel.append(risks,summary,results,rememberRow,footer);overlay.append(panel);document.body.append(overlay);
+    footer.append(cancel,once,always);panel.append(header);if(!dismissed)panel.append(intro);if(notice)panel.append(notice);if(!dismissed)panel.append(risks);panel.append(summary,results,rememberRow,footer);overlay.append(panel);document.body.append(overlay);
     const finish=accepted=>{if(accepted&&(remember.checked||accepted==="remember")){try{localStorage.setItem(DISMISS_KEY,"1");}catch(_){}}overlay.remove();resolve(!!accepted);};
     cancel.addEventListener("click",()=>finish(false));once.addEventListener("click",()=>finish(true));always.addEventListener("click",()=>finish("remember"));
     overlay.addEventListener("click",event=>{if(event.target===overlay)finish(false);});cancel.focus();

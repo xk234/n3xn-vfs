@@ -229,3 +229,19 @@ a:hover { color: #ff667a; text-shadow: 0 0 8px rgba(255,51,79,.25); }
   background: #05070c; border: 1px solid #303b4d; border-left: 3px solid #286bff;
   border-radius: 5px; font-size: 11px; line-height: 1.7;
 }
+
+
+/* Monaco selection mirrors the n3xn CRT selection accent. */
+.monaco-editor .selected-text,
+.monaco-editor .cslr.selected-text,
+.monaco-editor .monaco-selection {
+  background-color: rgba(255, 51, 79, .38) !important;
+}
+.monaco-editor .view-overlays .current-line,
+.monaco-editor .view-overlays .current-line-exact {
+  background: rgba(255, 51, 79, .055) !important;
+}
+.monaco-editor .cursor,
+.monaco-editor .monaco-mouse-cursor-text {
+  border-color: #ff334f !important;
+}

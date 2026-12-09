@@ -295,6 +295,53 @@ function putFileRecord(record) {
   });
 }
 
+function getFileRecord(path) {
+  if (!db) return Promise.reject(new Error("Not logged in"));
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_FILES, "readonly");
+    const req = tx.objectStore(STORE_FILES).get(path);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/** Stable file identity lets encrypted run preferences survive a path/name change. */
+export async function getFileIdentity(path) {
+  const record = await getFileRecord(path);
+  if (!record) throw new Error("File not found: " + path);
+  if (record.fileId) return record.fileId;
+  const fileId = crypto.randomUUID ? crypto.randomUUID() : "n3xn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+  await putFileRecord({ ...record, fileId });
+  return fileId;
+}
+
+const RUN_SETTINGS_DEFAULTS = Object.freeze({ saveResourcesOffline: true, rewriteBaseUrls: true });
+
+export async function getFileRunSettings(path) {
+  if (!currentPassword) throw new Error("Not logged in");
+  const fileId = await getFileIdentity(path);
+  const encrypted = await getMeta("run-settings:" + fileId);
+  if (!encrypted) return { ...RUN_SETTINGS_DEFAULTS };
+  try {
+    const plain = await decrypt(fromBase64(encrypted), currentPassword);
+    return { ...RUN_SETTINGS_DEFAULTS, ...JSON.parse(new TextDecoder().decode(plain)) };
+  } catch (error) {
+    throw new Error("Could not decrypt this file's run settings: " + (error.message || error));
+  }
+}
+
+export async function setFileRunSettings(path, settings = {}) {
+  if (!currentPassword) throw new Error("Not logged in");
+  const fileId = await getFileIdentity(path);
+  const safe = {
+    saveResourcesOffline: settings.saveResourcesOffline !== false,
+    rewriteBaseUrls: settings.rewriteBaseUrls !== false
+  };
+  const encrypted = await encrypt(JSON.stringify(safe), currentPassword);
+  await setMeta("run-settings:" + fileId, toBase64(encrypted));
+  return safe;
+}
+
 /* Move legacy encrypted IndexedDB payloads to OPFS without decrypting or
    changing their AES-GCM format. The IDB record remains as a small index. */
 async function migrateLegacyFilesToOPFS() {
@@ -425,6 +472,9 @@ export function logout() {
 
 export async function putFile(path, content, meta = {}) {
   if (!db || !currentPassword) throw new Error("Not logged in");
+  const previousRecord = await getFileRecord(path);
+  const fileId = meta.fileId || previousRecord?.fileId || (crypto.randomUUID ? crypto.randomUUID() : "n3xn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+  meta = { ...meta, fileId };
 
   // Large Blob/File payloads are encrypted in bounded 4 MiB chunks directly
   // into OPFS. This avoids a second full-size plaintext/ciphertext allocation.

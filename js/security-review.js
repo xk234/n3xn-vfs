@@ -59,7 +59,7 @@ export function scanFiles(files=[]){
     if(chars+source.length>MAX_TOTAL_CHARS||scanned>=MAX_FILES){skipped.push(path+" (scan limit)");continue;}
     chars+=source.length;scanned++;
     const result=scanSource(source,path);all.push(...result.findings);urls.push(...result.remoteUrls.map(item=>({...item,path})));
-    if(/(?:^|\\/)n3xn\\.app\\.json$/i.test(path)){
+    if(/(?:^|\/)n3xn\.app\.json$/i.test(path)){
       try{
         const config=JSON.parse(source);
         const addConfig=(id,severity,title,field,explanation)=>{

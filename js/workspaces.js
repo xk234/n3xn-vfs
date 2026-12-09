@@ -20,6 +20,8 @@ const ORIGIN_MODES = new Set(["https", "http", "blob", "about:blank", "srcdoc", 
 const CORS_MODES = new Set(["native", "same-origin", "n3xn-proxy", "opaque", "disabled"]);
 const SW_MODES = new Set(["managed", "native", "disabled", "compatibility"]);
 const workspaceWindows = new WeakMap();
+const workspaceRuntimeTargets = new Map();
+if (typeof window !== "undefined") window.__n3xnWorkspaceRuntimeTargets = workspaceRuntimeTargets;
 let workspaceSwToken = null;
 const DEFAULT_CONFIG = {
   format: WORKSPACE_FORMAT,
@@ -369,9 +371,11 @@ function createWorkspaceHandle(id, config) {
       const opened = options.window || window.open("about:blank", openTarget);
       if (!opened) throw new Error("The browser blocked the workspace window. Allow pop-ups and launch again.");
       workspaceWindows.set(opened, { id, config: clone(config) });
+      workspaceRuntimeTargets.set(id, opened);
       if (mode === "http" || mode === "external") {
         // Remote origins never inherit the privileged workspace bridge.
         workspaceWindows.delete(opened);
+        workspaceRuntimeTargets.delete(id);
         const external = config.runtime.origin && config.runtime.origin.url;
         if (!external) throw new Error("Set runtime.origin.url to the external HTTP/HTTPS application URL for this mode.");
         const parsed = new URL(external);
@@ -519,17 +523,36 @@ function createWorkspaceHandle(id, config) {
   Object.assign(window.n3xn,{app:config.app,workspace:{id,config,root:base},fs:fsApi,storage,python,network:networkApi,proxy,wisp:{set:endpoint=>proxy.setWisp(endpoint),status:()=>proxy.status()},serviceWorker,cache:{prefetch:urls=>serviceWorker.action("cache.prefetch",{urls:(Array.isArray(urls)?urls:[urls]).map(value=>new URL(String(value),base).href)}),keys:()=>serviceWorker.action("cache.keys"),clear:()=>serviceWorker.action("cache.clear")}});
 })();
 </script>`;
-      const html = /<head(?:\s[^>]*)?>/i.test(source)
-        ? source.replace(/<head(?:\s[^>]*)?>/i, match => match + baseTag + bridgeScript)
-        : '<!doctype html><html><head>' + baseTag + bridgeScript + '</head><body>' + source + '</body></html>';
+      const wellFormed = value => {
+        const input = String(value || "").replace(/^\\uFEFF/, "");
+        if (typeof input.toWellFormed === "function") return input.toWellFormed();
+        let output = "";
+        for (let index = 0; index < input.length; index++) {
+          const code = input.charCodeAt(index);
+          if (code >= 0xD800 && code <= 0xDBFF) {
+            const next = input.charCodeAt(index + 1);
+            if (next >= 0xDC00 && next <= 0xDFFF) output += input[index] + input[++index];
+            else output += "\\uFFFD";
+          } else if (code >= 0xDC00 && code <= 0xDFFF) output += "\\uFFFD";
+          else output += input[index];
+        }
+        return output;
+      };
+      const htmlSource = wellFormed(source);
+      const charset = '<meta charset="utf-8">';
+const runtimeScript = "<script data-n3xn-runtime-agent=\"1\">\n(() => {\n  if(window.__n3xnRuntimeAgent||!window.n3xn||!window.n3xn.workspace)return;\n  const id=window.n3xn.workspace.id,events=[],connections=[];\n  let paused=false,fps=0,frames=0,frameStart=performance.now(),lastFrame=0,raf=0;\n  const safe=(v,n=1000)=>String(v==null?\"\":v).slice(0,n);\n  const push=(type,detail)=>{events.push({time:Date.now(),type,detail});if(events.length>80)events.shift();};\n  const memory=()=>{const m=performance.memory;return m?{usedJSHeapSize:m.usedJSHeapSize,totalJSHeapSize:m.totalJSHeapSize,jsHeapSizeLimit:m.jsHeapSizeLimit}:null;};\n  const capabilities=()=>{let ls=false,ss=false;try{ls=!!localStorage;}catch(_){}try{ss=!!sessionStorage;}catch(_){}return{secureContext:!!isSecureContext,origin:safe(location.origin,300),protocol:location.protocol,indexedDB:!!indexedDB,opfs:!!(navigator.storage&&navigator.storage.getDirectory),storageEstimate:!!(navigator.storage&&navigator.storage.estimate),cacheStorage:!!window.caches,serviceWorker:!!navigator.serviceWorker,localStorage:ls,sessionStorage:ss,sharedWorker:typeof SharedWorker===\"function\",worker:typeof Worker===\"function\",webSocket:typeof WebSocket===\"function\",webRTC:typeof RTCPeerConnection===\"function\",offscreenCanvas:typeof OffscreenCanvas===\"function\",wasm:!!window.WebAssembly};};\n  function frame(now){if(!paused){if(lastFrame&&now-lastFrame>100)push(\"spike\",{kind:\"frame\",duration:Math.round(now-lastFrame)+\"ms\"});frames++;if(now-frameStart>=1000){fps=Math.round(frames*1000/(now-frameStart));frames=0;frameStart=now;}lastFrame=now;}raf=requestAnimationFrame(frame);}\n  raf=requestAnimationFrame(frame);\n  function observe(type,fn){if(!window.PerformanceObserver)return;try{const o=new PerformanceObserver(list=>list.getEntries().forEach(e=>{try{fn(e);}catch(_){}}));o.observe({type,buffered:true});}catch(_){}}\n  observe(\"resource\",e=>connections.push({time:Date.now(),initiator:safe(e.initiatorType,40),url:safe(e.name,1200),duration:Math.round(e.duration*10)/10,transferSize:Number(e.transferSize||0),encodedBodySize:Number(e.encodedBodySize||0),decodedBodySize:Number(e.decodedBodySize||0),responseStatus:Number(e.responseStatus||0)}));\n  observe(\"longtask\",e=>{if(e.duration>=50)push(\"spike\",{kind:\"long-task\",duration:Math.round(e.duration)+\"ms\",name:safe(e.name,100)});});\n  observe(\"long-animation-frame\",e=>{if(e.duration>=50)push(\"spike\",{kind:\"long-animation-frame\",duration:Math.round(e.duration)+\"ms\"});});\n  observe(\"event\",e=>{if(e.duration>=100)push(\"spike\",{kind:\"slow-event\",name:safe(e.name,80),duration:Math.round(e.duration)+\"ms\"});});\n  addEventListener(\"error\",e=>push(\"error\",{message:safe(e.message||\"resource/script error\",1200),file:safe(e.filename,1000),line:e.lineno||0}),true);\n  addEventListener(\"unhandledrejection\",e=>push(\"unhandled-rejection\",safe(e.reason&&(e.reason.stack||e.reason.message)||e.reason,1500)));\n  addEventListener(\"securitypolicyviolation\",e=>push(\"csp\",{directive:safe(e.violatedDirective,200),blockedURI:safe(e.blockedURI,1000)}));\n  function send(){if(paused)return;const target=window.parent&&window.parent!==window?window.parent:window.opener;if(!target)return;const payload={snapshot:{at:Date.now(),fps,memory:memory(),resourceCount:performance.getEntriesByType(\"resource\").length,url:safe(location.href,1200)},capabilities:capabilities(),events:events.splice(0),connections:connections.splice(0,100)};try{target.postMessage({type:\"N3XN_RUNTIME_METRICS\",workspaceId:id,metrics:payload},\"*\");}catch(_){}}\n  addEventListener(\"message\",event=>{const d=event.data||{},port=event.ports&&event.ports[0];if(d.type!==\"N3XN_RUNTIME_COMMAND\"||!port)return;Promise.resolve().then(()=>{if(d.action===\"pause\"){paused=true;return{paused:true};}if(d.action===\"resume\"){paused=false;send();return{paused:false};}if(d.action===\"snapshot\")return{snapshot:{at:Date.now(),fps,memory:memory(),resourceCount:performance.getEntriesByType(\"resource\").length},capabilities:capabilities()};if(d.action===\"mark\"){const name=safe(d.args&&d.args.name||\"n3xn-marker\",100);performance.mark(name);return{marked:name};}if(d.action===\"capabilities\")return capabilities();throw new Error(\"Unsupported runtime command.\");}).then(result=>port.postMessage({result}),error=>port.postMessage({error:safe(error.message)})).finally(()=>port.close());});\n  window.__n3xnRuntimeAgent={capabilities,send,pause(){paused=true;},resume(){paused=false;}};\n  push(\"runtime-ready\",{protocol:location.protocol,capabilities:capabilities()});\n  setInterval(send,1000);\n})();\n</script>";
+            const html = /<head(?:\\s[^>]*)?>/i.test(htmlSource)
+        ? htmlSource.replace(/<head(?:\\s[^>]*)?>/i, match => match + charset + baseTag + bridgeScript + runtimeScript)
+        : '<!doctype html><html><head>' + charset + baseTag + bridgeScript + runtimeScript + '</head><body>' + htmlSource + '</body></html>';
       if (mode === "blob") {
-        const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
-        opened.location.href = blobUrl;
+        const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=UTF-8" }));
+        opened.addEventListener("pagehide", () => URL.revokeObjectURL(blobUrl), { once: true });
+        opened.location.replace(blobUrl);
         return { mode, url: blobUrl, baseUrl: routeRoot, window: opened };
       }
       if (mode === "srcdoc") {
         opened.document.open();
-        opened.document.write('<!doctype html><html><head><meta charset="utf-8"><title>N3XN srcdoc host</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}</style></head><body></body><script>window.addEventListener("message",function(e){var p=e.ports&&e.ports[0];if(!p||!e.data||!String(e.data.type||"").startsWith("N3XN_WORKSPACE_"))return;try{window.opener.postMessage(e.data,"*",[p]);}catch(_){p.postMessage({error:"Workspace relay unavailable."});}});<\/script></html>');
+        opened.document.write('<!doctype html><html><head><meta charset="utf-8"><title>N3XN srcdoc host</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}</style></head><body></body><script>window.addEventListener("message",function(e){var p=e.ports&&e.ports[0];if(!e.data)return;if(e.data.type==="N3XN_RUNTIME_METRICS"){try{window.opener.postMessage(e.data,"*");}catch(_){}return;}if(!p||!String(e.data.type||"").startsWith("N3XN_WORKSPACE_"))return;try{window.opener.postMessage(e.data,"*",[p]);}catch(_){p.postMessage({error:"Workspace relay unavailable."});}});<\/script></html>');
         opened.document.close();
         const frame = opened.document.createElement("iframe");
         frame.title = config.app.name || "N3XN workspace";
@@ -548,6 +571,7 @@ function createWorkspaceHandle(id, config) {
         opened.document.body.style.cssText = "margin:0;width:100%;height:100%";
         opened.document.body.appendChild(frame);
         workspaceWindows.set(frame.contentWindow, { id, config: clone(config) });
+        workspaceRuntimeTargets.set(id, frame.contentWindow);
         return { mode, url: "about:blank (srcdoc)", baseUrl: routeRoot, window: opened, frame };
       }
       opened.document.open();
@@ -583,6 +607,12 @@ export function installWorkspaceVfsBridge() {
   navigator.serviceWorker.ready.then(registerWorkspaceSwHost).catch(() => {});
   window.addEventListener("message", async event => {
     const data = event.data || {};
+    if (data.type === "N3XN_RUNTIME_METRICS") {
+      const record = workspaceWindows.get(event.source);
+      if (record && record.id === data.workspaceId && window.__n3xnRuntimeMonitor)
+        window.__n3xnRuntimeMonitor.ingestWorkspace(record.id, data.metrics);
+      return;
+    }
     const port = event.ports && event.ports[0];
     if (!port || !data.type || !String(data.type).startsWith("N3XN_WORKSPACE_")) return;
     const workspaceRecord = workspaceWindows.get(event.source);

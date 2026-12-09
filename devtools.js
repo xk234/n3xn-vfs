@@ -33,7 +33,7 @@
       if (!style) {
         style = document.createElement("style");
         style.id = "n3xn-devtools-dialog-style";
-        style.textContent = ".n3xn-devtools-dialog{width:min(92vw,440px);padding:0;border:1px solid #46516a;border-radius:16px;background:#171d2b;color:#edf1ff;box-shadow:0 24px 80px #0009;font:14px system-ui}.n3xn-devtools-dialog::backdrop{background:#050914bb;backdrop-filter:blur(5px)}.n3xn-devtools-dialog>div{padding:22px;display:grid;gap:14px}.n3xn-devtools-dialog h2{font-size:18px;margin:0}.n3xn-devtools-dialog p{white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c5db;margin:0;line-height:1.5}.n3xn-devtools-dialog footer{display:flex;justify-content:flex-end;gap:8px}.n3xn-devtools-dialog button{border:1px solid #46516a;border-radius:9px;padding:9px 14px;background:#252e42;color:inherit;font:600 13px system-ui;cursor:pointer}.n3xn-devtools-dialog button.primary{background:#647cf6;border-color:#647cf6;color:white}.n3xn-devtools-dialog button.danger{background:#a9364b;border-color:#a9364b;color:white}";
+        style.textContent = ".n3xn-devtools-dialog{width:min(92vw,440px);padding:0;border:1px solid #46516a;border-radius:16px;background:#171d2b;color:#edf1ff;box-shadow:0 24px 80px #0009;font:14px system-ui}.n3xn-devtools-dialog::backdrop{background:#050914bb;backdrop-filter:blur(5px)}.n3xn-devtools-dialog>div{padding:22px;display:grid;gap:14px}.n3xn-devtools-dialog h2{font-size:18px;margin:0}.n3xn-devtools-dialog p{white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c5db;margin:0;line-height:1.5}.n3xn-devtools-dialog input{box-sizing:border-box;width:100%;padding:11px;border:1px solid #46516a;border-radius:9px;background:#0e1420;color:inherit;font:inherit}.n3xn-devtools-dialog footer{display:flex;justify-content:flex-end;gap:8px}.n3xn-devtools-dialog button{border:1px solid #46516a;border-radius:9px;padding:9px 14px;background:#252e42;color:inherit;font:600 13px system-ui;cursor:pointer}.n3xn-devtools-dialog button.primary{background:#647cf6;border-color:#647cf6;color:white}.n3xn-devtools-dialog button.danger{background:#a9364b;border-color:#a9364b;color:white}";
         document.head.appendChild(style);
       }
       const dialog = document.createElement("dialog");
@@ -43,9 +43,11 @@
       title.textContent = options.title || (kind === "confirm" ? "Confirm action" : "Notice");
       const body = document.createElement("p");
       body.textContent = String(message ?? "");
+      const field = kind === "prompt" ? document.createElement("input") : null;
+      if (field) { field.value = String(options.value ?? ""); field.autocomplete = "off"; field.setAttribute("aria-label", options.label || "Value"); }
       const footer = document.createElement("footer");
       const finish = value => { try { dialog.close(); } catch (_) {} dialog.remove(); resolve(value); };
-      if (kind === "confirm") {
+      if (kind === "confirm" || kind === "prompt") {
         const cancel = document.createElement("button");
         cancel.textContent = "Cancel";
         cancel.onclick = () => finish(false);
@@ -54,15 +56,17 @@
       const ok = document.createElement("button");
       ok.className = kind === "confirm" ? (options.danger ? "danger" : "primary") : "primary";
       ok.textContent = kind === "confirm" ? (options.okText || "Continue") : "OK";
-      ok.onclick = () => finish(kind === "confirm");
+      ok.onclick = () => finish(field ? field.value : kind === "confirm");
       footer.appendChild(ok);
-      wrap.append(title, body, footer);
+      wrap.append(title, body);
+      if (field) wrap.appendChild(field);
+      wrap.appendChild(footer);
       dialog.appendChild(wrap);
       document.body.appendChild(dialog);
       dialog.addEventListener("cancel", event => { event.preventDefault(); finish(false); });
       dialog.addEventListener("click", event => { if (event.target === dialog) finish(false); });
       try { dialog.showModal(); } catch (_) { dialog.setAttribute("open", ""); }
-      ok.focus();
+      if (field) { field.focus(); field.select(); } else ok.focus();
     });
   }
 

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.68-beta — Scramjet frame Eruda injection + app shell */
-const SHELL = "n3xn-shell-v4-0-68";
+/* n3xn VFS SW v4.0.69-beta — Scramjet config guard, new-tab home, and version sync */
+const SHELL = "n3xn-shell-v4-0-69";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -1043,9 +1043,16 @@ async function fetchScramjetOffline(event) {
       status: 503,
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Scramjet-Error": "worker-init" }
     });
-    await waitForScramjetConfig(worker);
+    // The bundled Scramjet worker can receive a late/empty loadConfig message
+    // from another controller instance. Keep the validated IndexedDB config
+    // pinned on this worker immediately before route() and fetch().
+    const config = await waitForScramjetConfig(worker);
+    worker.config = config;
     const routedEvent = scramjetRouteEvent(event);
     if (!worker.route(routedEvent)) return new Response("Not a Scramjet route", { status: 404 });
+    // Reassert after route() so a concurrent loadConfig message cannot leave
+    // fetch() with an undefined config between the two calls.
+    worker.config = config;
     let response = await worker.fetch(routedEvent);
     if (event.request.method !== "HEAD") response = await injectN3xnErudaIntoScramjetHtml(response, requestUrl.href);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();

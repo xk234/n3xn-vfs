@@ -97,13 +97,13 @@ export async function reviewWorkspace(root,options={}){return reviewFiles(await 
 export async function reviewVfsFile(path, source, options = {}) {
   const files = [{ path, content: String(source ?? "") }];
   const base = String(path).slice(0, String(path).lastIndexOf("/") + 1);
-  const refs = [...String(source ?? "").matchAll(/(?:src|href)\\s*=\\s*["']([^"']+)["']/ig)]
-    .map(match => match[1]).filter(value => value && !/^(?:[a-z]+:|\\/\\/|#|data:|blob:|javascript:)/i.test(value));
+  const refs = [...String(source ?? "").matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/ig)]
+    .map(match => match[1]).filter(value => value && !/^(?:[a-z]+:|\/\/|#|data:|blob:|javascript:)/i.test(value));
   const seen = new Set([path]);
   for (const ref of refs.slice(0, 80)) {
     const clean = ref.split(/[?#]/)[0];
     if (!clean) continue;
-    const parts = (clean.startsWith("/") ? clean : base + clean).replace(/\\\\/g,"/").split("/");
+    const parts = (clean.startsWith("/") ? clean : base + clean).replace(/\\/g,"/").split("/");
     const normalized = [];
     for (const part of parts) {
       if (!part || part === ".") continue;

@@ -424,8 +424,8 @@ export async function createAccount(username, password) {
 
   // Initialize empty FS
   const database = await openDB(username);
-  const tx = database.transaction(STORE_META, "readwrite");
   const rootCipher = await encrypt(JSON.stringify({ type: "dir", children: {} }), password);
+  const tx = database.transaction(STORE_META, "readwrite");
   tx.objectStore(STORE_META).put({ key: "root", value: { __n3xnEncryptedMeta: 1, data: toBase64(rootCipher) } });
   await new Promise((res, rej) => {
     tx.oncomplete = res;

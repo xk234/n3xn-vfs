@@ -39,7 +39,7 @@ function installN3xnVfsBrowserBridge() {
       gif:"image/gif", webp:"image/webp", avif:"image/avif", ico:"image/x-icon",
       txt:"text/plain; charset=utf-8", md:"text/markdown; charset=utf-8",
       xml:"application/xml; charset=utf-8", wasm:"application/wasm",
-      pdf:"application/pdf", mp3:"audio/mpeg", mp4:"video/mp4"
+      pdf:"application/pdf", mp3:"audio/mpeg", mp4:"video/mp4", webm:"video/webm", wav:"audio/wav", ogg:"audio/ogg", zip:"application/zip", woff:"font/woff", woff2:"font/woff2", ttf:"font/ttf", otf:"font/otf"
     })[ext] || "application/octet-stream";
   };
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, ch => ({

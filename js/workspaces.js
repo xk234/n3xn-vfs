@@ -443,7 +443,53 @@ function createWorkspaceHandle(id, config) {
     delete(key) { return rpc("N3XN_WORKSPACE_API",{method:"storage.delete",key}); },
     clear() { return rpc("N3XN_WORKSPACE_API",{method:"storage.clear"}); }
   };
-  const python = { run(code) { if(!config.python || !config.python.enabled) return Promise.reject(new Error("Python disabled by workspace config.")); return rpc("N3XN_WORKSPACE_API",{method:"python.run",code:String(code)}); } };
+  let workspacePyodide = null, workspacePyodideLoading = null;
+  async function ensureWorkspacePyodide() {
+    if (workspacePyodide) return workspacePyodide;
+    if (workspacePyodideLoading) return workspacePyodideLoading;
+    workspacePyodideLoading = (async () => {
+      const version = String(config.python && config.python.version || "0.26.2");
+      const bases = [new URL("/__pyodide__/" + version + "/full/", base).href, "https://cdn.jsdelivr.net/pyodide/" + version + "/full/"];
+      let lastError;
+      for (const indexURL of bases) {
+        try {
+          if (!window.loadPyodide) await new Promise((resolve,reject) => {
+            const script = document.createElement("script");
+            script.src = indexURL + "pyodide.js";
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("Could not load Pyodide from " + indexURL));
+            document.head.appendChild(script);
+          });
+          workspacePyodide = await window.loadPyodide({ indexURL });
+          const packages = config.python && Array.isArray(config.python.packages) ? config.python.packages : [];
+          if (packages.length) await workspacePyodide.loadPackage(packages);
+          return workspacePyodide;
+        } catch (error) { lastError = error; }
+      }
+      throw lastError || new Error("Pyodide failed to initialize.");
+    })();
+    try { return await workspacePyodideLoading; }
+    finally { workspacePyodideLoading = null; }
+  }
+  const python = {
+    async run(code) {
+      if (!config.apis || config.apis.python !== true || !config.python || !config.python.enabled) throw new Error("Python disabled by workspace config.");
+      const py = await ensureWorkspacePyodide();
+      const value = await py.runPythonAsync(String(code));
+      if (value && typeof value.toJs === "function") {
+        const converted = value.toJs();
+        if (typeof value.destroy === "function") value.destroy();
+        return converted;
+      }
+      return value == null ? null : value;
+    },
+    async runFile(path) { return python.run(await fsApi.readText(path)); },
+    async loadPackage(packages) {
+      if (!config.apis || config.apis.python !== true || !config.python || !config.python.enabled) throw new Error("Python disabled by workspace config.");
+      return (await ensureWorkspacePyodide()).loadPackage(packages);
+    },
+    version() { return config.python && config.python.version || "0.26.2"; }
+  };
   const proxy = {
     setWisp(endpoint) { return rpc("N3XN_WORKSPACE_API",{method:"proxy.setWisp",endpoint}); },
     status() { return rpc("N3XN_WORKSPACE_API",{method:"proxy.status"}); },

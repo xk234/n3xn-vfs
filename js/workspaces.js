@@ -349,7 +349,7 @@ function createWorkspaceHandle(id, config) {
   const id = ${JSON.stringify(id)};
   const base = ${JSON.stringify(routeRoot)};
   const config = ${safeConfig};
-  const host = () => window.top && window.top.opener ? window.top.opener : window.opener;
+  const host = () => window.parent && window.parent !== window ? window.parent : (window.top && window.top.opener ? window.top.opener : window.opener);
   const rpc = (type, payload = {}, transfer = []) => new Promise((resolve, reject) => {
     const target = host();
     if (!target) return reject(new Error("N3XN workspace host is unavailable."));
@@ -422,6 +422,9 @@ function createWorkspaceHandle(id, config) {
         return { mode, url: blobUrl, baseUrl: routeRoot, window: opened };
       }
       if (mode === "srcdoc") {
+        opened.document.open();
+        opened.document.write('<!doctype html><html><head><meta charset="utf-8"><title>N3XN srcdoc host</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}</style></head><body></body><script>window.addEventListener("message",function(e){var p=e.ports&&e.ports[0];if(!p||!e.data||!String(e.data.type||"").startsWith("N3XN_WORKSPACE_"))return;try{window.opener.postMessage(e.data,"*",[p]);}catch(_){p.postMessage({error:"Workspace relay unavailable."});}});<\/script></html>');
+        opened.document.close();
         const frame = opened.document.createElement("iframe");
         frame.title = config.app.name || "N3XN workspace";
         const iframeConfig = config.runtime.iframe || {};
@@ -501,8 +504,15 @@ export function installWorkspaceVfsBridge() {
       else if (data.method === "proxy.setWisp") result = await offlineProxy.setWisp(String(data.endpoint || ""));
       else if (data.method === "proxy.status") result = offlineProxy.getStatus();
       else if (data.method === "proxy.open") {
-        const container = event.source.document && event.source.document.querySelector(data.selector || "#n3xn-proxy-container");
-        if (!container) throw new Error("Proxy container selector was not found in the workspace document.");
+        const targetDocument = event.source.document;
+        let container = targetDocument && targetDocument.querySelector(data.selector || "#n3xn-proxy-container");
+        if (!container && targetDocument && targetDocument.body) {
+          container = targetDocument.createElement("div");
+          container.id = "n3xn-proxy-container";
+          container.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:#000";
+          targetDocument.body.appendChild(container);
+        }
+        if (!container) throw new Error("Proxy container is unavailable in this workspace document.");
         result = await offlineProxy.openUrl(container, String(data.url || ""), data.options || {});
       } else throw new Error("Unsupported N3XN workspace API: " + data.method);
       const payload = result == null ? null : typeof result === "object" && result.frame ? { ready:true } : result;

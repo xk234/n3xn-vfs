@@ -26,6 +26,46 @@
   })();
   const NS = `__n3xn_${UUID}_`;
 
+  // Accessible dialogs for destructive DevTools actions and recoverable errors.
+  function n3xnDialog(kind, message, options = {}) {
+    return new Promise(resolve => {
+      let style = document.getElementById("n3xn-devtools-dialog-style");
+      if (!style) {
+        style = document.createElement("style");
+        style.id = "n3xn-devtools-dialog-style";
+        style.textContent = ".n3xn-devtools-dialog{width:min(92vw,440px);padding:0;border:1px solid #46516a;border-radius:16px;background:#171d2b;color:#edf1ff;box-shadow:0 24px 80px #0009;font:14px system-ui}.n3xn-devtools-dialog::backdrop{background:#050914bb;backdrop-filter:blur(5px)}.n3xn-devtools-dialog>div{padding:22px;display:grid;gap:14px}.n3xn-devtools-dialog h2{font-size:18px;margin:0}.n3xn-devtools-dialog p{white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c5db;margin:0;line-height:1.5}.n3xn-devtools-dialog footer{display:flex;justify-content:flex-end;gap:8px}.n3xn-devtools-dialog button{border:1px solid #46516a;border-radius:9px;padding:9px 14px;background:#252e42;color:inherit;font:600 13px system-ui;cursor:pointer}.n3xn-devtools-dialog button.primary{background:#647cf6;border-color:#647cf6;color:white}.n3xn-devtools-dialog button.danger{background:#a9364b;border-color:#a9364b;color:white}";
+        document.head.appendChild(style);
+      }
+      const dialog = document.createElement("dialog");
+      dialog.className = "n3xn-devtools-dialog";
+      const wrap = document.createElement("div");
+      const title = document.createElement("h2");
+      title.textContent = options.title || (kind === "confirm" ? "Confirm action" : "Notice");
+      const body = document.createElement("p");
+      body.textContent = String(message ?? "");
+      const footer = document.createElement("footer");
+      const finish = value => { try { dialog.close(); } catch (_) {} dialog.remove(); resolve(value); };
+      if (kind === "confirm") {
+        const cancel = document.createElement("button");
+        cancel.textContent = "Cancel";
+        cancel.onclick = () => finish(false);
+        footer.appendChild(cancel);
+      }
+      const ok = document.createElement("button");
+      ok.className = kind === "confirm" ? (options.danger ? "danger" : "primary") : "primary";
+      ok.textContent = kind === "confirm" ? (options.okText || "Continue") : "OK";
+      ok.onclick = () => finish(kind === "confirm");
+      footer.appendChild(ok);
+      wrap.append(title, body, footer);
+      dialog.appendChild(wrap);
+      document.body.appendChild(dialog);
+      dialog.addEventListener("cancel", event => { event.preventDefault(); finish(false); });
+      dialog.addEventListener("click", event => { if (event.target === dialog) finish(false); });
+      try { dialog.showModal(); } catch (_) { dialog.setAttribute("open", ""); }
+      ok.focus();
+    });
+  }
+
   // MUST be stable across reloads or nothing persists
   const DB_NAME = "n3xn_devtools_db";
   const DB_STORE = "state";
@@ -1287,7 +1327,7 @@ async function authenticate() {
           render();
           showAttr(kind === "cookies" ? "cookie" : kind, key, edit.value);
         } catch (err) {
-          window.alert(String(err));
+          window.await n3xnDialog("alert", String(err), { title: "DevTools script error" });
         }
       };
       const del = el("button", { className: `${NS}action`, dataset: { danger: "1" } }, "Delete");
@@ -2202,7 +2242,7 @@ async function authenticate() {
       const wipe = el("button", { className: `${NS}action`, dataset: { danger: "1" } }, "Wipe all DevTools saved data");
       wipe.onclick = async () => {
         if (!(await authenticate())) return;
-        if (!confirm("Delete IndexedDB state for n3xn DevTools on this origin?")) return;
+        if (!(await n3xnDialog("confirm", "Delete IndexedDB state for n3xn DevTools on this origin?", { title: "Delete DevTools data", danger: true, okText: "Delete" }))) return;
         try {
           const db = await openDB();
           db.transaction(DB_STORE, "readwrite").objectStore(DB_STORE).delete("state");
@@ -2532,7 +2572,7 @@ async function authenticate() {
               const del = el("button", { className: `${NS}action`, dataset: { danger: "1" } }, "Delete database");
               del.onclick = async () => {
                 if (!(await authenticate())) return;
-                if (!confirm(`Delete IndexedDB "${info.name}"?`)) return;
+                if (!(await n3xnDialog("confirm", `Delete IndexedDB "${info.name}"?`, { title: "Delete database", danger: true, okText: "Delete" }))) return;
                 db.close();
                 await new Promise((resolve, reject) => {
                   const r = indexedDB.deleteDatabase(info.name);
@@ -2845,11 +2885,11 @@ ${favicon ? `<link rel="icon" href="${escapeHTML(favicon)}">` : ""}
             detail.appendChild(el("div", { className: `${NS}side-text` }, "state: " + state));
             detail.appendChild(el("div", { className: `${NS}side-text` }, "script: " + scriptURL));
             const upd = el("button", { className: `${NS}action` }, "Update");
-            upd.onclick = async () => { try { await reg.update(); render(); } catch (e) { alert(e); } };
+            upd.onclick = async () => { try { await reg.update(); render(); } catch (e) { await n3xnDialog("alert", e, { title: "Service Worker operation failed" }); } };
             const unreg = el("button", { className: `${NS}action`, dataset: { danger: "1" } }, "Unregister");
             unreg.onclick = async () => {
               if (!(await authenticate())) return;
-              try { await reg.unregister(); render(); } catch (e) { alert(e); }
+              try { await reg.unregister(); render(); } catch (e) { await n3xnDialog("alert", e, { title: "Service Worker unregister failed" }); }
             };
             detail.append(upd, unreg);
           };
@@ -3444,7 +3484,7 @@ ${favicon ? `<link rel="icon" href="${escapeHTML(favicon)}">` : ""}
           b.title = "n3xn DevTools (recovery)";
           b.style.cssText =
             "position:fixed;right:16px;bottom:16px;z-index:2147483647;width:40px;height:40px;border-radius:50%;border:1px solid #5f6368;background:#292a2d;color:#8ab4f8;cursor:pointer";
-          b.onclick = () => alert("DevTools failed to build. Check console for errors.");
+          b.onclick = () => { void n3xnDialog("alert", "DevTools failed to build. Check console for errors.", { title: "DevTools unavailable" }); };
           document.documentElement.appendChild(b);
         } catch {}
         return;

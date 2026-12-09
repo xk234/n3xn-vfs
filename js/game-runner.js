@@ -50,9 +50,9 @@ export function rewriteCdnImports(src, options = {}) {
   // before the browser resolves offlineClient.js, images, audio, c2.js,
   // data files and other sibling assets.
   if (options.rewriteBaseUrls !== false) {
-    s = s.replace(/(<base\\b[^>]*?\\bhref\\s*=\\s*)(["'])(https?:\\/\\/cdn\\.jsdelivr\\.net\\/)([^"']*)(\\2)/ig,
+    s = s.replace(/(<base\b[^>]*?\bhref\s*=\s*)(["'])(https?:\/\/cdn\.jsdelivr\.net\/)([^"']*)(\2)/ig,
       (whole, prefix, quote, remote, rest) => {
-        const local = offlineCdnUrl("jsdelivr/" + rest.replace(/^\\/+/, ""));
+        const local = offlineCdnUrl("jsdelivr/" + rest.replace(/^\/+/, ""));
         return local ? prefix + quote + local + quote : whole;
       });
   }

@@ -243,7 +243,14 @@
           "type": "string"
         },
         "actions": {
-          "type": "array"
+          "type": "array",
+          "items": {
+            "enum": [
+              "cache.clear",
+              "cache.keys",
+              "cache.prefetch"
+            ]
+          }
         },
         "caches": {
           "type": "object"
@@ -326,6 +333,69 @@
     },
     "debugging": {
       "type": "object"
+    },
+    "security": {
+      "type": "object",
+      "properties": {
+        "vfs": {
+          "type": "object",
+          "properties": {
+            "encryption": {
+              "const": "required"
+            },
+            "algorithm": {
+              "const": "AES-GCM-256"
+            },
+            "exposeKeys": {
+              "const": false
+            },
+            "plaintextExport": {
+              "const": false
+            },
+            "directOpfsAccess": {
+              "const": false
+            }
+          },
+          "additionalProperties": true
+        },
+        "filesystem": {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "const": "workspace-only"
+            },
+            "allowConfigWrite": {
+              "const": false
+            },
+            "allowWorkspaceDelete": {
+              "const": false
+            },
+            "denyPaths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": true
+        },
+        "isolation": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "enum": [
+                "same-origin-path",
+                "sandboxed-opaque"
+              ]
+            },
+            "warnOnTrustedMode": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
     }
   },
   "$defs": {

@@ -11,6 +11,7 @@ import * as runner from "./runner.js";
 import * as media from "./media-editor.js";
 import * as htmlVisual from "./html-visual.js";
 import * as eruda from "./eruda.js";
+import * as modal from "./modal.js";
 import * as offlineProxy from "./offline-proxy.js";
 import { installWorkspaceGlobal, installWorkspaceVfsBridge } from "./workspaces.js";
 import { loadSavedAppTheme } from "./themes-catalog.js";
@@ -26,9 +27,9 @@ installWorkspaceVfsBridge();
 const workspacesButton = document.getElementById("btn-workspaces");
 if (workspacesButton && !workspacesButton.__n3xnBound) {
   workspacesButton.__n3xnBound = true;
-  workspacesButton.addEventListener("click", () => {
+  workspacesButton.addEventListener("click", async () => {
     const popup = window.open("about:blank", "_blank");
-    if (!popup) { alert("Allow pop-ups to launch a N3XN workspace."); return; }
+    if (!popup) { await modal.alert("Allow pop-ups to launch a N3XN workspace.", { title: "Pop-up blocked" }); return; }
     try {
       popup.document.open();
       popup.document.write("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>N3XN WorkSpaces</title><style>body{margin:0;background:#10131d;color:#edf1ff;font:15px system-ui;padding:28px}main{max-width:760px;margin:auto}h1{margin:0 0 8px}p{color:#aeb8ce}.panel{background:#1b2130;border:1px solid #343d52;border-radius:12px;padding:18px;margin:16px 0}.items{display:grid;gap:8px}.item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#252d40;border-radius:8px;padding:12px}.item button,button{background:#647cf6;color:white;border:0;border-radius:7px;padding:9px 14px;font:inherit;cursor:pointer}input{box-sizing:border-box;width:100%;background:#101725;color:white;border:1px solid #4a5670;border-radius:7px;padding:10px;margin:5px 0 12px;font:inherit}label{display:block;color:#b9c5db;font-size:13px}.status{white-space:pre-wrap;color:#9dd9ff;min-height:22px}.error{color:#ff9b9b}.muted{font-size:12px;color:#8794ad}</style></head><body><main><h1>N3XN WorkSpaces</h1><p>Open an existing application workspace or create a new one.</p><div class='panel'><h2>Existing WorkSpaces</h2><div id='items' class='items'>Loading WorkSpaces…</div></div><div class='panel'><h2>Create WorkSpace</h2><label for='ws-id'>Workspace ID</label><input id='ws-id' placeholder='my-application' maxlength='64'><label for='ws-name'>Display name</label><input id='ws-name' placeholder='My application' maxlength='100'><button id='ws-create'>Create and launch</button></div><p id='ws-status' class='status'>Connecting to N3XN…</p><p class='muted'>Keep this window open while the workspace is being prepared.</p></main></body></html>");
@@ -292,7 +293,7 @@ document.getElementById("json-import").onchange = async (e) => {
     } catch {
       throw new Error("File is not valid JSON");
     }
-    const pass = prompt(
+    const pass = await modal.prompt(
       "Password for this export" +
         (db.getCurrentUser()
           ? " (files merge into your current account if export account password differs)"
@@ -311,16 +312,16 @@ document.getElementById("json-import").onchange = async (e) => {
       await fs.rebuildTreeFromFiles();
       await refreshTree();
       setStatus(`FS imported: ${n} files → ${user}`);
-      alert(`Imported ${n} file(s) into account "${user}". Tree rebuilt.`);
+      await modal.alert(`Imported ${n} file(s) into account "${user}". Tree rebuilt.`, { title: "Import complete" });
     } else {
-      alert(`Imported for ${user}. Sign in with that account + password.`);
+      await modal.alert(`Imported for ${user}. Sign in with that account + password.`, { title: "Import complete" });
       refreshAccountList();
       const sel = document.getElementById("account-select");
       if (sel) sel.value = user;
     }
   } catch (err) {
     console.error(err);
-    alert("Import failed: " + (err.message || err));
+    await modal.alert("Import failed: " + (err.message || err), { title: "Import failed" });
     setStatus("Import failed");
   }
   e.target.value = "";
@@ -550,17 +551,17 @@ function renderNode(container, node, path, depth) {
         setStatus("Error: " + e.message);
       }
     };
-    item.oncontextmenu = (e) => {
+    item.oncontextmenu = async (e) => {
       e.preventDefault();
       const action = prompt(`Actions for ${full}:\n1 = Rename\n2 = Delete\n3 = Download`, "2");
-      if (action === "2") {
-        if (confirm(`Delete ${full}?`)) {
+      if (action === "delete") {
+        if (await modal.confirm(`Delete ${full}?`, { title: "Delete item", danger: true, okText: "Delete" })) {
           fs.removeRecursive(full).then(() => refreshTree());
         }
-      } else if (action === "3") {
+      } else if (action === "download") {
         downloadPath(full);
-      } else if (action === "1") {
-        const newName = prompt("New name:", name);
+      } else if (action === "rename") {
+        const newName = await modal.prompt("Choose a new name:", name, { title: "Rename item", maxLength: 255 });
         if (newName && newName !== name) {
           const parent = full.split("/").slice(0, -1).join("/") || "/";
           const dest = parent === "/" ? "/" + newName : parent + "/" + newName;
@@ -620,7 +621,7 @@ document.getElementById("btn-new-file").onclick = async () => {
       }
       return;
     }
-    const name = prompt("File name:");
+    const name = await modal.prompt("Choose a name for the new file:", "", { title: "New file", maxLength: 255 });
     if (!name) return;
     const base = dest.path || "/";
     const path = (base === "/" ? "" : base.replace(/\/$/, "")) + "/" + name.replace(/^\/+/, "");
@@ -645,7 +646,7 @@ document.getElementById("btn-new-folder").onclick = async () => {
       setStatus("URL import is for files — use Import");
       return;
     }
-    const name = prompt("Folder name:");
+    const name = await modal.prompt("Choose a name for the new folder:", "", { title: "New folder", maxLength: 255 });
     if (!name) return;
     const base = dest.path || "/";
     const path = (base === "/" ? "" : base.replace(/\/$/, "")) + "/" + name.replace(/^\/+/, "");
@@ -672,7 +673,7 @@ document.getElementById("btn-import").onclick = async () => {
     if (!kindChoice) return;
     if (kindChoice === "url") {
       const dest = await vfsPicker.chooseDestination("import");
-      const url = dest?.mode === "url" ? dest.url : vfsPicker.normalizeFetchUrl(prompt("URL:") || "");
+      const url = dest?.mode === "url" ? dest.url : vfsPicker.normalizeFetchUrl(await modal.prompt("Enter the URL to import:", "", { title: "Import from URL", maxLength: 4096 }));
       if (!url) return;
       const dir = dest?.path || dest?.dir || vfsPicker.resolveWorkDir(document.getElementById("current-path")?.textContent);
       const { buf, name, mime } = await vfsPicker.fetchUrlToBytes(url);
@@ -802,7 +803,7 @@ document.getElementById("btn-import-downloads").onclick = async () => {
       setStatus("No files found");
       return;
     }
-    const target = prompt(`Found ${files.length} files. Import into which VFS path?`, "/downloads");
+    const target = await modal.prompt(`Found ${files.length} files. Choose the destination VFS path.`, "/downloads", { title: "Import Downloads", maxLength: 1024 });
     if (!target) return;
     if (!fs.exists(target)) await fs.mkdir(target);
     await fs.importFiles(files, target);
@@ -919,7 +920,7 @@ document.getElementById("btn-save").onclick = async () => {
   try {
     await ed.saveActive();
   } catch (e) {
-    alert("Save failed: " + e.message);
+    await modal.alert("Save failed: " + e.message, { title: "Save failed" });
   }
 };
 
@@ -973,7 +974,7 @@ if (msBtn) {
       monacoSettings.defineExtraThemes();
       monacoSettings.openSettingsDrawer();
     } catch (e) {
-      alert("Settings: " + e.message);
+      await modal.alert("Settings: " + e.message, { title: "Settings error" });
     }
   };
 }
@@ -1036,7 +1037,7 @@ function bindToolButtons() {
         setStatus("Media editor open");
       } catch (err) {
         console.error(err);
-        alert("Media button error: " + err.message);
+        await modal.alert("Media button error: " + err.message, { title: "Media editor error" });
         setStatus("Media editor failed");
       }
     };
@@ -1049,7 +1050,7 @@ function bindToolButtons() {
       try {
         let p = window.__n3xnActivePath;
         if (!p || !/\.html?$/i.test(p)) {
-          p = prompt("HTML file path in VFS:", p || "/index.html");
+          p = await modal.prompt("Enter the HTML file path in VFS:", p || "/index.html", { title: "Open HTML visual editor", maxLength: 1024 });
         }
         if (!p) return;
         setStatus("Opening HTML visual editor…");
@@ -1057,7 +1058,7 @@ function bindToolButtons() {
         setStatus("HTML visual editor open");
       } catch (err) {
         console.error(err);
-        alert("HTML+ button error: " + err.message);
+        await modal.alert("HTML+ button error: " + err.message, { title: "HTML visual editor error" });
         setStatus("HTML visual failed");
       }
     };
@@ -1202,7 +1203,7 @@ setupInstallPrompt();
       }
       openGithubPanel(gh, storage);
     } catch (e) {
-      alert("GitHub module: " + e.message);
+      await modal.alert("GitHub module: " + e.message, { title: "GitHub module error" });
     }
   };
 
@@ -1256,7 +1257,7 @@ setupInstallPrompt();
       body.querySelector("#gh-out").textContent = typeof s === "string" ? s : JSON.stringify(s, null, 2);
     };
     body.querySelector("#gh-auth").onclick = async () => {
-      const tok = prompt("GitHub classic token (ghp_…):");
+      const tok = await modal.prompt("Enter your GitHub classic token. It is sent only to the GitHub module.", "", { title: "GitHub sign-in", type: "password", maxLength: 512 });
       if (!tok) return;
       try {
         const user = await gh.setToken(tok);

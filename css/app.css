@@ -1243,3 +1243,37 @@
 .welcome-actions .btn { font: 13px system-ui, sans-serif; padding: 9px 15px; }
 .welcome-shortcuts { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; color: #858585; font: 11px system-ui, sans-serif; }
 .welcome-shortcuts kbd { border: 1px solid #4a4a4a; border-radius: 3px; padding: 2px 5px; color: #ccc; background: #2d2d2d; }
+
+
+/* N3XN Security Review */
+.n3xn-security-overlay{position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+.n3xn-security-panel{width:min(860px,96vw);max-height:min(92vh,900px);overflow:auto;background:#10131b;color:#e8edf7;border:1px solid #6b7280;border-radius:12px;padding:20px;box-shadow:0 20px 80px #000;box-sizing:border-box;font:13px/1.5 system-ui,sans-serif}
+.n3xn-security-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #374151;padding-bottom:10px;margin-bottom:12px}
+.n3xn-security-header h2{font-size:20px;margin:0;color:#fff}
+.n3xn-security-subtitle,.n3xn-security-location{color:#aab5c8;font-size:11px}
+.n3xn-security-intro{font-size:14px;color:#fff}
+.n3xn-security-risks{padding-left:22px;color:#d1d8e5}
+.n3xn-security-risks li{margin:5px 0}
+.n3xn-security-notice{padding:10px 12px;background:#252b39;border-left:3px solid #60a5fa;border-radius:5px}
+.n3xn-security-summary{padding:10px 12px;border-radius:6px;background:#252b39;font-weight:700;margin:12px 0}
+.n3xn-security-summary[data-level=high]{border-left:4px solid #ef4444}
+.n3xn-security-summary[data-level=medium]{border-left:4px solid #f59e0b}
+.n3xn-security-summary[data-level=info]{border-left:4px solid #60a5fa}
+.n3xn-security-findings{display:grid;gap:8px}
+.n3xn-security-finding{border:1px solid #374151;border-radius:7px;padding:10px;background:#171c27}
+.n3xn-security-finding-top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.n3xn-security-badge{font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:20px;background:#374151}
+.n3xn-security-finding .n3xn-security-badge{color:#e5e7eb}
+.n3xn-security-location,.n3xn-security-sample{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px}
+.n3xn-security-sample{color:#fbbf24;background:#0b0e14;padding:5px;border-radius:4px}
+.n3xn-security-empty,.n3xn-security-limit{color:#cbd5e1}
+.n3xn-security-urls{margin-top:12px;border:1px solid #374151;border-radius:6px;padding:8px}
+.n3xn-security-url{font:11px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;padding:4px 0;color:#cbd5e1}
+.n3xn-security-remember{display:flex;align-items:center;gap:8px;margin:16px 0 10px;color:#cbd5e1}
+.n3xn-security-remember input{width:16px;height:16px}
+.n3xn-security-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;border-top:1px solid #374151;padding-top:12px}
+.n3xn-security-actions button{border:1px solid #64748b;border-radius:6px;padding:9px 13px;background:#252b39;color:#fff;font-weight:600;cursor:pointer}
+.n3xn-security-actions .n3xn-security-continue{background:#1d4ed8;border-color:#3b82f6}
+.n3xn-security-actions .n3xn-security-remember-button{background:#7c2d12;border-color:#c2410c}
+.n3xn-security-actions button:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+@media(max-width:600px){.n3xn-security-overlay{padding:6px}.n3xn-security-panel{width:100%;max-height:96vh;padding:13px}.n3xn-security-actions{display:grid;grid-template-columns:1fr}.n3xn-security-actions button{width:100%}}

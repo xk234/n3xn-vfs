@@ -1519,7 +1519,7 @@ async function authenticate() {
             render();
             showGlobal({ ...entry, value: window[entry.name], type: typeName(window[entry.name]) });
           } catch (err) {
-            window.alert(String(err));
+            void n3xnDialog("alert", String(err), { title: "DevTools error" });
           }
         };
         detail.append(el("div", { className: `${NS}side-heading` }, "Edit"), edit, save);
@@ -1650,7 +1650,7 @@ async function authenticate() {
       if (!(await authenticate())) return;
       const kind = select.value;
       if (kind === "JS variables") {
-        const name = window.prompt("Global property name (window.NAME):");
+        const name = await n3xnDialog("prompt", "Global property name (window.NAME):");
         if (!name) return;
         const raw = window.prompt("Value (JSON or plain string):", '""');
         if (raw === null) return;
@@ -1662,13 +1662,13 @@ async function authenticate() {
           window[name] = v;
           render();
         } catch (err) {
-          window.alert(String(err));
+          window.await n3xnDialog("alert", String(err), { title: "DevTools error" });
         }
         return;
       }
-      const key = window.prompt("Key / cookie name:");
+      const key = await n3xnDialog("prompt", "Key / cookie name:");
       if (!key) return;
-      const value = window.prompt("Value:", "") ?? "";
+      const value = await n3xnDialog("prompt", "Value:", { value: "" }) ?? "";
       try {
         if (kind === "localStorage") localStorage.setItem(key, value);
         else if (kind === "sessionStorage") sessionStorage.setItem(key, value);
@@ -1686,10 +1686,10 @@ async function authenticate() {
       if (!(await authenticate())) return;
       const kind = select.value;
       if (kind === "JS variables") {
-        window.alert("Clear all is not available for JS variables (would break the page).");
+        void n3xnDialog("alert", "Clear all is not available for JS variables (would break the page).", { title: "Action unavailable" });
         return;
       }
-      if (!window.confirm(`Clear all ${kind}?`)) return;
+      if (!(await n3xnDialog("confirm", `Clear all ${kind}?`, { title: "Clear storage", danger: true, okText: "Clear all" }))) return;
       if (kind === "localStorage") localStorage.clear();
       else if (kind === "sessionStorage") sessionStorage.clear();
       else if (kind === "cookies") {
@@ -2818,7 +2818,7 @@ ${favicon ? `<link rel="icon" href="${escapeHTML(favicon)}">` : ""}
   function openAboutCloak() {
     const popup = window.open("about:blank", "_blank");
     if (!popup) {
-      window.alert("Popup blocked.");
+      void n3xnDialog("alert", "Popup blocked.", { title: "Popup blocked" });
       return;
     }
     const html = buildCloakHtml(location.href);

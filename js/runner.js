@@ -217,6 +217,9 @@ function showPreview(innerHtml, title, blobUrl) {
     <div class="preview-body">${innerHtml}</div>
   `;
 
+  const runtimeFrame = container.querySelector(".preview-body iframe");
+  if (runtimeFrame && blobUrl) window.__n3xnRuntimeMonitor?.registerStandaloneTarget(title || "n3xn-preview", runtimeFrame.contentWindow);
+
   document.getElementById("btn-preview-close").onclick = hidePreview;
   document.getElementById("btn-preview-fullscreen").onclick = () => {
     const body = container.querySelector(".preview-body");
@@ -311,7 +314,6 @@ export async function runHtml(path) {
   const { url } = createBlobFromText(source, "text/html", "html-offline:" + path);
   const frame = createVfsFrame({ src: url, title: `n3xn preview: ${path}`, allow: IFRAME_ALLOW });
   showPreviewFrame(frame, `HTML · ${path}`, url);
-  window.__n3xnRuntimeMonitor?.registerStandaloneTarget("html-offline:" + path, frame.contentWindow);
   termPrint(`HTML preview (in-app): ${path}`, "ok");
   return url;
 }
@@ -713,7 +715,7 @@ export async function runN3SiteFile(path) {
     if (a.error) termPrint(`  ! ${a.path}: ${a.error}`, "err");
     else termPrint(`  ${a.method} ${a.path} → ${a.url}`, "out");
   });
-  window.open(url, "_blank");
+  openRuntimeWindow(url, "lang:" + path);
   try {
     showPreview(
       `<iframe src="${url}" style="width:100%;height:100%;border:0;background:#fff" allow="fullscreen" allowfullscreen></iframe>`,

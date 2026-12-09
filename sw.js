@@ -993,6 +993,41 @@ async function waitForScramjetConfig(worker, timeoutMs = 15000) {
   throw new Error("Scramjet controller config is not ready in $scramjet IndexedDB; expected prefix " + SCRAMJET_PREFIX + detail);
 }
 
+function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
+  if (!response || response.status === 204 || response.status === 304) return Promise.resolve(response);
+  const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
+  if (!contentType.includes("text/html")) return Promise.resolve(response);
+  return response.clone().text().then(html => {
+    if (!html || /data-n3xn-runtime-devtools=["']1["']/.test(html)) return response;
+    let out = String(html).replace(/^\\uFEFF/, "");
+    if (typeof out.toWellFormed === "function") out = out.toWellFormed();
+    if (!/<html(?:\\s[^>]*)?>/i.test(out)) {
+      out = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>" + out + "</body></html>";
+    } else if (!/<head(?:\\s[^>]*)?>/i.test(out)) {
+      out = out.replace(/<html(?:\\s[^>]*)?>/i, match => match + "<head><meta charset=\"utf-8\"></head>");
+    }
+    const runtimeId = String(requestUrl || "scramjet") + "@" + Date.now().toString(36);
+    const devtoolsUrl = new URL("/js/penguin-eruda.js", self.location.origin).href;
+    const agentUrl = new URL("/js/runtime-agent.js", self.location.origin).href;
+    const tags = '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1"></script>\\n' +
+      '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' +
+      encodeURIComponent(runtimeId) + '"></script>\\n';
+    if (/<\\/head>/i.test(out)) out = out.replace(/<\\/head>/i, tags + "</head>");
+    else out = out.replace(/<head(?:\\s[^>]*)?>/i, match => match + tags);
+    const headers = new Headers(response.headers);
+    for (const name of ["Content-Length", "Content-Encoding", "Content-MD5", "ETag", "Content-Range", "Accept-Ranges"]) headers.delete(name);
+    headers.set("X-N3XN-Eruda-Injected", "1");
+    return new Response(out, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    });
+  }).catch(error => {
+    console.warn("[n3xn sw] Eruda HTML injection skipped:", requestUrl, error);
+    return response;
+  });
+}
+
 async function fetchScramjetOffline(event) {
   const cache = await caches.open(SCRAMJET_CACHE);
   const isGet = event.request.method === "GET";
@@ -1000,7 +1035,7 @@ async function fetchScramjetOffline(event) {
   const privateRequest = event.request.headers.has("Authorization") || /[?&](?:token|access_token|auth|signature|sig|key)=/i.test(requestUrl.search);
   if (isGet && !privateRequest) {
     const hit = await cache.match(event.request);
-    if (hit) return hit;
+    if (hit) return event.request.method === "HEAD" ? hit : await injectN3xnErudaIntoScramjetHtml(hit, requestUrl.href);
   }
   try {
     const worker = scramjetWorker || await scramjetWorkerReady;
@@ -1011,7 +1046,8 @@ async function fetchScramjetOffline(event) {
     await waitForScramjetConfig(worker);
     const routedEvent = scramjetRouteEvent(event);
     if (!worker.route(routedEvent)) return new Response("Not a Scramjet route", { status: 404 });
-    const response = await worker.fetch(routedEvent);
+    let response = await worker.fetch(routedEvent);
+    if (event.request.method !== "HEAD") response = await injectN3xnErudaIntoScramjetHtml(response, requestUrl.href);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
     const cacheControl = response.headers.get("Cache-Control") || "";
     const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm)/i.test(contentType);

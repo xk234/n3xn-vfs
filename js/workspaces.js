@@ -318,8 +318,12 @@ function createWorkspaceHandle(id, config) {
       assertApi("serviceWorker");
       if (!config.serviceWorker.enabled || config.serviceWorker.mode === "disabled") throw new Error("Workspace service-worker API is disabled.");
       if (!(config.serviceWorker.actions || []).includes(String(name))) throw new Error("Service-worker action is not allowed by this workspace manifest.");
-      const controller = navigator.serviceWorker && navigator.serviceWorker.controller;
-      if (!controller) throw new Error("N3XN service worker is not controlling this page.");
+      let controller = navigator.serviceWorker && navigator.serviceWorker.controller;
+      if (!controller && navigator.serviceWorker) {
+        const registration = await navigator.serviceWorker.ready;
+        controller = registration.active;
+      }
+      if (!controller) throw new Error("N3XN service worker is not active.");
       return new Promise((resolve, reject) => {
         const channel = new MessageChannel();
         const timer = setTimeout(() => { channel.port1.close(); reject(new Error("Workspace SW action timed out.")); }, 10000);

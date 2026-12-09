@@ -736,7 +736,7 @@ export async function runPython(path) {
 export async function run(path, mode) {
   if (!path) throw new Error("No file path");
   const m = mode || detectRunner(path);
-  if (securityReview.isReviewableFile(path, m)) {
+  if (m !== "python" && m !== "py" && securityReview.isReviewableFile(path, m)) {
     const activeFile = await fs.readFile(path);
     const activeSource = typeof activeFile === "string" ? activeFile : activeFile && typeof activeFile.text === "function" ? await activeFile.text() : activeFile instanceof Uint8Array ? new TextDecoder().decode(activeFile) : "";
     const mayRun = await securityReview.reviewVfsFile(path, activeSource, { title: "Run file: " + path });
@@ -828,6 +828,11 @@ export async function runActive(mode) {
 export async function runCodeInPlace(type, code, opts = {}) {
   const t = (type || "js").toLowerCase();
   const log = opts.log || termPrint;
+  if (["js","javascript","python","py","lua","sql","scheme","bf","brainfuck"].includes(t)) {
+    const ext = t === "python" || t === "py" ? "py" : t === "scheme" ? "scm" : t === "brainfuck" ? "bf" : t === "javascript" ? "js" : t;
+    const mayRun = await securityReview.reviewSource(code, "terminal-inline." + ext, { title: "Run inline " + t + " code" });
+    if (!mayRun) { const error = new Error("Run cancelled after security review"); error.code = "N3XN_RUN_CANCELLED"; throw error; }
+  }
   if (t === "nmath" || t === "ecalc") {
     const nm = await import("./nmath.js");
     return nm.runNmath(code, { log });

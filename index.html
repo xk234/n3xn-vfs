@@ -155,6 +155,9 @@
             <div class="tabs" id="editor-tabs"></div>
             <div class="run-bar" id="run-bar">
               <button id="btn-save" class="btn small" title="Save file (Ctrl+S)">💾 Save</button>
+              <select id="editor-encoding" class="encoding-select" title="Per-file text encoding" aria-label="Text encoding" hidden>
+                <option value="utf-8">UTF-8</option><option value="utf-16le">UTF-16 LE</option><option value="utf-16be">UTF-16 BE</option><option value="windows-1252">Windows-1252</option><option value="iso-8859-1">ISO-8859-1</option>
+              </select>
               <button id="btn-run" class="btn small primary" title="Run / Preview (Ctrl+Enter)">▶ Run</button>
               <button id="btn-run-settings" class="btn small ghost" title="Encrypted settings for this file">⚙ Run config</button>
               <select id="run-mode" title="Run mode">

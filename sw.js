@@ -675,13 +675,13 @@ async function fetchScramjetOffline(event) {
  * to read a VFS file and returns the bytes as a normal same-origin response.
  */
 async function workspaceVfsResponse(event, url) {
-  const match = url.pathname.match(/^\\/__n3xn__\\/workspace\\/([^/]+)\\/(.*)$/);
-  if (!match) return new Response("Bad workspace URL", { status: 400 });
+  const routeParts = url.pathname.split("/");
+  if (routeParts[1] !== "__n3xn__" || routeParts[2] !== "workspace" || !routeParts[3]) return new Response("Bad workspace URL", { status: 400 });
   let workspaceId;
   let relativePath;
   try {
-    workspaceId = decodeURIComponent(match[1]);
-    relativePath = match[2].split("/").map(decodeURIComponent).join("/");
+    workspaceId = decodeURIComponent(routeParts[3]);
+    relativePath = routeParts.slice(4).map(decodeURIComponent).join("/");
   } catch (_) { return new Response("Invalid workspace path", { status: 400 }); }
   const client = event.clientId ? await self.clients.get(event.clientId) : null;
   if (!client) return new Response("Workspace request has no active N3XN client", { status: 503 });
@@ -1259,6 +1259,39 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
   const data = event.data;
   if (!data || typeof data !== "object") return;
+  if (data.type === "N3XN_WORKSPACE_ACTION") {
+    event.waitUntil((async () => {
+      const port = event.ports && event.ports[0];
+      if (!port) return;
+      try {
+        const namespace = String(data.data && data.data.namespace || data.workspaceId || "default").replace(/[^a-z0-9._-]/gi, "-").slice(0, 80);
+        const cacheName = "n3xn-workspace-" + namespace;
+        let result = null;
+        if (data.action === "cache.clear") {
+          result = await caches.delete(cacheName);
+        } else if (data.action === "cache.keys") {
+          const cache = await caches.open(cacheName);
+          result = (await cache.keys()).map(request => request.url);
+        } else if (data.action === "cache.prefetch") {
+          const cache = await caches.open(cacheName);
+          const urls = Array.isArray(data.data && data.data.urls) ? data.data.urls : [];
+          result = [];
+          for (const value of urls) {
+            const target = new URL(String(value), self.location.origin);
+            if (target.origin !== self.location.origin) throw new Error("Managed cache prefetch currently accepts N3XN same-origin URLs only.");
+            const response = await fetch(target.href);
+            if (response.ok) { await cache.put(target.href, response.clone()); result.push({ url: target.href, ok: true }); }
+            else result.push({ url: target.href, ok: false, status: response.status });
+          }
+        } else {
+          throw new Error("Unknown or unsupported workspace SW action: " + data.action);
+        }
+        port.postMessage({ result });
+      } catch (error) {
+        port.postMessage({ error: error.message || String(error) });
+      }
+    })());
+  }
 
   if (data.type === "WARM_MONACO") event.waitUntil(warmMonaco());
   if (data.type === "WARM_PYODIDE") {

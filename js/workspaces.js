@@ -464,6 +464,31 @@ function createWorkspaceHandle(id, config) {
     delete(key) { return rpc("N3XN_WORKSPACE_API",{method:"storage.delete",key}); },
     clear() { return rpc("N3XN_WORKSPACE_API",{method:"storage.clear"}); }
   };
+  function makeCompatStore(namespace) {
+    const indexKey=namespace+":__keys";
+    return Object.freeze({
+      async get(key){return storage.get(namespace+":"+String(key));},
+      async set(key,value){const name=String(key),index=await storage.get(indexKey)||[];await storage.set(namespace+":"+name,value);if(!index.includes(name)){index.push(name);await storage.set(indexKey,index);}return value;},
+      async delete(key){const name=String(key),index=await storage.get(indexKey)||[];await storage.delete(namespace+":"+name);await storage.set(indexKey,index.filter(item=>item!==name));},
+      async keys(){return(await storage.get(indexKey)||[]).slice();},
+      async values(){const keys=await storage.get(indexKey)||[];return Promise.all(keys.map(key=>storage.get(namespace+":"+key)));},
+      async clear(){const keys=await storage.get(indexKey)||[];await Promise.all(keys.map(key=>storage.delete(namespace+":"+key)));await storage.delete(indexKey);}
+    });
+  }
+  const storageCompat=Object.freeze({
+    indexedDB:Object.freeze({open(databaseName="default",storeName="default"){return makeCompatStore("compat:idb:"+String(databaseName)+":"+String(storeName));}}),
+    localStorage:makeCompatStore("compat:localStorage"),
+    sessionStorage:makeCompatStore("compat:sessionStorage"),
+    opfs:Object.freeze({
+      readFile(path){return fsApi.read(path);},
+      readText(path){return fsApi.readText(path);},
+      writeFile(path,value,mime){return fsApi.write(path,value,mime);},
+      removeEntry(path){return fsApi.remove(path);},
+      list(path=""){return fsApi.list(path);}
+    }),
+    async nativeCapabilities(){let ls=false,ss=false;try{ls=!!window.localStorage;}catch(_){}try{ss=!!window.sessionStorage;}catch(_){}return{indexedDB:!!window.indexedDB,opfs:!!(navigator.storage&&navigator.storage.getDirectory),cacheStorage:!!window.caches,localStorage:ls,sessionStorage:ss,secureContext:!!window.isSecureContext,encryptedVfsFallback:true};}
+  });
+  storage.compat=storageCompat;
   let workspacePyodide = null, workspacePyodideLoading = null;
   async function ensureWorkspacePyodide() {
     if (workspacePyodide) return workspacePyodide;

@@ -145,10 +145,10 @@ export function validateWorkspaceConfig(input) {
   const swMode = input.serviceWorker && input.serviceWorker.mode;
   if (swMode && !SW_MODES.has(swMode)) errors.push("Unsupported service-worker mode: " + swMode);
   const security = input.security || {};
-  const vfsSecurity = security.vfs || {};
+  const vfsSecurity = merge(DEFAULT_CONFIG.security.vfs, security.vfs || {});
   if (vfsSecurity.encryption !== "required" || vfsSecurity.algorithm !== "AES-GCM-256") errors.push("VFS encryption is mandatory and cannot be changed by a workspace.");
   if (vfsSecurity.exposeKeys !== false || vfsSecurity.plaintextExport !== false || vfsSecurity.directOpfsAccess !== false) errors.push("Workspace configuration cannot expose VFS keys, plaintext storage, or direct OPFS access.");
-  const fsSecurity = security.filesystem || {};
+  const fsSecurity = merge(DEFAULT_CONFIG.security.filesystem, security.filesystem || {});
   if (fsSecurity.scope !== "workspace-only" || fsSecurity.allowConfigWrite !== false || fsSecurity.allowWorkspaceDelete !== false) errors.push("Workspace filesystem security cannot be weakened.");
   if (input.network) {
     validateHeaders(input.network.request && input.network.request.headers || {}, "network.request.headers", errors);
@@ -162,7 +162,7 @@ export function validateWorkspaceConfig(input) {
   if (mode === "blob" && input.serviceWorker && input.serviceWorker.mode === "native") {
     errors.push("A blob: document cannot be the script URL/scope host for a native service-worker registration.");
   }
-  const isolation = input.security && input.security.isolation && input.security.isolation.level || "same-origin-path";
+  const isolation = input.security && input.security.isolation && input.security.isolation.level || DEFAULT_CONFIG.security.isolation.level;
   if (!["same-origin-path","sandboxed-opaque"].includes(isolation)) errors.push("Unsupported workspace isolation level: " + isolation);
   if (isolation === "sandboxed-opaque" && mode !== "srcdoc") errors.push("sandboxed-opaque isolation currently requires runtime.document=srcdoc.");
   if (mode === "about:blank" && input.runtime && input.runtime.origin && input.runtime.origin.opaque) {

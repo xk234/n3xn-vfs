@@ -88,7 +88,7 @@ function ensureHost() {
   hostEl = document.createElement("div");
   hostEl.id = "n3xn-jspaint-host";
   hostEl.setAttribute("data-n3xn", "safe");
-  Object.assign(hostEl.style, { position: "fixed", inset: "0", zIndex: "12000", background: "rgba(5,5,8,.96)", display: "flex", flexDirection: "column" });
+  Object.assign(hostEl.style, { position: "fixed", inset: "0", zIndex: "15000", background: "rgba(5,5,8,.96)", display: "flex", flexDirection: "column" });
   hostEl.innerHTML = '<div data-n3xn="safe" style="flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #1a1a28;background:#0a0a0f;color:#e8e8f0;font:13px system-ui,sans-serif"><strong>JS Paint · n3xn VFS</strong><span id="n3xn-jspaint-file" style="opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><span style="flex:1"></span><button type="button" id="n3xn-jspaint-close" style="cursor:pointer;padding:6px 12px;border-radius:6px;border:1px solid #333;background:#1a1a28;color:#fff">Close</button></div><div id="n3xn-jspaint-frame-wrap" data-n3xn="safe" style="flex:1;position:relative;min-height:0"></div>';
   document.body.appendChild(hostEl);
   hostEl.querySelector("#n3xn-jspaint-close").addEventListener("click", closeImageEditor);
@@ -120,7 +120,7 @@ function wireSystemHooks(win, session) {
     try {
       const suggested = guessName(pathFromHandle(defaultPath) || session.path, defaultFileName || session.fileName || "untitled.png");
       const path = session.saveDirectory
-        ? await (async () => { const name = window.prompt("Save image as:", suggested); return name ? normalizePath(session.saveDirectory + "/" + String(name).trim().replace(/^\\/+/, "")) : null; })()
+        ? await (async () => { const name = window.prompt("Save image as:", suggested); if (!name) return null; const clean = String(name).trim(); if (!clean || /[\\\\/]/.test(clean) || clean === "." || clean === "..") throw new Error("Enter a file name without folder separators."); return normalizePath(session.saveDirectory + "/" + clean); })()
         : await chooseVfsSavePath(suggested, session.path || "/images/" + suggested);
       if (!path) return;
       const format = formats.find((item) => item.formatID === defaultFileFormatID) || formats[0];

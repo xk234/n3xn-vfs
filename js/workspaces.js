@@ -354,8 +354,8 @@ function createWorkspaceHandle(id, config) {
       if (!ORIGIN_MODES.has(mode)) throw new Error("Unsupported document mode: " + mode);
       const securityReview = await import("./security-review.js");
       const isolation = config.security && config.security.isolation && config.security.isolation.level || "same-origin-path";
-      const reviewNotice = (mode === "http" || mode === "external")
-        ? "This mode opens remote content. N3XN can inspect local workspace files, but cannot inspect the remote page's complete code before it loads. Browser extensions with access to that site may also inspect or modify it."
+      const reviewNotice = (mode === "http" || mode === "https" || mode === "external")
+        ? (mode === "http" ? "This WorkSpace opens a top-level HTTP page. HTTP does not encrypt transport, and browser extensions with permission for the site may inspect or modify the page. N3XN cannot fully inspect remote page code before it loads." : "This WorkSpace opens a top-level HTTP(S) page. HTTPS protects transport, not against malicious scripts or browser extensions with permission for the site. Extensions may inspect or modify page content; N3XN cannot fully isolate the page from them. External remote code cannot be fully inspected before it loads.")
         : isolation === "same-origin-path"
           ? "This WorkSpace uses trusted same-origin compatibility mode. It is not an origin security boundary and may share access to N3XN-origin resources."
           : "The sandbox reduces access to the N3XN shell, but cannot prevent network-based IP disclosure or protect against malicious browser extensions.";

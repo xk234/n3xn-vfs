@@ -79,7 +79,6 @@ export async function getStandaloneScriptSource() {
 
 const RUNTIME_DEVTOOLS_SRC = new URL("./runtime-devtools.js", import.meta.url).href;
 const RUNTIME_AGENT_SRC = new URL("./runtime-agent.js", import.meta.url).href;
-const RUNTIME_MONITOR_SRC = new URL("./runtime-monitor.js", import.meta.url).href;
 
 // Eruda is a baseline runtime tool, not an opt-in n3xn DevTools preference.
 // Inject it into every generated HTML document, including user-created VFS files.
@@ -107,10 +106,9 @@ function injectPenguinEruda(html, meta = {}) {
     out = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + out + '</body></html>';
   }
   const runtimeId = String(meta.path || "standalone") + "@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
-  const monitorTag = `<script src="${RUNTIME_MONITOR_SRC}" data-n3xn-runtime-host="1"></script>\\n`;
   const devtoolsTag = `<script src="${RUNTIME_DEVTOOLS_SRC}" data-n3xn-runtime-devtools="1"></script>\\n`;
   const agentTag = `<script src="${RUNTIME_AGENT_SRC}" data-n3xn-runtime-agent="1" data-runtime-id="${encodeURIComponent(runtimeId)}"></script>\\n`;
-  const tag = monitorTag + devtoolsTag + agentTag;
+  const tag = devtoolsTag + agentTag;
   if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tag + "</head>");
   else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, (match) => match + "\n" + tag);
   else out = tag + out;

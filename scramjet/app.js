@@ -92,8 +92,10 @@ function updateControls() {
 }
 function switchTab(id) {
   activeId = id;
-  for (const tab of tabs) tab.frame.frame.hidden = tab.id !== id;
-  $("welcome").hidden = true;
+  const active = tabs.find((tab) => tab.id === id) || null;
+  for (const tab of tabs) tab.frame.frame.hidden = tab.id !== id || !tab.url;
+  // An empty tab is the browser's new-tab/home screen, not a blank iframe.
+  $("welcome").hidden = !!active?.url;
   renderTabs(); updateControls();
 }
 async function newTab(url = "") {
@@ -133,7 +135,7 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
         tab.historyIndex = tab.history.length - 1;
       }
     }
-    updateControls(); renderTabs();
+    switchTab(tab.id);
     status("Loading " + url, "ready");
   } catch (error) {
     status(error.message || String(error), "failed");

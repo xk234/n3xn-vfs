@@ -145,7 +145,7 @@ export function validateWorkspaceConfig(input) {
     validateHeaders(input.headers && input.headers.request || {}, "headers.request", errors);
     validateHeaders(input.headers && input.headers.response || {}, "headers.response", errors);
   }
-  if (mode === "http" && input.serviceWorker && input.serviceWorker.enabled) {
+  if (mode === "http" && input.serviceWorker && input.serviceWorker.enabled && input.serviceWorker.mode === "native") {
     errors.push("HTTP remote documents cannot register service workers. Use managed N3XN routing or HTTPS.");
   }
   if (mode === "blob" && input.serviceWorker && input.serviceWorker.mode === "native") {

@@ -66,12 +66,12 @@
       const consoleTool=eruda.get("console");
       if(consoleTool&&!consoleTool.__n3xnBridgeAttached&&typeof consoleTool.on==="function"){
         consoleTool.__n3xnBridgeAttached=true;
-        consoleTool.on("all",(level,args)=>{
-          const values=Array.isArray(args)?args:Array.from(args||[]);
-          consoleQueue.push({time:Date.now(),level:safe(level,30),args:values.slice(0,12).map(serialize)});
-          if(consoleQueue.length>100)consoleQueue.shift();
-        });
-        consoleTool.on("error",(...args)=>push("console-error",args.slice(0,8).map(serialize)));
+        for(const level of ["trace","debug","info","warn","error","log","html"]){
+          consoleTool.on(level,(...args)=>{
+            consoleQueue.push({time:Date.now(),level,args:args.slice(0,12).map(serialize)});
+            if(consoleQueue.length>100)consoleQueue.shift();
+          });
+        }
       }
       consoleAttached=!!consoleTool;
     }catch(_){}

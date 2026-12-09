@@ -850,10 +850,12 @@ async function runActiveFile() {
   try {
     // Save first so preview uses latest content
     await ed.saveActive();
-    const activeFile = await fs.readFile(path);
-    const activeSource = typeof activeFile === "string" ? activeFile : activeFile && typeof activeFile.text === "function" ? await activeFile.text() : activeFile instanceof Uint8Array ? new TextDecoder().decode(activeFile) : "";
-    const mayRun = await securityReview.reviewVfsFile(path, activeSource, { title: "Run file: " + path });
-    if (!mayRun) { setStatus("Run cancelled after security review"); return; }
+    if (securityReview.isReviewableFile(path, mode)) {
+      const activeFile = await fs.readFile(path);
+      const activeSource = typeof activeFile === "string" ? activeFile : activeFile && typeof activeFile.text === "function" ? await activeFile.text() : activeFile instanceof Uint8Array ? new TextDecoder().decode(activeFile) : "";
+      const mayRun = await securityReview.reviewVfsFile(path, activeSource, { title: "Run file: " + path });
+      if (!mayRun) { setStatus("Run cancelled after security review"); return; }
+    }
     await runner.run(path, mode);
     const closeBtn = document.getElementById("btn-preview-close-bar");
     if (closeBtn && runner.isPreviewVisible()) closeBtn.classList.remove("hidden");

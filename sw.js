@@ -11,6 +11,7 @@ const ERUDA_PREFIX = "/eruda/";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
 const MONACO_VERSION = "0.52.2";
+const JSPAINT_CACHE = "xkpaint-shell-v2";
 const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONACO_VERSION + "/";
 const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco-editor@" + MONACO_VERSION + "/flat";
 const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_manifest_" + MONACO_VERSION + ".json";
@@ -198,6 +199,7 @@ const SHELL_URLS = [
   "./js/crypto.js",
   "./js/custom-languages.js",
   "./js/db.js",
+  "./js/encoding.js",
   "./js/editor.js",
   "./js/fs.js",
   "./js/opfs-storage.js",
@@ -311,7 +313,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE]);
+      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE, JSPAINT_CACHE]);
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
       await loadFlags();

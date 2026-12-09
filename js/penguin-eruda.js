@@ -65,6 +65,61 @@
 })(typeof window !== "undefined" ? window : null);
 
 /* Exact PenguinProxy Eruda customization port (xk234/PenguinProxy script.js). */
+function getPenguinErudaPrefs(win) {
+  const defaults = { theme: "AMOLED", transparency: 0.71, displaySize: 46 };
+  try {
+    const saved = JSON.parse(win.localStorage.getItem("n3xn_eruda_preferences") || "{}");
+    return {
+      theme: typeof saved.theme === "string" ? saved.theme : defaults.theme,
+      transparency: Number.isFinite(Number(saved.transparency)) ? Math.max(0, Math.min(1, Number(saved.transparency))) : defaults.transparency,
+      displaySize: Number.isFinite(Number(saved.displaySize)) ? Math.max(20, Math.min(100, Number(saved.displaySize))) : defaults.displaySize
+    };
+  } catch (_) { return defaults; }
+}
+
+function definePenguinMonacoTheme(win) {
+  if (!win.monaco?.editor) return "vs-dark";
+  const root = win.eruda?._$el?.get ? win.eruda._$el.get(0) : null;
+  const searchRoot = root?.shadowRoot || root;
+  const nodes = searchRoot ? [root, ...Array.from(searchRoot.querySelectorAll("*"))] : [];
+  let background = "#000000";
+  let foreground = "#f2f4f8";
+  for (const node of nodes) {
+    if (!node || !node.isConnected) continue;
+    const style = win.getComputedStyle(node);
+    const bg = style.backgroundColor;
+    if (bg && bg !== "transparent" && !/rgba\\([^)]*,\\s*0\\s*\\)$/.test(bg)) {
+      background = bg;
+      if (style.color) foreground = style.color;
+      if (/panel|container|content|body/i.test(String(node.className || ""))) break;
+    }
+  }
+  const name = "n3xn-eruda-live";
+  try {
+    win.monaco.editor.defineTheme(name, {
+      base: "vs-dark", inherit: true, rules: [],
+      colors: {
+        "editor.background": background,
+        "editor.foreground": foreground,
+        "editorCursor.foreground": foreground,
+        "editor.selectionBackground": "rgba(110,170,255,0.28)",
+        "editor.lineHighlightBackground": "rgba(255,255,255,0.045)",
+        "editorLineNumber.foreground": "rgba(210,220,235,0.42)",
+        "editorLineNumber.activeForeground": foreground,
+        "editorWidget.background": background,
+        "editorWidget.border": "rgba(255,255,255,0.14)",
+        "editorSuggestWidget.background": background,
+        "editorSuggestWidget.border": "rgba(255,255,255,0.14)",
+        "editorHoverWidget.background": background,
+        "editorHoverWidget.border": "rgba(255,255,255,0.14)",
+        "minimap.background": background,
+        "editorGutter.background": background
+      }
+    });
+    return name;
+  } catch (_) { return "vs-dark"; }
+}
+
 function installPenguinEruda(doc, openPanel = false) {
   try {
     if (!doc || !doc.defaultView) return false;
@@ -116,7 +171,7 @@ function installPenguinEruda(doc, openPanel = false) {
       observer.observe(inputContainer, { attributes: true, attributeFilter: ["class"] });
 
       let editor = null;
-      const base = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/";
+      const base = new URL("/__monaco__/npm/monaco-editor@0.52.0/min/", win.location.href).href;
       const startEditor = () => {
         try {
           if (!win.require || !win.require.config) {
@@ -136,7 +191,7 @@ function installPenguinEruda(doc, openPanel = false) {
             editor = win.monaco.editor.create(host, {
               value: input.value || "",
               language: "javascript",
-              theme: "vs-dark",
+              theme: definePenguinMonacoTheme(win),
               automaticLayout: true,
               minimap: { enabled: false },
               fontSize: 13,
@@ -204,7 +259,7 @@ function installPenguinEruda(doc, openPanel = false) {
       if (!sources || typeof sources._renderHtml !== "function") return false;
 
       win.__penguinMonacoSourcesInstalled = true;
-      const base = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/";
+      const base = new URL("/__monaco__/npm/monaco-editor@0.52.0/min/", win.location.href).href;
       const loadMonaco = (ready, failed) => {
         if (win.monaco && win.monaco.editor) {
           ready();
@@ -445,13 +500,26 @@ function installPenguinEruda(doc, openPanel = false) {
                 }
                 return live.nodeType === 3 || live.nodeType === 8;
               };
+              const preserveLiveResourceAttribute = (tag, attribute) => {
+                const name = String(attribute || "").toLowerCase();
+                if (tag === "img" || tag === "source" || tag === "picture") {
+                  return ["src", "srcset", "sizes", "crossorigin", "referrerpolicy", "loading", "decoding"].includes(name);
+                }
+                if (tag === "video" || tag === "audio") {
+                  return ["src", "poster", "preload", "crossorigin"].includes(name);
+                }
+                return false;
+              };
               const syncElementAttributes = (live, target) => {
+                const tag = String(live.localName || "").toLowerCase();
                 Array.from(live.attributes).forEach((attr) => {
+                  if (preserveLiveResourceAttribute(tag, attr.name)) return;
                   if (!target.hasAttributeNS(attr.namespaceURI, attr.localName)) {
                     live.removeAttributeNS(attr.namespaceURI, attr.localName);
                   }
                 });
                 Array.from(target.attributes).forEach((attr) => {
+                  if (preserveLiveResourceAttribute(tag, attr.name)) return;
                   if (live.getAttributeNS(attr.namespaceURI, attr.localName) !== attr.value) {
                     live.setAttributeNS(attr.namespaceURI, attr.name, attr.value);
                   }
@@ -517,7 +585,7 @@ function installPenguinEruda(doc, openPanel = false) {
             editor = win.monaco.editor.create(host, {
               value: originalValue,
               language,
-              theme: "vs-dark",
+              theme: definePenguinMonacoTheme(win),
               automaticLayout: true,
               minimap: { enabled: false },
               fontSize: 13,
@@ -609,7 +677,7 @@ function installPenguinEruda(doc, openPanel = false) {
               tool: ["console", "elements", "network", "resources", "sources", "info", "snippets"],
               useShadowDom: true,
               autoScale: true,
-              defaults: { theme: "AMOLED", displaySize: 47, transparency: 0.84 },
+              defaults: getPenguinErudaPrefs(win),
             });
             win.__penguinErudaInitialized = true;
             const consoleTool = win.eruda.get && win.eruda.get("console");

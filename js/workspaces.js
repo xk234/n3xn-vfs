@@ -579,7 +579,7 @@ const runtimeId = id + "@" + Date.now().toString(36) + "-" + Math.random().toStr
       }
       if (mode === "srcdoc") {
         opened.document.open();
-        opened.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>N3XN srcdoc host</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}</style><script src="${new URL("./workspace-relay.js", import.meta.url).href}"></script></head><body></body></html>`);}catch(_){}return;}if(e.data.type==="N3XN_RUNTIME_COMMAND"&&p){var f=document.querySelector("iframe");if(f&&f.contentWindow){try{f.contentWindow.postMessage(e.data,"*",[p]);}catch(_){p.postMessage({error:"Runtime command relay unavailable."});}return;}}if(!p||!String(e.data.type||"").startsWith("N3XN_WORKSPACE_"))return;try{window.opener.postMessage(e.data,"*",[p]);}catch(_){p.postMessage({error:"Workspace relay unavailable."});}});<\/script></html>');
+        opened.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>N3XN srcdoc host</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}</style><script src="${new URL("./workspace-relay.js", import.meta.url).href}"></script></head><body></body></html>`);
         opened.document.close();
         const frame = opened.document.createElement("iframe");
         frame.title = config.app.name || "N3XN workspace";

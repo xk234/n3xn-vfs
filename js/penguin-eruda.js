@@ -65,6 +65,57 @@
 })(typeof window !== "undefined" ? window : null);
 
 const N3XN_MONACO_CDN_BASE = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/";
+
+const N3XN_MONACO_BASES = [
+  new URL("/monaco/", location.href).href,
+  "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/",
+  "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/"
+];
+function loadN3xnMonaco(win, doc) {
+  if (win.monaco && win.monaco.editor && win.require && win.require.config)
+    return Promise.resolve(win.__n3xnMonacoBase || N3XN_MONACO_CDN_BASE);
+  if (win.__n3xnMonacoLoaderPromise) return win.__n3xnMonacoLoaderPromise;
+  win.__n3xnMonacoLoaderPromise = (async () => {
+    let lastError;
+    for (const base of N3XN_MONACO_BASES) {
+      let blobUrl;
+      try {
+        const response = await win.fetch(base + "vs/loader.js", {mode:"cors",credentials:"omit",cache:"force-cache"});
+        const type = (response.headers.get("content-type") || "").toLowerCase();
+        if (!response.ok) throw new Error("Monaco loader HTTP " + response.status + " at " + base);
+        if (type.includes("text/html")) throw new Error("Monaco loader returned HTML at " + base);
+        const source = await response.text();
+        if (!source || /^\s*</.test(source) || !/requirejs|require\s*=|define\s*=/.test(source))
+          throw new Error("Invalid AMD loader response at " + base);
+        blobUrl = win.URL.createObjectURL(new win.Blob([source], {type:"text/javascript"}));
+        await new Promise((resolve,reject) => {
+          const script = doc.createElement("script");
+          script.async = true; script.src = blobUrl;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("Monaco loader execution failed"));
+          (doc.head || doc.documentElement).appendChild(script);
+        });
+        if (typeof win.require !== "function" || !win.require.config)
+          throw new Error("AMD loader did not expose require.config");
+        win.__n3xnMonacoBase = base;
+        win.MonacoEnvironment = {getWorkerUrl: function() {
+          const worker = "self.MonacoEnvironment={baseUrl:" + JSON.stringify(base) +
+            "};importScripts(" + JSON.stringify(base + "vs/base/worker/workerMain.js") + ");";
+          return "data:text/javascript;charset=utf-8," + encodeURIComponent(worker);
+        }};
+        win.require.config({paths:{vs:base + "vs"}});
+        return base;
+      } catch (error) {
+        lastError = error;
+        console.warn("[n3xn Eruda] Monaco mirror failed validation:", error);
+      } finally {
+        if (blobUrl) win.setTimeout(() => win.URL.revokeObjectURL(blobUrl), 30000);
+      }
+    }
+    throw lastError || new Error("No Monaco loader source available");
+  })().catch(error => { win.__n3xnMonacoLoaderPromise = null; throw error; });
+  return win.__n3xnMonacoLoaderPromise;
+}
 const N3XN_VENDOR_BASE = (() => {
   const scriptUrl = document.currentScript?.src ||
     document.querySelector('script[src*="penguin-eruda.js"]')?.src || location.href;
@@ -360,21 +411,11 @@ function installPenguinEruda(doc, openPanel = false) {
       observer.observe(inputContainer, { attributes: true, attributeFilter: ["class"] });
 
       let editor = null;
-      const base = N3XN_MONACO_CDN_BASE;
+      let base = N3XN_MONACO_CDN_BASE;
       const startEditor = () => {
         try {
-          if (!win.require || !win.require.config) {
-            throw new Error("Monaco AMD loader is unavailable");
-          }
-          win.MonacoEnvironment = {
-            getWorkerUrl: function () {
-              const workerCode =
-                "self.MonacoEnvironment = {baseUrl: '" + base +
-                "'}; importScripts('" + base + "vs/base/worker/workerMain.js');";
-              return "data:text/javascript;charset=utf-8," + encodeURIComponent(workerCode);
-            }
-          };
-          win.require.config({ paths: { vs: base + "vs" } });
+          if (!win.require || !win.require.config) throw new Error("Monaco AMD loader is unavailable");
+          base = win.__n3xnMonacoBase || base;
           win.require(["vs/editor/editor.main"], () => {
             if (!host.isConnected) return;
             editor = win.monaco.editor.create(host, {
@@ -417,27 +458,14 @@ function installPenguinEruda(doc, openPanel = false) {
         }
       };
 
-      if (win.monaco && win.monaco.editor) {
+      loadN3xnMonaco(win, doc).then(loadedBase => {
+        base = loadedBase;
         startEditor();
-      } else if (win.require && win.require.config) {
-        startEditor();
-      } else {
-        let loader = doc.querySelector("script[data-penguin-monaco-loader]");
-        if (loader) {
-          loader.addEventListener("load", startEditor, { once: true });
-        } else {
-          loader = doc.createElement("script");
-          loader.dataset.penguinMonacoLoader = "true";
-          loader.src = base + "vs/loader.js";
-          loader.async = true;
-          loader.onload = startEditor;
-          loader.onerror = () => {
-            host.textContent = "Could not load Monaco. Eruda's original editor remains available.";
-            host.style.color = "#fca5a5";
-          };
-          (doc.head || doc.documentElement).appendChild(loader);
-        }
-      }
+      }).catch(error => {
+        console.warn("[Penguin] Eruda Console Monaco unavailable:", error);
+        host.textContent = "Monaco unavailable: " + (error.message || error) + ". Original Eruda editor remains available.";
+        host.style.color = "#fca5a5";
+      });
       return true;
     };
 
@@ -474,45 +502,11 @@ function installPenguinEruda(doc, openPanel = false) {
         const start = () => {
           try {
             if (!win.require || !win.require.config) throw new Error("Monaco AMD loader is unavailable");
-            win.MonacoEnvironment = {
-              getWorkerUrl: function () {
-                const workerCode = "self.MonacoEnvironment = {baseUrl: '" + base +
-                  "'}; importScripts('" + base + "vs/base/worker/workerMain.js');";
-                return "data:text/javascript;charset=utf-8," + encodeURIComponent(workerCode);
-              }
-            };
-            win.require.config({ paths: { vs: base + "vs" } });
+            base = win.__n3xnMonacoBase || base;
             win.require(["vs/editor/editor.main"], () => finish(), finish);
-          } catch (error) {
-            finish(error);
-          }
+          } catch (error) { finish(error); }
         };
-        if (win.require && win.require.config) {
-          start();
-          return;
-        }
-        let loader = doc.querySelector("script[data-penguin-monaco-loader]");
-        if (loader) {
-          if (loader.dataset.loaded === "true" && win.require) start();
-          else {
-            loader.addEventListener("load", () => {
-              loader.dataset.loaded = "true";
-              start();
-            }, { once: true });
-            loader.addEventListener("error", () => finish(new Error("Could not load Monaco's AMD loader")), { once: true });
-          }
-          return;
-        }
-        loader = doc.createElement("script");
-        loader.dataset.penguinMonacoLoader = "true";
-        loader.src = base + "vs/loader.js";
-        loader.async = true;
-        loader.onload = () => {
-          loader.dataset.loaded = "true";
-          start();
-        };
-        loader.onerror = () => finish(new Error("Could not download Monaco's AMD loader"));
-        (doc.head || doc.documentElement).appendChild(loader);
+        loadN3xnMonaco(win, doc).then(loadedBase => { base = loadedBase; start(); }).catch(finish);
       };
 
       // Remove only clearly identified Blocksi overlay nodes. Never scan arbitrary
@@ -924,9 +918,11 @@ function installPenguinEruda(doc, openPanel = false) {
           cache: "force-cache"
         }).then((response) => {
           if (!response.ok) throw new Error("Local /eruda/eruda.js returned HTTP " + response.status);
+          if ((response.headers.get("content-type") || "").toLowerCase().includes("text/html"))
+            throw new Error("Local Eruda URL returned HTML, not JavaScript");
           return response.text();
         }).then((source) => {
-          if (!source || source.length < 10000) throw new Error("Eruda bundle response was empty or incomplete");
+          if (!source || source.length < 10000 || /^\s*</.test(source)) throw new Error("Eruda bundle response was empty, HTML, or incomplete");
           return source;
         }).catch((error) => {
           window.__penguinErudaBundlePromise = null;

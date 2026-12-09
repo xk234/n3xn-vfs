@@ -364,7 +364,7 @@ function createWorkspaceHandle(id, config) {
             ? "This document inherits its creator's origin. It is not a separate origin security boundary, and extension access to the inherited site may still apply."
             : null;
       const mayRun = await securityReview.reviewWorkspace(root, { title: "WorkSpace: " + id, notice: reviewNotice });
-      if (!mayRun) { try { options.window && options.window.close(); } catch (_) {} return { cancelled: true }; }
+      if (!mayRun) return { cancelled: true };
       const routeRoot = new URL("/__n3xn__/workspace/" + encodeURIComponent(id) + "/", location.origin).href;
       const virtualUrl = routeRoot + entry.split("/").map(encodeURIComponent).join("/");
       const openTarget = options.target || config.runtime.launch.target || "_blank";

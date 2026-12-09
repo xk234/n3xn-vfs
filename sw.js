@@ -31,7 +31,10 @@ const PY_PREFIX = "/__pyodide__/";
 const CDN_PREFIX = "/__cdn__/";
 const CDN = "https://cdn.jsdelivr.net/";
 const JSZIP_BUNDLE_URL = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-const JQUERY_BUNDLE_URL = "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js";
+const JQUERY_BUNDLE_URLS = [
+  "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.4.1/jquery.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"
+];
 
 // Relay service-worker diagnostics into each controlled page so Eruda can display them.
 (function installN3xnSwLogRelay() {
@@ -548,22 +551,25 @@ async function warmEruda() {
 
 async function warmJQuery() {
   const cache = await caches.open(CDN_CACHE);
-  if (await cache.match(JQUERY_BUNDLE_URL)) return true;
-  try {
-    const response = await fetch(JQUERY_BUNDLE_URL, {mode:"cors",credentials:"omit",cache:"reload"});
-    const type = (response.headers.get("content-type") || "").toLowerCase();
-    if (!response.ok || type.includes("text/html")) throw new Error("jQuery CDN returned HTTP/HTML response");
-    const source = await response.arrayBuffer();
-    if (source.byteLength < 20000) throw new Error("jQuery bundle was incomplete");
-    await cache.put(JQUERY_BUNDLE_URL, new Response(source, {
-      status:200,
-      headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"public, max-age=31536000, immutable"}
-    }));
-    return true;
-  } catch (error) {
-    console.warn("[n3xn sw] jQuery offline warm failed:", error);
-    return false;
+  let warmed = false;
+  for (const url of JQUERY_BUNDLE_URLS) {
+    if (await cache.match(url)) { warmed = true; continue; }
+    try {
+      const response = await fetch(url, {mode:"cors",credentials:"omit",cache:"reload"});
+      const type = (response.headers.get("content-type") || "").toLowerCase();
+      if (!response.ok || type.includes("text/html")) throw new Error("jQuery CDN returned HTTP/HTML response");
+      const source = await response.arrayBuffer();
+      if (source.byteLength < 20000) throw new Error("jQuery bundle was incomplete");
+      await cache.put(url, new Response(source, {
+        status:200,
+        headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"public, max-age=31536000, immutable"}
+      }));
+      warmed = true;
+    } catch (error) {
+      console.warn("[n3xn sw] jQuery offline warm failed (" + url + "):", error);
+    }
   }
+  return warmed;
 }
 
 async function warmJsZip() {
@@ -1119,22 +1125,39 @@ function isCacheableExternalAsset(req, url) {
 async function offlineExternalAsset(req, event) {
   const cache = await caches.open(OFFLINE_ASSET_CACHE);
   const hit = await cache.match(req);
+  const isScript = req.destination === "script" || /\\.m?js(?:$|[?#])/i.test(req.url);
+  const safeMiss = () => new Response(
+    isScript ? "/* n3xn: external script unavailable; an HTML error page was blocked */" :
+      "n3xn offline asset unavailable: " + new URL(req.url).hostname,
+    {status:503, headers:{"Content-Type":isScript ? "application/javascript; charset=utf-8" : "text/plain; charset=utf-8","X-N3xn-Offline-Miss":"1"}}
+  );
+  const validScript = async (response) => {
+    if (!isScript || response.type === "opaque") return true;
+    const type = (response.headers.get("content-type") || "").toLowerCase();
+    if (type.includes("text/html")) return false;
+    const sample = (await response.clone().text()).slice(0, 512).replace(/^\\uFEFF/, "").trimStart();
+    return !/^<(?:!doctype\\s+html|html|head|body)\\b/i.test(sample);
+  };
   try {
     const response = await fetch(req);
-    if ((response.ok || response.type === "opaque") && (response.type === "opaque" || !response.headers.get("Cache-Control")?.match(/(?:no-store|private)/i))) {
-      const length = Number(response.headers.get("Content-Length") || 0);
-      if (response.type === "opaque" || length <= 32 * 1024 * 1024) {
-        try { await cache.put(req, response.clone()); } catch (error) {
-          console.debug("[n3xn sw] External asset cache write skipped:", error);
+    if (response.ok || response.type === "opaque") {
+      if (!(await validScript(response))) {
+        console.warn("[n3xn sw] Blocked HTML response for external script:", req.url);
+        return hit || safeMiss();
+      }
+      if (response.type === "opaque" || !response.headers.get("Cache-Control")?.match(/(?:no-store|private)/i)) {
+        const length = Number(response.headers.get("Content-Length") || 0);
+        if (response.type === "opaque" || length <= 32 * 1024 * 1024) {
+          try { await cache.put(req, response.clone()); } catch (error) {
+            console.debug("[n3xn sw] External asset cache write skipped:", error);
+          }
         }
       }
+      return response;
     }
-    return response;
+    return hit || response;
   } catch (_) {
-    return hit || new Response("/* n3xn offline asset unavailable: " + new URL(req.url).hostname + " */", {
-      status: 503,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Offline-Miss": "1" }
-    });
+    return hit || safeMiss();
   }
 }
 

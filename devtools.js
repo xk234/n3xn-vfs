@@ -1652,7 +1652,7 @@ async function authenticate() {
       if (kind === "JS variables") {
         const name = await n3xnDialog("prompt", "Global property name (window.NAME):");
         if (!name) return;
-        const raw = window.prompt("Value (JSON or plain string):", '""');
+        const raw = await n3xnDialog("prompt", "Value (JSON or plain string):", { value: '\"\"' });
         if (raw === null) return;
         let v = raw;
         try {
@@ -1662,7 +1662,7 @@ async function authenticate() {
           window[name] = v;
           render();
         } catch (err) {
-          window.await n3xnDialog("alert", String(err), { title: "DevTools error" });
+          void n3xnDialog("alert", String(err), { title: "DevTools error" });
         }
         return;
       }
@@ -1678,7 +1678,7 @@ async function authenticate() {
         recordAttr(kind === "cookies" ? "cookie" : kind, key, value, "DevTools add");
         render();
       } catch (err) {
-        window.alert(String(err));
+        void n3xnDialog("alert", String(err), { title: "DevTools error" });
       }
     };
 
@@ -2371,7 +2371,7 @@ async function authenticate() {
             try {
               (0, eval)(code.value);
             } catch (err) {
-              alert(String(err));
+              await n3xnDialog("alert", String(err), { title: "DevTools script error" });
             }
           };
           const del = el("button", { className: `${NS}action`, dataset: { danger: "1" } }, "Delete");

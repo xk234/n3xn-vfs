@@ -3,7 +3,7 @@
  * Loads the same pinned Eruda bundle and initializes it hidden, so the
  * floating entry button / toolbar action are the only ways to reveal it.
  */
-const ERUDA_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
+const ERUDA_URL = new URL("/eruda/eruda.js", window.location.href).href;
 let bundlePromise = null;
 let initPromise = null;
 
@@ -14,7 +14,7 @@ function fetchBundle() {
       credentials: "omit",
       cache: "force-cache",
     }).then((response) => {
-      if (!response.ok) throw new Error("Eruda CDN returned HTTP " + response.status);
+      if (!response.ok) throw new Error("Local /eruda/eruda.js returned HTTP " + response.status);
       return response.text();
     }).then((source) => {
       if (!source || source.length < 10000) throw new Error("Eruda bundle was empty or incomplete");

@@ -110,6 +110,8 @@
   win.addEventListener("message",event=>{
     const data=event.data||{},port=event.ports&&event.ports[0];
     if(data.type!=="N3XN_RUNTIME_COMMAND"||!port)return;
+    const expectedHost=win.parent&&win.parent!==win?win.parent:win.opener;
+    if(!expectedHost||event.source!==expectedHost){try{port.postMessage({error:"Untrusted runtime bridge sender."});port.close();}catch(_){}return;}
     Promise.resolve().then(()=>{
       if(data.action==="pause"){paused=true;return{paused:true};}
       if(data.action==="resume"){paused=false;send();return{paused:false};}

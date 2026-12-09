@@ -25,6 +25,7 @@ window.n3xn.perf = {
  */
 
 import * as fs from "./fs.js";
+import * as securityReview from "./security-review.js";
 import * as db from "./db.js";
 import { injectIntoHtml } from "./n3xn-devtools.js";
 import { createVfsFrame } from "../n3xn-cloak-privacy-tools/shell-frame.js";
@@ -735,6 +736,12 @@ export async function runPython(path) {
 export async function run(path, mode) {
   if (!path) throw new Error("No file path");
   const m = mode || detectRunner(path);
+  if (securityReview.isReviewableFile(path, m)) {
+    const activeFile = await fs.readFile(path);
+    const activeSource = typeof activeFile === "string" ? activeFile : activeFile && typeof activeFile.text === "function" ? await activeFile.text() : activeFile instanceof Uint8Array ? new TextDecoder().decode(activeFile) : "";
+    const mayRun = await securityReview.reviewVfsFile(path, activeSource, { title: "Run file: " + path });
+    if (!mayRun) { const error = new Error("Run cancelled after security review"); error.code = "N3XN_RUN_CANCELLED"; throw error; }
+  }
 
   switch (m) {
     case "html":

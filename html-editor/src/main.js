@@ -90,13 +90,16 @@ async function boot(){
  try { bind(); } catch (error) { console.error("[HTML+] UI binding failed:", error); status("UI binding failed: " + error.message); }
  try{
   const params=new URLSearchParams(location.search);const root=params.get("root");const path=params.get("path");const workspace=params.get("workspace");
+  // Register response handling before the first VFS request.
+    onHostEvent((event,detail)=>{if(event==="paint.closed")onPaintClosed(detail);});
+  status("Connecting to n3xn VFS…");
   await loadProject({root,path,workspaceId:workspace});
   renderFiles();$("project-name").textContent=state.root.split("/").filter(Boolean).pop()||"My website";
   await initCodeEditor($("monaco-editor"));
   const entry=state.files.find(f=>f.path===state.entry&&f.type==="file")?state.entry:state.files.find(f=>/\.html?$/i.test(f.path))?.path;
   if(entry)await openFile(entry);else $("editor-empty").hidden=false;
   status("Connected to encrypted n3xn VFS · "+state.files.length+" entries");
-  onHostEvent((event,detail)=>{if(event==="paint.closed")onPaintClosed(detail);});
+
  }catch(e){status("Startup failed: "+e.message);console.error("[HTML+]",e);}
 }
 boot();

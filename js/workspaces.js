@@ -162,7 +162,7 @@ export function validateWorkspaceConfig(input) {
   if (mode === "blob" && input.serviceWorker && input.serviceWorker.mode === "native") {
     errors.push("A blob: document cannot be the script URL/scope host for a native service-worker registration.");
   }
-  const isolation = input.security && input.security.isolation && input.security.isolation.level || DEFAULT_CONFIG.security.isolation.level;
+  const isolation = input.security && input.security.isolation && input.security.isolation.level || (mode === "srcdoc" ? DEFAULT_CONFIG.security.isolation.level : "same-origin-path");
   if (!["same-origin-path","sandboxed-opaque"].includes(isolation)) errors.push("Unsupported workspace isolation level: " + isolation);
   if (isolation === "sandboxed-opaque" && mode !== "srcdoc") errors.push("sandboxed-opaque isolation currently requires runtime.document=srcdoc.");
   if (mode === "about:blank" && input.runtime && input.runtime.origin && input.runtime.origin.opaque) {
@@ -396,6 +396,7 @@ function createWorkspaceHandle(id, config) {
   };
   const networkApi = {
     fetch(url, init = {}) {
+      if (!config.apis || config.apis.network !== true || !config.network || config.network.enabled === false) return Promise.reject(new Error("Workspace network API is disabled."));
       const target = new URL(String(url), base);
       const corsMode = config.network && config.network.cors && config.network.cors.mode || "native";
       if (corsMode === "same-origin" && target.origin !== location.origin) return Promise.reject(new Error("Workspace CORS policy allows same-origin requests only."));

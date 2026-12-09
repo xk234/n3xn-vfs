@@ -358,7 +358,9 @@ function createWorkspaceHandle(id, config) {
         ? (mode === "http" ? "This WorkSpace opens a top-level HTTP page. HTTP does not encrypt transport, and browser extensions with permission for the site may inspect or modify the page. N3XN cannot fully inspect remote page code before it loads." : "This WorkSpace opens a top-level HTTP(S) page. HTTPS protects transport, not against malicious scripts or browser extensions with permission for the site. Extensions may inspect or modify page content; N3XN cannot fully isolate the page from them. External remote code cannot be fully inspected before it loads.")
         : isolation === "same-origin-path"
           ? "This WorkSpace uses trusted same-origin compatibility mode. It is not an origin security boundary and may share access to N3XN-origin resources."
-          : "The sandbox reduces access to the N3XN shell, but cannot prevent network-based IP disclosure or protect against malicious browser extensions.";
+          : (mode === "blob" || mode === "about:blank")
+            ? "This document inherits its creator's origin. It is not a separate origin security boundary, and extension access to the inherited site may still apply."
+            : null;
       const mayRun = await securityReview.reviewWorkspace(root, { title: "WorkSpace: " + id, notice: reviewNotice });
       if (!mayRun) { try { options.window && options.window.close(); } catch (_) {} return { cancelled: true }; }
       const routeRoot = new URL("/__n3xn__/workspace/" + encodeURIComponent(id) + "/", location.origin).href;

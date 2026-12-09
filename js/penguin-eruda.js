@@ -64,6 +64,13 @@
   };
 })(typeof window !== "undefined" ? window : null);
 
+const N3XN_VENDOR_BASE = (() => {
+  const scriptUrl = document.currentScript?.src ||
+    document.querySelector('script[src*="penguin-eruda.js"]')?.src || location.href;
+  try { return new URL("/", scriptUrl).href; }
+  catch (_) { return location.origin && location.origin !== "null" ? location.origin + "/" : ""; }
+})();
+
 /* Exact PenguinProxy Eruda customization port (xk234/PenguinProxy script.js). */
 function getPenguinErudaPrefs(win) {
   const defaults = { theme: "AMOLED", transparency: 0.71, displaySize: 46 };
@@ -120,6 +127,147 @@ function definePenguinMonacoTheme(win) {
   } catch (_) { return "vs-dark"; }
 }
 
+function installN3xnErudaEnhancements(win, doc) {
+  if (!win || !doc || !win.eruda || win.__n3xnErudaUiInstalled) return;
+  win.__n3xnErudaUiInstalled = true;
+
+  // Load n3xn's theme into Eruda's shadow tree so it remains isolated from
+  // the inspected page's CSS and works in injected blob/srcdoc documents.
+  try {
+    const erudaRoot = win.eruda._$el?.get?.(0);
+    const styleRoot = erudaRoot?.shadowRoot || erudaRoot;
+    if (styleRoot && !styleRoot.querySelector("[data-n3xn-eruda-theme]")) {
+      const link = doc.createElement("link");
+      link.rel = "stylesheet";
+      link.href = new URL("eruda/n3xn-eruda.css", N3XN_VENDOR_BASE).href;
+      link.dataset.n3xnErudaTheme = "1";
+      styleRoot.appendChild(link);
+    }
+  } catch (error) { console.warn("[n3xn Eruda] Theme stylesheet:", error); }
+
+  const consoleTool = win.eruda.get && win.eruda.get("console");
+  const consoleRoot = consoleTool?._$el?.get?.(0);
+  if (!consoleRoot || consoleRoot.__n3xnContextMenuInstalled) return;
+  consoleRoot.__n3xnContextMenuInstalled = true;
+
+  let menu = null;
+  const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
+  const selectedText = () => {
+    try { return String(win.getSelection()?.toString() || ""); } catch (_) { return ""; }
+  };
+  const copyText = async (value) => {
+    const text = String(value ?? "");
+    try {
+      if (win.navigator.clipboard?.writeText) {
+        await win.navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (_) {}
+    try {
+      const field = doc.createElement("textarea");
+      field.value = text;
+      field.style.cssText = "position:fixed;left:-9999px;top:0";
+      doc.body.appendChild(field);
+      field.select();
+      const ok = doc.execCommand("copy");
+      field.remove();
+      return !!ok;
+    } catch (_) { return false; }
+  };
+  const findConsoleInput = () => consoleTool?._$input?.get?.(0) ||
+    consoleRoot.querySelector("textarea,input,[contenteditable='true']");
+  const selectConsole = () => {
+    const input = findConsoleInput();
+    if (input) { input.focus(); input.select?.(); return; }
+    const range = doc.createRange();
+    range.selectNodeContents(consoleRoot);
+    const selection = win.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+  const clearConsole = () => {
+    if (typeof consoleTool.clear === "function") return consoleTool.clear();
+    if (typeof consoleTool._clear === "function") return consoleTool._clear();
+    const clearButton = consoleRoot.querySelector(
+      '[aria-label*="clear" i],[title*="clear" i],.eruda-clear'
+    );
+    if (clearButton) return clearButton.click();
+    win.console.warn("[n3xn Eruda] This Eruda build does not expose a clear-console action.");
+  };
+
+  const actions = [
+    ["Copy", async (target) => {
+      const input = target?.closest?.("textarea,input,[contenteditable='true']");
+      const value = selectedText() || (input ? (input.value || input.textContent || "") : "");
+      await copyText(value || consoleRoot.innerText || "");
+    }],
+    ["Paste", async () => {
+      const input = findConsoleInput();
+      if (!input) return;
+      try {
+        const value = await win.navigator.clipboard.readText();
+        if ("value" in input) {
+          input.value = value;
+          input.dispatchEvent(new win.Event("input", { bubbles: true }));
+        } else {
+          input.textContent = value;
+          input.dispatchEvent(new win.Event("input", { bubbles: true }));
+        }
+        input.focus();
+      } catch (error) {
+        win.console.warn("[n3xn Eruda] Clipboard paste was blocked by browser permission:", error);
+      }
+    }],
+    ["Select all", () => selectConsole()],
+    ["Copy all console text", () => copyText(consoleRoot.innerText || "")],
+    ["Clear console", () => clearConsole()],
+    ["Copy element HTML", (target) => {
+      const element = target?.closest?.("*");
+      if (element && !menu?.contains(element)) copyText(element.outerHTML || "");
+    }],
+    ["Open Elements", () => win.eruda.show("elements")],
+    ["Copy page URL", () => copyText(win.location.href)],
+    ["Reload page", () => win.location.reload()],
+    ["Hide Eruda", () => win.eruda.hide()]
+  ];
+
+  consoleRoot.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    closeMenu();
+    menu = doc.createElement("div");
+    menu.className = "n3xn-eruda-context-menu";
+    menu.setAttribute("role", "menu");
+    menu.style.left = Math.max(4, Math.min(event.clientX, win.innerWidth - 230)) + "px";
+    menu.style.top = Math.max(4, Math.min(event.clientY, win.innerHeight - 360)) + "px";
+    for (const [label, action] of actions) {
+      const item = doc.createElement("button");
+      item.type = "button";
+      item.className = "n3xn-eruda-context-item";
+      item.setAttribute("role", "menuitem");
+      item.textContent = label;
+      item.addEventListener("click", async (clickEvent) => {
+        clickEvent.preventDefault();
+        clickEvent.stopPropagation();
+        const target = event.target;
+        closeMenu();
+        try { await action(target); }
+        catch (error) { win.console.warn("[n3xn Eruda] " + label + " failed:", error); }
+      });
+      menu.appendChild(item);
+    }
+    doc.body.appendChild(menu);
+  }, true);
+
+  doc.addEventListener("pointerdown", (event) => {
+    if (menu && !menu.contains(event.target)) closeMenu();
+  }, true);
+  doc.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMenu();
+  }, true);
+}
+
 function installPenguinEruda(doc, openPanel = false) {
   try {
     if (!doc || !doc.defaultView) return false;
@@ -171,7 +319,7 @@ function installPenguinEruda(doc, openPanel = false) {
       observer.observe(inputContainer, { attributes: true, attributeFilter: ["class"] });
 
       let editor = null;
-      const base = win.location.origin + "/monaco/";
+      const base = new URL("monaco/", N3XN_VENDOR_BASE).href;
       const startEditor = () => {
         try {
           if (!win.require || !win.require.config) {
@@ -695,6 +843,7 @@ function installPenguinEruda(doc, openPanel = false) {
               elementsTool.config.set("overrideEventTarget", true);
             }
           }
+          installN3xnErudaEnhancements(win, doc);
           if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.flush();
           // Deliberately do NOT call eruda.show(): the floating entry button
           // is the only control that should open the panel.
@@ -728,7 +877,7 @@ function installPenguinEruda(doc, openPanel = false) {
       // Cache the source text, never a Blob URL. Blob URLs are single-use
       // per-document resources and are revoked after each successful load.
       if (!window.__penguinErudaBundlePromise) {
-        window.__penguinErudaBundlePromise = window.fetch(new URL("/eruda/eruda.js", window.location.href).href, {
+        window.__penguinErudaBundlePromise = window.fetch(new URL("eruda/eruda.js", N3XN_VENDOR_BASE).href, {
           mode: "cors",
           credentials: "omit",
           cache: "force-cache"

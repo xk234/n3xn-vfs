@@ -337,26 +337,58 @@ function createWorkspaceHandle(id, config) {
       const source = await readText(path(entry));
       if (!/^\s*(?:<!doctype|<html|<head)/i.test(source)) throw new Error("The configured entry file is not an HTML document.");
       const baseTag = '<base href="' + routeRoot.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '">';
+      const safeConfig = JSON.stringify(config).replace(/</g, "\\u003c");
       const bridgeScript = `<script data-n3xn-workspace-bridge="1">
 (() => {
-  const forward = (event) => {
-    const data = event.data || {};
-    const incoming = event.ports && event.ports[0];
-    if (data.type !== "N3XN_WORKSPACE_READ" || !incoming) return;
-    const host = window.top && window.top.opener ? window.top.opener : window.opener;
-    if (!host) { incoming.postMessage({ ok:false, status:503, error:"Workspace host window is unavailable." }); return; }
+  const id = ${JSON.stringify(id)};
+  const base = ${JSON.stringify(routeRoot)};
+  const config = ${safeConfig};
+  const host = () => window.top && window.top.opener ? window.top.opener : window.opener;
+  const rpc = (type, payload = {}, transfer = []) => new Promise((resolve, reject) => {
+    const target = host();
+    if (!target) return reject(new Error("N3XN workspace host is unavailable."));
     const channel = new MessageChannel();
-    channel.port1.onmessage = reply => {
-      const result = reply.data || {};
-      try { incoming.postMessage(result, result.body ? [result.body] : []); } catch (_) { incoming.postMessage({ ok:false, status:500, error:"Could not relay workspace response." }); }
-      channel.port1.close();
-    };
+    const timer = setTimeout(() => { channel.port1.close(); reject(new Error("N3XN workspace API timed out.")); }, 15000);
+    channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); const value = event.data || {}; value.error ? reject(new Error(value.error)) : resolve(value.result); };
+    try { target.postMessage({ type, workspaceId:id, ...payload }, "*", [channel.port2, ...transfer]); }
+    catch (error) { clearTimeout(timer); channel.port1.close(); reject(error); }
+  });
+  const forward = event => {
+    const data = event.data || {}, incoming = event.ports && event.ports[0];
+    if (data.type !== "N3XN_WORKSPACE_READ" || !incoming) return;
     const body = data.body;
-    const message = { type:"N3XN_WORKSPACE_PROXY_READ", workspaceId:data.workspaceId, path:data.path, method:data.method, contentType:data.contentType, body };
-    try { host.postMessage(message, "*", body ? [channel.port2, body] : [channel.port2]); }
-    catch (_) { incoming.postMessage({ ok:false, status:500, error:"Could not contact the N3XN workspace host." }); }
+    rpc("N3XN_WORKSPACE_PROXY_READ", { path:data.path, method:data.method, contentType:data.contentType, body }, body ? [body] : [])
+      .then(result => { try { incoming.postMessage(result, result && result.body ? [result.body] : []); } catch (_) { incoming.postMessage({ok:false,status:500,error:"Could not relay VFS response."}); } })
+      .catch(error => incoming.postMessage({ok:false,status:503,error:error.message}));
   };
   navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", forward);
+  const apiFetch = (path, init = {}) => fetch(new URL(String(path).replace(/^\\/+/, ""), base), init);
+  const fsApi = {
+    async read(path) { const r = await apiFetch(path); if (!r.ok) throw new Error(await r.text()); return r.arrayBuffer(); },
+    async readText(path) { const r = await apiFetch(path); if (!r.ok) throw new Error(await r.text()); return r.text(); },
+    async write(path, value, mime = "application/octet-stream") { const r = await apiFetch(path, {method:"PUT",headers:{"Content-Type":mime},body:value}); if (!r.ok) throw new Error(await r.text()); return r.json(); },
+    async remove(path) { const r = await apiFetch(path, {method:"DELETE"}); if (!r.ok) throw new Error(await r.text()); return true; },
+    async list(path = "") { return rpc("N3XN_WORKSPACE_API", {method:"fs.list",path}); },
+    async exists(path) { const r = await apiFetch(path,{method:"HEAD"}); return r.ok; }
+  };
+  const storagePrefix = "n3xn:workspace:" + id + ":";
+  const storage = {
+    get(key) { try { const v=localStorage.getItem(storagePrefix+key); return v===null?null:JSON.parse(v); } catch (_) { return null; } },
+    set(key,value) { localStorage.setItem(storagePrefix+key,JSON.stringify(value)); return value; },
+    delete(key) { localStorage.removeItem(storagePrefix+key); },
+    clear() { for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith(storagePrefix))localStorage.removeItem(k);} }
+  };
+  const python = { run(code) { if(!config.python || !config.python.enabled) return Promise.reject(new Error("Python disabled by workspace config.")); return rpc("N3XN_WORKSPACE_API",{method:"python.run",code:String(code)}); } };
+  const proxy = {
+    setWisp(endpoint) { return rpc("N3XN_WORKSPACE_API",{method:"proxy.setWisp",endpoint}); },
+    status() { return rpc("N3XN_WORKSPACE_API",{method:"proxy.status"}); },
+    open(url, selector = "#n3xn-proxy-container", options = {}) { return rpc("N3XN_WORKSPACE_API",{method:"proxy.open",url:String(url),selector,options}); }
+  };
+  const serviceWorker = {
+    action(name,data={}) { if(!config.serviceWorker || !config.serviceWorker.enabled) return Promise.reject(new Error("Workspace SW API disabled.")); const controller=navigator.serviceWorker&&navigator.serviceWorker.controller; if(!controller) return Promise.reject(new Error("No N3XN service-worker controller for this document.")); return new Promise((resolve,reject)=>{const ch=new MessageChannel();const timer=setTimeout(()=>reject(new Error("SW action timed out")),10000);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();e.data&&e.data.error?reject(new Error(e.data.error)):resolve(e.data&&e.data.result)};controller.postMessage({type:"N3XN_WORKSPACE_ACTION",workspaceId:id,action,data:{...data,namespace:config.storage.namespace||id}},[ch.port2]);}); }
+  };
+  window.n3xn = window.n3xn || {};
+  Object.assign(window.n3xn,{app:config.app,workspace:{id,config,root:base},fs:fsApi,storage,python,network:{fetch:apiFetch},proxy,wisp:{set:endpoint=>proxy.setWisp(endpoint),status:()=>proxy.status()},serviceWorker,cache:{prefetch:urls=>serviceWorker.action("cache.prefetch",{urls:Array.isArray(urls)?urls:[urls]}),keys:()=>serviceWorker.action("cache.keys"),clear:()=>serviceWorker.action("cache.clear")}});
 })();
 </script>`;
       const html = /<head(?:\s[^>]*)?>/i.test(source)
@@ -405,21 +437,38 @@ function createWorkspaceHandle(id, config) {
 export function installWorkspaceVfsBridge() {
   if (typeof navigator === "undefined" || !navigator.serviceWorker || window.__n3xnWorkspaceBridgeInstalled) return;
   window.__n3xnWorkspaceBridgeInstalled = true;
-  window.addEventListener("message", event => {
+  window.addEventListener("message", async event => {
     const data = event.data || {};
     const port = event.ports && event.ports[0];
-    if (data.type !== "N3XN_WORKSPACE_PROXY_READ" || !port) return;
+    if (!port || !data.type || !String(data.type).startsWith("N3XN_WORKSPACE_")) return;
     const allowedId = workspaceWindows.get(event.source);
     if (!allowedId || allowedId !== data.workspaceId) {
-      port.postMessage({ ok: false, status: 403, error: "Workspace window is not authorized for this VFS project." });
+      port.postMessage({ error: "Workspace window is not authorized for this VFS project." });
       return;
     }
-    const forwarded = new MessageEvent("message", {
-      data: { type: "N3XN_WORKSPACE_READ", workspaceId: allowedId, path: data.path, method: data.method, contentType: data.contentType, body: data.body },
-      ports: [port]
-    });
-    navigator.serviceWorker.dispatchEvent(forwarded);
+    try {
+      let result;
+      if (data.type === "N3XN_WORKSPACE_PROXY_READ") {
+        const forwarded = new MessageEvent("message", { data: { type:"N3XN_WORKSPACE_READ", workspaceId:allowedId, path:data.path, method:data.method, contentType:data.contentType, body:data.body }, ports:[port] });
+        navigator.serviceWorker.dispatchEvent(forwarded);
+        return;
+      }
+      if (data.type !== "N3XN_WORKSPACE_API") throw new Error("Unknown workspace host API.");
+      if (data.method === "fs.list") result = fs.ls(workspacePath(allowedId, data.path || ""));
+      else if (data.method === "python.run") result = await runPython(String(data.code || ""));
+      else if (data.method === "proxy.setWisp") result = await offlineProxy.setWisp(String(data.endpoint || ""));
+      else if (data.method === "proxy.status") result = offlineProxy.getStatus();
+      else if (data.method === "proxy.open") {
+        const container = event.source.document && event.source.document.querySelector(data.selector || "#n3xn-proxy-container");
+        if (!container) throw new Error("Proxy container selector was not found in the workspace document.");
+        result = await offlineProxy.openUrl(container, String(data.url || ""), data.options || {});
+      } else throw new Error("Unsupported N3XN workspace API: " + data.method);
+      port.postMessage({ result: result == null ? null : typeof result === "object" && result.frame ? { ready:true } : result });
+    } catch (error) {
+      try { port.postMessage({ error: error.message || String(error) }); } catch (_) {}
+    }
   });
+
   navigator.serviceWorker.addEventListener("message", async event => {
     const data = event.data || {};
     const port = event.ports && event.ports[0];

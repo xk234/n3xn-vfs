@@ -12,7 +12,7 @@ Open [the browser-based package uploader](./upload.html) (or `/monaco/upload.htm
 - creates one tree and one commit on the selected branch;
 - keeps the token in memory only and clears it after the run.
 
-The complete package is 1,467 files. Uploading each file as a Git blob can take a while and may be throttled by GitHub; the page displays progress and retries rate limits. Do not close the tab during upload. If the branch changes while the upload is running, it aborts before creating a commit.
+The complete npm distribution is 1,467 files. The uploader also derives a compact `languages.json` registry from the upstream ESM contribution modules, covering 89 built-in language IDs. Uploading each file as a Git blob can take a while and may be throttled by GitHub; the page displays progress and retries rate limits. Do not close the tab during upload. If the branch changes while the upload is running, it aborts before creating a commit.
 
 ## Repository layout
 
@@ -35,7 +35,7 @@ The existing n3xn loader uses:
 - `/monaco/vs/editor/editor.main.js`
 - `/monaco/vs/base/worker/workerMain.js`
 
-Worker URLs are bootstrapped from the same-origin `/monaco/` root. Keep the minified `vs/` tree at exactly this path; do not nest it under another `min/` directory. The additional distributions are preserved for future use and are not downloaded by the editor unless requested.
+Worker URLs are bootstrapped from the same-origin `/monaco/` root. Keep the minified `vs/` tree at exactly this path; do not nest it under another `min/` directory. The editor registers all 89 language IDs from `/monaco/languages.json` and loads each AMD tokenizer/configuration module lazily when a file using that language is opened. The additional dev, ESM, and source-map distributions are preserved for future use and are not downloaded by the editor unless requested.
 
 ## Offline behavior and Chromebook memory
 

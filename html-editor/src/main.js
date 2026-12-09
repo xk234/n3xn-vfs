@@ -1,5 +1,5 @@
 import { host, onHostEvent } from "./bridge.js";
-import { state, loadProject, refreshFiles, createFile, createFolder } from "./project.js";
+import { state, loadProject, refreshFiles, createFile, createFolder, resolvePath, relativePath } from "./project.js";
 import { initCodeEditor, openInEditor, saveOpenFiles, insertAtCursor, openPaths, getValue } from "./editor.js";
 import { buildPreview, closePreview, setPreviewWidth } from "./preview.js";
 import { insertSnippet, drawAsset, addMetadata, editImage, imageTag } from "./tools.js";
@@ -51,6 +51,12 @@ async function exportProject(){
  const zip=new JSZip();for(const file of state.files.filter(x=>x.type==="file")){const r=await host.read(file.path);const rel=file.path.slice(state.root.length).split("/").filter(Boolean).join("/");zip.file(rel,r.content||"");}
  const blob=await zip.generateAsync({type:"blob"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(state.root.split("/").pop()||"website")+".zip";a.click();URL.revokeObjectURL(url);status("Project ZIP exported.");
 }
+async function insertSavedDrawing(){
+ const chosen=prompt("Enter an image path relative to this page or as a VFS path:","assets/drawing.png");
+ if(!chosen)return;
+ if(chosen.includes("\"")||chosen.includes("'")||chosen.includes("<")||chosen.includes(">")){status("Unsupported characters in image path.");return;}
+ try{const path=resolvePath(state.activePath||state.entry,chosen);await host.read(path);const rel=relativePath(state.activePath||state.entry,path);insertAtCursor("<img src=\""+rel+"\" alt=\"Drawing\">");status("Inserted "+path);}catch(error){status("Could not load drawing: "+error.message);}
+}
 async function onPaintClosed(detail){
  if(!detail.path)return;
  await refreshFiles();renderFiles();
@@ -66,7 +72,7 @@ function bind(){
  $("btn-refresh-files").onclick=async()=>{await refreshFiles();renderFiles();status("Project files refreshed.");};
  $("btn-starter").onclick=createStarter;
  $("btn-draw").onclick=async()=>{try{await drawAsset();status("JS Paint opened. Save your drawing to add it to this project.");}catch(e){status("Could not open JS Paint: "+e.message);}};
- $("btn-add-drawing").onclick=async()=>{try{await drawAsset();}catch(e){status(e.message);}};
+ $("btn-add-drawing").onclick=insertSavedDrawing;
  $("btn-visual").onclick=()=>host.openVisual(state.activePath||state.entry);
  $("btn-check").onclick=checkPage;$("btn-meta").onclick=addMetadata;$("btn-export").onclick=exportProject;
  $("btn-image-edit").onclick=async()=>{const src=getValue().match(/<img[^>]+src=[\"']([^\"']+)/i)?.[1];if(!src){status("Select or add an image element first.");return;}const path=src.startsWith("/")?src:state.root.replace(/\/$/,"")+"/"+src.replace(/^\.\//,"");try{await editImage(path);}catch(e){status("Image edit failed: "+e.message);}};

@@ -59,6 +59,32 @@ export function scanFiles(files=[]){
     if(chars+source.length>MAX_TOTAL_CHARS||scanned>=MAX_FILES){skipped.push(path+" (scan limit)");continue;}
     chars+=source.length;scanned++;
     const result=scanSource(source,path);all.push(...result.findings);urls.push(...result.remoteUrls.map(item=>({...item,path})));
+    if(/(?:^|\\/)n3xn\\.app\\.json$/i.test(path)){
+      try{
+        const config=JSON.parse(source);
+        const addConfig=(id,severity,title,field,explanation)=>{
+          const marker='"'+field.split(".").pop()+'"',at=source.indexOf(marker),line=at>=0?lineAt(source,at):1;
+          all.push({key:"config:"+id+":"+path,severity,title,path,line,sample:field,explanation});
+        };
+        if(config.network?.enabled!==false&&config.apis?.network!==false)
+          addConfig("network-enabled","info","Workspace network API enabled","network.enabled","This WorkSpace can make network requests through its configured APIs. Network-capable code can expose the user's public IP and connection metadata.");
+        if(["http","external"].includes(config.runtime?.document))
+          addConfig("remote-document","high","Remote HTTP(S) document mode","runtime.document","The WorkSpace opens remote page content. N3XN cannot fully inspect that remote code before it runs, and extensions with site access may inspect or modify it.");
+        if(config.security?.isolation?.level==="same-origin-path")
+          addConfig("trusted-origin","high","Trusted same-origin compatibility mode","security.isolation.level","This mode is not an origin security boundary. Code may share origin-scoped access with N3XN resources and storage.");
+        if(config.serviceWorker?.mode==="native"&&config.serviceWorker?.enabled!==false)
+          addConfig("native-sw","high","Native service worker enabled","serviceWorker.mode","A native service worker can intercept requests within its scope and persist after the page closes. Review its script and scope.");
+        if(config.python?.enabled===true||config.apis?.python===true)
+          addConfig("python-enabled","medium","Python runtime enabled","python.enabled","This WorkSpace can execute Python code. Review scripts and packages before running them.");
+        if(config.apis?.terminal===true)
+          addConfig("terminal-enabled","high","Terminal API enabled","apis.terminal","The WorkSpace requests terminal capability. Commands may have effects beyond ordinary page rendering, depending on the host implementation.");
+        for(const key of ["localStorage","sessionStorage","indexedDB","cacheStorage","opfs"]){
+          if(config.storage?.[key]===true)addConfig("native-storage-"+key,"medium","Direct browser storage enabled: "+key,"storage."+key,"The WorkSpace requests direct access to origin-scoped browser storage. This storage is not the encrypted VFS and may be shared by pages on the same origin.");
+        }
+        const sensitive=(config.permissions?.allow||[]).filter(value=>["geolocation","camera","microphone","clipboard-read","clipboard-write"].includes(value));
+        if(sensitive.length)addConfig("sensitive-permissions","medium","Sensitive browser permissions requested","permissions.allow","The manifest allows sensitive permissions: "+sensitive.join(", ")+". Actual access still depends on browser prompts and policy.");
+      }catch(_){}
+    }
   }
   const findings=[...new Map(all.map(item=>[item.key,item])).values()].sort((a,b)=>rank(b.severity)-rank(a.severity)||a.path.localeCompare(b.path)||a.line-b.line);
   return {findings,remoteUrls:urls,scannedFiles:scanned,scannedChars:chars,skipped,complete:skipped.length===0};

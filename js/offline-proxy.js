@@ -38,7 +38,7 @@ function unshuffleRoutePayload(value) {
   for (let i = 0; i < shuffled.length; i++) {
     const value = ROUTE_SHUFFLE_ALPHABET.indexOf(shuffled[i]);
     if (value < 0) throw new Error("Invalid shuffled Scramjet route");
-    base64 += ROUTE_SHUFFLE_ALPHABET[((value - (i * 17 + 29)) * 13 + 64 * 64) % 64];
+    base64 += ROUTE_SHUFFLE_ALPHABET[(((value - (i * 17 + 29)) * 13) % 64 + 64) % 64];
   }
   base64 = base64.replace(/-/g, "+").replace(/_/g, "/");
   base64 += "=".repeat((4 - (base64.length % 4)) % 4);

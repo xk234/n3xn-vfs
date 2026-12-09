@@ -933,13 +933,11 @@ if (runSettingsButton) {
     if (!path) return setStatus("Open a file first");
     try {
       const current = await db.getFileRunSettings(path);
-      const saveResourcesOffline = confirm(
-        "Per-file setting: save public remote scripts, styles, images, fonts and related assets for offline replay?\\n\\nCurrent: " +
-        (current.saveResourcesOffline ? "ON" : "OFF") + "\\n\\nOK = ON · Cancel = OFF"
+      const saveResourcesOffline = await modal.confirm(
+        "Save public remote scripts, styles, images, fonts, and related assets for offline replay?\\n\\nCurrent: " + (current.saveResourcesOffline ? "ON" : "OFF"), { title: "Offline resource caching", okText: "Enable" }
       );
-      const rewriteBaseUrls = confirm(
-        "Per-file setting: rewrite remote base href URLs so relative assets (offlineClient.js, c2.js, images and audio) use n3xn's offline cache?\\n\\nCurrent: " +
-        (current.rewriteBaseUrls ? "ON" : "OFF") + "\\n\\nOK = ON · Cancel = OFF"
+      const rewriteBaseUrls = await modal.confirm(
+        "Rewrite remote base URLs so relative assets use the N3XN offline cache?\\n\\nCurrent: " + (current.rewriteBaseUrls ? "ON" : "OFF"), { title: "Rewrite base URLs", okText: "Enable" }
       );
       await db.setFileRunSettings(path, { saveResourcesOffline, rewriteBaseUrls });
       setStatus("Encrypted run settings saved for " + path);
@@ -1160,9 +1158,7 @@ function setupInstallPrompt() {
   if (btn) {
     btn.onclick = async () => {
       if (!deferredInstallPrompt) {
-        alert(
-          "Install not available yet.\n\nOn ChromeOS: open the browser menu (⋮) → Install page / Save and share → Install n3xn VFS.\n\nNeeds HTTPS + this site opened in Chrome."
-        );
+        await modal.alert("Install not available yet.\\n\\nOn ChromeOS: open the browser menu (⋮) → Install page / Save and share → Install N3XN VFS.\\n\\nNeeds HTTPS + this site opened in Chrome.", { title: "Install N3XN" });
         return;
       }
       deferredInstallPrompt.prompt();

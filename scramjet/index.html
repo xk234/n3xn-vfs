@@ -63,6 +63,8 @@
         <option value="custom">Custom…</option>
       </select>
       <input id="wisp-custom" type="url" placeholder="wss://your-wisp.example/" hidden>
+      <label class="setting-toggle" for="url-shuffle"><input id="url-shuffle" type="checkbox"> Shuffle Scramjet proxy URLs</label>
+      <p>Proxy URL shuffling changes the visible Scramjet route using a reversible local codec. It is URL obfuscation, not encryption. <code>file:///</code> paths are treated as virtual n3xn VFS paths, not direct access to the Chromebook disk.</p>
       <p>Scramjet checks the WebSocket and then sends a real HTTP request through the tunnel. Failed relays are cooled down and requests can trigger automatic failover.</p>
       <button id="apply-wisp" value="apply" class="primary">Apply transport</button>
     </form>

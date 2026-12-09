@@ -31,8 +31,8 @@ function rank(value){return value==="high"?3:value==="medium"?2:value==="info"?1
 
 export function scanSource(source,path="source"){
   const text=String(source??""),findings=[];
+  for(const rule of RULES){
     if(rule.id==="python-danger"&&!/\.(?:py|pyw)$/i.test(path))continue;
-    if(rule.id==="python-danger"&&!/\\.(?:py|pyw)$/i.test(path))continue;
     rule.re.lastIndex=0;let match,count=0;
     while((match=rule.re.exec(text))&&count<30){
       const line=lineAt(text,match.index),key=rule.id+":"+path+":"+line;

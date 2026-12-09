@@ -352,6 +352,15 @@ function createWorkspaceHandle(id, config) {
       const entry = normalizePath(options.entry || config.project.entry || "index.html");
       const mode = options.mode || config.runtime.document;
       if (!ORIGIN_MODES.has(mode)) throw new Error("Unsupported document mode: " + mode);
+      const securityReview = await import("./security-review.js");
+      const isolation = config.security && config.security.isolation && config.security.isolation.level || "same-origin-path";
+      const reviewNotice = (mode === "http" || mode === "external")
+        ? "This mode opens remote content. N3XN can inspect local workspace files, but cannot inspect the remote page's complete code before it loads. Browser extensions with access to that site may also inspect or modify it."
+        : isolation === "same-origin-path"
+          ? "This WorkSpace uses trusted same-origin compatibility mode. It is not an origin security boundary and may share access to N3XN-origin resources."
+          : "The sandbox reduces access to the N3XN shell, but cannot prevent network-based IP disclosure or protect against malicious browser extensions.";
+      const mayRun = await securityReview.reviewWorkspace(root, { title: "WorkSpace: " + id, notice: reviewNotice });
+      if (!mayRun) { try { options.window && options.window.close(); } catch (_) {} return { cancelled: true }; }
       const routeRoot = new URL("/__n3xn__/workspace/" + encodeURIComponent(id) + "/", location.origin).href;
       const virtualUrl = routeRoot + entry.split("/").map(encodeURIComponent).join("/");
       const openTarget = options.target || config.runtime.launch.target || "_blank";

@@ -70,3 +70,14 @@ The repository vendors PenguinProxy's static Scramjet runtime files under `scram
 Scramjet rewrites proxied documents and subresource URLs into the same-origin `/__n3xn_scramjet__/` route. The root service worker caches successful rewritten HTML, JavaScript, CSS, JSON, image, font, and WASM responses in `n3xn-scramjet-offline-v1`; previously visited resources can replay offline. First-time navigation and uncached dynamic requests still require a working Wisp endpoint. WebSockets, authenticated/private APIs, live services, and resources that were never cached are not made offline automatically.
 
 The service worker also warms Eruda and JSZip independently of optional CDN settings, and caches public cross-origin static subresources from scripts, stylesheets, images, fonts, and workers for later offline use. This is a best-effort asset cache, not a universal cross-origin network bypass.
+
+
+## Eruda + per-file offline run settings (4.0.18-beta)
+
+- Eruda defaults to AMOLED, 0.71 transparency, and display size 46; saved Eruda preferences override those defaults.
+- Eruda's Monaco AMD loader, editor CSS, and workers use the same-origin `/__monaco__/` service-worker route warmed by the VFS, rather than a direct Monaco CDN URL.
+- Monaco's Eruda editor theme is generated from the active Eruda panel's computed foreground/background colors.
+- Sources HTML Apply preserves existing image/media resource URLs and live loading state instead of resetting `src` / `srcset` attributes during the DOM patch.
+- Per-file run settings are AES-GCM encrypted with the account password and keyed by a stable file ID. The settings survive rename moves, are included in encrypted full exports, and are cleaned up when the final file record is deleted.
+- HTML run rewriting now rewrites jsDelivr `<base href>` URLs to the same-origin `/__cdn__/jsdelivr/` route. Relative siblings such as `offlineClient.js`, `c2.js`, image/audio files, and data files therefore pass through the existing CDN cache/proxy rather than bypassing it.
+- The per-file Run config button controls public asset saving and base URL rewriting independently. Runtime availability still depends on first fetching each asset while online; dynamic endpoints, WebSockets, and uncached resources are not made magically available offline.

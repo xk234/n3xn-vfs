@@ -82,13 +82,15 @@ const RUNTIME_MONITOR_SRC = new URL("./runtime-monitor.js", import.meta.url).hre
 
 // Eruda is a baseline runtime tool, not an opt-in n3xn DevTools preference.
 // Inject it into every generated HTML document, including user-created VFS files.
-function injectPenguinEruda(html) {
+function injectPenguinEruda(html, meta = {}) {
   let out = String(html || "");
-  if (/data-penguin-eruda(?:\s|=|>)/i.test(out)) return out;
+  const hasEruda = /data-penguin-eruda(?:\s|=|>)/i.test(out);
+  if (/data-n3xn-standalone-runtime=/.test(out)) return out;
   const runtimeId = String(meta.path || "standalone");
+  const runtimeIdLiteral = JSON.stringify(runtimeId).replace(/</g, "\\u003c");
   const agent = `<script data-n3xn-standalone-runtime="1">
 (() => {
-  const runtimeId = ${JSON.stringify(runtimeId)};
+  const runtimeId = ${runtimeIdLiteral};
   if (window.__n3xnStandaloneRuntimeAgent) return;
   window.__n3xnStandaloneRuntimeAgent = true;
   const events = [], connections = [];
@@ -111,7 +113,7 @@ function injectPenguinEruda(html) {
 })();
 </script>`;
   const monitorTag = `<script src="${RUNTIME_MONITOR_SRC}" data-n3xn-runtime-host="1"></script>\n`;
-  const tag = monitorTag + `<script src="${PENGUIN_ERUDA_SRC}" data-penguin-eruda="1"></script>\n` + agent;
+  const tag = monitorTag + (hasEruda ? "" : `<script src="${PENGUIN_ERUDA_SRC}" data-penguin-eruda="1"></script>\n`) + agent;
   if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tag + "</head>");
   else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, (match) => match + "\n" + tag);
   else out = tag + out;

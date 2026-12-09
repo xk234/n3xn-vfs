@@ -167,7 +167,7 @@ function showReview(report,options={}){
     const panel=el("section","n3xn-security-panel");panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-labelledby","n3xn-security-title");
     const header=el("header","n3xn-security-header"),title=el("h2","","N3XN Security Review");title.id="n3xn-security-title";
     header.append(title,el("span","n3xn-security-subtitle",options.title||"Before running untrusted code"));
-    const intro=el("p","n3xn-security-intro","Code can run from almost anywhere. Any code with network access may contact a server and reveal your public IP address, request timing, and connection metadata. This can happen through JavaScript, HTML resources, Python, WebAssembly, and other runtimes—not only HTTP/HTTPS WorkSpaces.");
+    const intro=el("p","n3xn-security-intro","Code can run from almost anywhere. Any code with network access may contact a server and reveal your public IP address, request timing, and connection metadata. This can happen through JavaScript, HTML resources, Python, WebAssembly, and other runtimes—not only HTTP/HTTPS WorkSpaces. This review only reads stored text; it does not execute, rewrite, or repair your files.");
     const risks=el("ul","n3xn-security-risks");
     [
       "IP collection, tracking, browser fingerprinting, analytics, remote requests, and data exfiltration.",

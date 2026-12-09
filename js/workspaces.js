@@ -401,19 +401,36 @@ function createWorkspaceHandle(id, config) {
     async exists(path) { return rpc("N3XN_WORKSPACE_API",{method:"fs.exists",path}); }
   };
   const networkApi = {
-    fetch(url, init = {}) {
-      if (!config.apis || config.apis.network !== true || !config.network || config.network.enabled === false) return Promise.reject(new Error("Workspace network API is disabled."));
+    async fetch(url, init = {}) {
+      if (!config.apis || config.apis.network !== true || !config.network || config.network.enabled === false) throw new Error("Workspace network API is disabled.");
       const target = new URL(String(url), base);
-      const corsMode = config.network && config.network.cors && config.network.cors.mode || "native";
-      if (corsMode === "same-origin" && target.origin !== location.origin) return Promise.reject(new Error("Workspace CORS policy allows same-origin requests only."));
-      if (corsMode === "disabled") return Promise.reject(new Error("Workspace network access is disabled by config."));
-      if (corsMode === "n3xn-proxy") return Promise.reject(new Error("Proxy-mediated fetch is not yet available for this request type; use n3xn.proxy.open() for proxied browsing."));
-      const request = config.network && config.network.request || {};
+      const cors = config.network.cors || {};
+      const corsMode = cors.mode || "native";
+      const workspaceOrigin = new URL(base).origin;
+      if (corsMode === "same-origin" && target.origin !== workspaceOrigin) throw new Error("Workspace CORS policy allows workspace-origin requests only.");
+      if (corsMode === "disabled") throw new Error("Workspace network access is disabled by config.");
+      if (corsMode === "n3xn-proxy") throw new Error("Proxy-mediated fetch is not yet available for this request type; use n3xn.proxy.open() for proxied browsing.");
+      const allowed = Array.isArray(cors.allowedOrigins) ? cors.allowedOrigins : [];
+      if (allowed.length && target.origin !== workspaceOrigin && !allowed.includes(target.origin)) throw new Error("Target origin is not listed in network.cors.allowedOrigins.");
+      const request = config.network.request || {};
       const headers = new Headers(request.headers || {});
       new Headers(init.headers || {}).forEach((value,key)=>headers.set(key,value));
       (request.removeHeaders || []).forEach(name=>headers.delete(name));
       const isolated = config.security && config.security.isolation && config.security.isolation.level === "sandboxed-opaque";
-      return fetch(target.href,{...init,headers,credentials:init.credentials || (isolated ? "omit" : request.credentials || "same-origin")});
+      const fetchInit = {...init,headers,credentials:init.credentials || (isolated ? "omit" : cors.credentials || request.credentials || "same-origin")};
+      if (corsMode === "opaque") fetchInit.mode = "no-cors";
+      const response = await fetch(target.href,fetchInit);
+      if (response.type === "opaque") return response;
+      const rule = (config.network.rules || []).find(item => item && item.match && target.href.startsWith(item.match));
+      const responseConfig = (rule && rule.response) || config.network.response || {};
+      const overrides = {...(responseConfig.headers || {}),...(config.headers && config.headers.response || {})};
+      const removals = [...(responseConfig.removeHeaders || []),...(config.headers && config.headers.removeResponseHeaders || [])];
+      if (!Object.keys(overrides).length && !removals.length) return response;
+      const body = await response.arrayBuffer();
+      const outHeaders = new Headers(response.headers);
+      for (const [name,value] of Object.entries(overrides)) outHeaders.set(name,String(value));
+      for (const name of removals) outHeaders.delete(name);
+      return new Response(body,{status:response.status,statusText:response.statusText,headers:outHeaders});
     }
   };
   const storage = {

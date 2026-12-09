@@ -66,9 +66,13 @@
 
 const N3XN_MONACO_CDN_BASE = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/";
 
-function getN3xnMonacoBases(win) {
-  const origin = win.location && win.location.origin;
-  const localBase = origin && origin !== "null" ? origin + "/monaco/" : "";
+function getN3xnMonacoBases(_win) {
+  // Resolve the local mirror from the n3xn shell, never from the inspected
+  // page. Pop-out/srcdoc/blob documents can have opaque or unrelated origins.
+  let localBase = "";
+  try {
+    if (N3XN_VENDOR_BASE) localBase = new URL("monaco/", N3XN_VENDOR_BASE).href;
+  } catch (_) {}
   return [
     localBase,
     "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/",
@@ -90,7 +94,7 @@ function loadN3xnMonaco(win, doc) {
     for (const base of getN3xnMonacoBases(win)) {
       let blobUrl;
       try {
-        const response = await win.fetch(base + "vs/loader.js", {mode:"cors",credentials:"omit",cache:"force-cache"});
+        const response = await window.fetch(base + "vs/loader.js", {mode:"cors",credentials:"omit",cache:"force-cache",redirect:"follow"});
         const type = (response.headers.get("content-type") || "").toLowerCase();
         if (!response.ok) throw new Error("Monaco loader HTTP " + response.status + " at " + base);
         if (type.includes("text/html")) throw new Error("Monaco loader returned HTML at " + base);
@@ -486,7 +490,7 @@ function installPenguinEruda(doc, openPanel = false) {
       if (!sources || typeof sources._renderHtml !== "function") return false;
 
       win.__penguinMonacoSourcesInstalled = true;
-      const base = N3XN_MONACO_CDN_BASE;
+      let base = N3XN_MONACO_CDN_BASE;
       const loadMonaco = (ready, failed) => {
         if (win.monaco && win.monaco.editor) {
           ready();

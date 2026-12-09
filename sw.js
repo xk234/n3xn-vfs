@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.30-beta — WorkSpaces VFS virtual-origin routing */
-const SHELL = "n3xn-shell-v4-0-35";
+/* n3xn VFS SW v4.0.36-beta — WorkSpaces VFS virtual-origin routing */
+const SHELL = "n3xn-shell-v4-0-36";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

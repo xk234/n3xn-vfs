@@ -168,7 +168,9 @@ async function boot() {
   $("reload").addEventListener("click", reload);
   $("home").addEventListener("click", showHome);
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
-  $("wisp-select").value = localStorage.getItem(WISP_KEY) || DEFAULT_WISP;
+  const savedWisp = localStorage.getItem(WISP_KEY) || DEFAULT_WISP;
+  if (Array.from($("wisp-select").options).some(option => option.value === savedWisp)) $("wisp-select").value = savedWisp;
+  else { $("wisp-select").value = "custom"; $("wisp-custom").value = savedWisp; $("wisp-custom").hidden = false; }
   $("wisp-select").addEventListener("change", () => { $("wisp-custom").hidden = $("wisp-select").value !== "custom"; });
   $("apply-wisp").addEventListener("click", async (event) => {
     event.preventDefault();
@@ -186,7 +188,7 @@ async function boot() {
     await newTab();
     window.n3xnScramjetBrowser = { tabs, navigate: (url) => navigate(activeTab(), url), newTab, getStatus: proxy.getStatus };
     window.n3xn = window.n3xn || {};
-    window.n3xn.scramjet = window.n3xnScramjet;
+    window.n3xn.scramjetBrowser = window.n3xnScramjetBrowser;
   } catch (error) {
     status("Backend failed: " + (error.message || error), "failed");
     console.error("[n3xn Scramjet] startup failed:", error);

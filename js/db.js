@@ -623,12 +623,22 @@ export async function deleteFile(path) {
     tx.onerror = () => reject(tx.error);
   }).then(async () => {
     if (existingRecord?.fileId) {
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_META, "readwrite");
-        tx.objectStore(STORE_META).delete("run-settings:" + existingRecord.fileId);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
+      // A rename is implemented as copy-to-new-path then delete-old-path.
+      // Keep the encrypted settings while any record still references this ID.
+      const stillAttached = await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_FILES, "readonly");
+        const req = tx.objectStore(STORE_FILES).getAll();
+        req.onsuccess = () => resolve(req.result.some((record) => record.fileId === existingRecord.fileId));
+        req.onerror = () => reject(req.error);
       });
+      if (!stillAttached) {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_META, "readwrite");
+          tx.objectStore(STORE_META).delete("run-settings:" + existingRecord.fileId);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      }
     }
   });
 }

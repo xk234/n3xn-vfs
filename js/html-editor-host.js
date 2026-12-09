@@ -71,10 +71,12 @@ async function handle(child,action,args={}){
     }
     case "workspace.list": return workspaces.listWorkspaces();
     case "workspace.create": {
-      const root=cleanPath(args.root||activeRoot);
-      const entry=String(args.entry||"index.html").split("/").filter(Boolean).join("/");
+      const root=withinRoot(args.root||activeRoot);
+      const rawEntry=String(args.entry||"index.html");
+      if(rawEntry.split("/").some(part=>part===".."||part==="."))throw new Error("Workspace entry cannot contain relative path segments.");
+      const entry=rawEntry.split("/").filter(Boolean).join("/");
       const files=fs.flatten(root).filter(x=>x.type==="file");
-      const entryPath=cleanPath(root+"/"+entry);
+      const entryPath=withinRoot(root+"/"+entry,root);
       const entryRecord=await fs.readFile(entryPath);
       const handle=await workspaces.createWorkspace({id:args.id,name:args.name||args.id,description:"Created with n3xn HTML+ Studio"},{config:{project:{root:".",entry,type:"application",files:"folder"}},entryContent:entryRecord.text?entryRecord.text():new TextDecoder().decode(entryRecord.content||new Uint8Array())});
       for(const file of files){

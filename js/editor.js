@@ -44,6 +44,40 @@ const N3XN_THEME = {
   },
 };
 
+
+let monacoOfflineWarmRequested = false;
+function requestMonacoOfflineWarm() {
+  if (monacoOfflineWarmRequested || !("serviceWorker" in navigator)) return;
+  monacoOfflineWarmRequested = true;
+  const send = (worker) => {
+    if (!worker) return;
+    worker.postMessage({ type: "N3XN_MONACO_WARM_ALL" });
+    console.info("[n3xn Monaco] Requested complete 0.52.2 offline package cache.");
+  };
+  if (navigator.serviceWorker.controller) {
+    send(navigator.serviceWorker.controller);
+  } else {
+    navigator.serviceWorker.ready.then((registration) => {
+      send(navigator.serviceWorker.controller || registration.active);
+    }).catch((error) => {
+      monacoOfflineWarmRequested = false;
+      console.warn("[n3xn Monaco] Could not start offline package cache:", error);
+    });
+  }
+}
+if (typeof navigator !== "undefined" && navigator.serviceWorker) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const data = event.data;
+    if (!data || data.type !== "N3XN_MONACO_PROGRESS") return;
+    window.__n3xnMonacoOfflineStatus = data;
+    if (data.phase === "progress") {
+      console.info("[n3xn Monaco] Offline package cache:", data.completed + "/" + data.total, "files; cached:", data.cached, "failed:", data.failed);
+    } else {
+      console.info("[n3xn Monaco] Offline package cache status:", data);
+    }
+  });
+}
+
 let monacoBasicLanguageManifestPromise = null;
 const monacoBasicLanguageModules = new Map();
 
@@ -79,7 +113,7 @@ async function installMonacoBasicLanguages() {
     const response = await fetch("/monaco/languages.json", { cache: "force-cache" });
     if (!response.ok) throw new Error("Language registry HTTP " + response.status);
     const manifest = await response.json();
-    if (manifest.version !== "0.52.0" || !Array.isArray(manifest.languages)) {
+    if (manifest.version !== "0.52.2" || !Array.isArray(manifest.languages)) {
       throw new Error("Unsupported Monaco language registry");
     }
 
@@ -138,9 +172,9 @@ export function initEditor() {
 
   monacoLoading = (async () => {
     if (window.__n3xnSwReady) await window.__n3xnSwReady;
-    // Use the pinned CDN package root for both AMD modules and workers.
-    // The local /monaco/ directory is not a complete vendored distribution yet.
-    const MONACO_MIN = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/";
+    // Every AMD module and worker now resolves through the same-origin SW route.
+    // The SW serves cache-first and fills the 0.52.2 package cache on first use.
+    const MONACO_MIN = new URL("/monaco/min/", window.location.origin).href;
     const MONACO_VS = MONACO_MIN + "vs";
 
     // CRITICAL: never point the worker at htmlWorker.js directly — those files need AMD `define`.
@@ -249,6 +283,7 @@ export function initEditor() {
     // chrome, caret effects, transitions and per-editor options.
     monacoSettings.applySettings(startupSettings);
     monacoReady = true;
+    requestMonacoOfflineWarm();
     try {
       const cl = await import("./custom-languages.js");
       const log = (msg, cls) => {

@@ -14,6 +14,12 @@
       if (typeof original !== "function") return;
       originals[name] = original.bind(consoleObject);
       captureWrappers[name] = function (...args) {
+        // Once Eruda has initialized, its console wrapper may sit outside
+        // this early diagnostic shim. Forward through to the original console
+        // instead of swallowing calls after the initial queue is flushed.
+        if (!active) {
+          try { return originals[name]?.apply(consoleObject, args); } catch (_) { return; }
+        }
         if (name === "assert" && args[0]) return;
         push(name, name === "assert" ? args.slice(1) : args);
       };

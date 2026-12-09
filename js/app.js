@@ -32,7 +32,69 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
     if (!popup) { await modal.alert("Allow pop-ups to launch a N3XN workspace.", { title: "Pop-up blocked" }); return; }
     try {
       popup.document.open();
-      popup.document.write("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>N3XN WorkSpaces</title><style>body{margin:0;background:#10131d;color:#edf1ff;font:15px system-ui;padding:28px}main{max-width:760px;margin:auto}h1{margin:0 0 8px}p{color:#aeb8ce}.panel{background:#1b2130;border:1px solid #343d52;border-radius:12px;padding:18px;margin:16px 0}.items{display:grid;gap:8px}.item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#252d40;border-radius:8px;padding:12px}.item button,button{background:#647cf6;color:white;border:0;border-radius:7px;padding:9px 14px;font:inherit;cursor:pointer}input{box-sizing:border-box;width:100%;background:#101725;color:white;border:1px solid #4a5670;border-radius:7px;padding:10px;margin:5px 0 12px;font:inherit}label{display:block;color:#b9c5db;font-size:13px}.status{white-space:pre-wrap;color:#9dd9ff;min-height:22px}.error{color:#ff9b9b}.muted{font-size:12px;color:#8794ad}</style></head><body><main><h1>N3XN WorkSpaces</h1><p>Open an existing application workspace or create a new one.</p><div class='panel'><h2>Existing WorkSpaces</h2><div id='items' class='items'>Loading WorkSpaces…</div></div><div class='panel'><h2>Create WorkSpace</h2><label for='ws-id'>Workspace ID</label><input id='ws-id' placeholder='my-application' maxlength='64'><label for='ws-name'>Display name</label><input id='ws-name' placeholder='My application' maxlength='100'><button id='ws-create'>Create and launch</button></div><p id='ws-status' class='status'>Connecting to N3XN…</p><p class='muted'>Keep this window open while the workspace is being prepared.</p></main></body></html>");
+      const assetUrl = path => new URL("../" + path, import.meta.url).href;
+      const managerRuntimeId = "workspaces-manager@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
+      window.__n3xnRuntimeMonitor?.registerStandaloneTarget("WorkSpaces manager", popup);
+      popup.document.write(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>N3XN WorkSpaces</title>
+  <link rel="stylesheet" href="${assetUrl("css/theme.css")}">
+  <link rel="stylesheet" href="${assetUrl("css/app.css")}">
+  <link rel="stylesheet" href="${assetUrl("css/crt-polish.css")}">
+  <style>
+    html,body{height:auto;min-height:100%;overflow:auto}
+    body{padding:clamp(16px,4vw,36px);background:var(--bg);color:var(--text)}
+    main{width:min(900px,100%);margin:0 auto;display:grid;gap:16px}
+    .ws-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:8px 2px 14px;border-bottom:1px solid var(--border)}
+    .ws-eyebrow{color:var(--accent);font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px}
+    h1{font-size:clamp(22px,4vw,32px);letter-spacing:-1px;margin:0 0 7px}
+    h2{font-size:14px;letter-spacing:.5px;margin:0 0 14px}
+    p{color:var(--text-dim);line-height:1.6}
+    .ws-panel{min-width:0;padding:clamp(15px,3vw,22px);background:var(--bg-panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--glow)}
+    .ws-items{display:grid;gap:8px}
+    .ws-item{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:12px 13px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius)}
+    .ws-item-name{min-width:0;overflow-wrap:anywhere;color:var(--text)}
+    .ws-create-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .ws-create-grid .form-group{margin:0}
+    .ws-create-action{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+    .ws-status{min-height:24px;white-space:pre-wrap;color:var(--accent-blue);font-size:12px}
+    .ws-status.error{color:var(--error)}
+    .ws-muted{font-size:11px;color:var(--text-dim)}
+    button:disabled{opacity:.5;cursor:wait}
+    @media(max-width:560px){.ws-create-grid{grid-template-columns:1fr}.ws-heading{display:block}.ws-item{align-items:flex-start}}
+  </style>
+  <script src="${assetUrl("js/runtime-monitor.js")}"></script>
+  <script src="${assetUrl("js/penguin-eruda.js")}"></script>
+  <script src="${assetUrl("js/runtime-agent.js")}" data-n3xn-runtime-agent="1" data-runtime-id="${managerRuntimeId}"></script>
+</head>
+<body>
+  <main>
+    <header class="ws-heading">
+      <div><div class="ws-eyebrow">N3XN / APPLICATION RUNTIME</div><h1>WorkSpaces</h1><p>Launch an existing VFS project or create a new application workspace.</p></div>
+      <span class="n3xn-version">N3XN VFS</span>
+    </header>
+    <section class="ws-panel">
+      <h2>Existing WorkSpaces</h2>
+      <div id="items" class="ws-items">Loading WorkSpaces…</div>
+    </section>
+    <section class="ws-panel">
+      <h2>Create WorkSpace</h2>
+      <div class="ws-create-grid">
+        <div class="form-group"><label for="ws-id">Workspace ID</label><input id="ws-id" placeholder="my-application" maxlength="64" autocomplete="off"></div>
+        <div class="form-group"><label for="ws-name">Display name</label><input id="ws-name" placeholder="My application" maxlength="100" autocomplete="off"></div>
+      </div>
+      <div class="ws-create-action"><button class="btn primary" id="ws-create">Create and launch</button><span class="ws-muted">Projects are stored in your encrypted N3XN VFS.</span></div>
+    </section>
+    <p id="ws-status" class="ws-status">Connecting to N3XN…</p>
+    <p class="ws-muted">Keep this window open while the workspace is being prepared.</p>
+  </main>
+</body>
+</html>`);
+
       popup.document.close();
       const doc = popup.document;
       const status = doc.getElementById("ws-status");
@@ -74,10 +136,12 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
           }
           items.forEach(item => {
             const row = doc.createElement("div");
-            row.className = "item";
+            row.className = "ws-item";
             const label = doc.createElement("span");
+            label.className = "ws-item-name";
             label.textContent = item.id;
             const button = doc.createElement("button");
+            button.className = "btn small primary";
             button.textContent = "Open";
             button.addEventListener("click", () => launch(item.id));
             row.append(label, button);

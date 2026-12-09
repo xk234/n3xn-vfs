@@ -84,7 +84,6 @@
     return{owner,fn};
   }
   function attachEruda(){
-    attachConsoleCapture();
     const eruda=win.eruda;if(!eruda||typeof eruda.get!=="function")return;
     try{
       const consoleTool=eruda.get("console");
@@ -165,5 +164,5 @@
   push("runtime-ready",{runtimeId,workspaceId:workspaceId||null,protocol:win.location.protocol,capabilities:capabilities()});
   attachConsoleCapture();
   win.setInterval(send,500);
-  win.setInterval(()=>{attachConsoleCapture();attachEruda();pollErudaNetwork();},500);
+  win.setInterval(()=>{attachEruda();pollErudaNetwork();},500);
 })(window,document);

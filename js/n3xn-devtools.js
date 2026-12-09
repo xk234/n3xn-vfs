@@ -77,7 +77,7 @@ export async function getStandaloneScriptSource() {
   throw new Error("Could not load standalone DevTools script");
 }
 
-const RUNTIME_DEVTOOLS_SRC = new URL("./runtime-devtools.js", import.meta.url).href;
+const RUNTIME_DEVTOOLS_SRC = new URL("./penguin-eruda.js", import.meta.url).href;
 const RUNTIME_AGENT_SRC = new URL("./runtime-agent.js", import.meta.url).href;
 
 // Eruda is a baseline runtime tool, not an opt-in n3xn DevTools preference.

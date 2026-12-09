@@ -370,6 +370,7 @@ function createWorkspaceHandle(id, config) {
       const openTarget = options.target || config.runtime.launch.target || "_blank";
       const opened = options.window || window.open("about:blank", openTarget);
       if (!opened) throw new Error("The browser blocked the workspace window. Allow pop-ups and launch again.");
+      const runtimeId = id + "@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
       workspaceWindows.set(opened, { id, runtimeId, config: clone(config) });
       workspaceRuntimeTargets.set(runtimeId, opened);
       if (mode === "http" || mode === "external") {
@@ -566,9 +567,8 @@ function createWorkspaceHandle(id, config) {
       };
       const htmlSource = wellFormed(source);
       const charset = '<meta charset="utf-8">';
-const runtimeId = id + "@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
-      const runtimeAgent = `<script src="${new URL("./runtime-agent.js", import.meta.url).href}" data-n3xn-runtime-agent="1" data-runtime-id="${encodeURIComponent(runtimeId)}" data-workspace-id="${encodeURIComponent(id)}"></script>`;
-      const devtoolsAgent = `<script src="${new URL("./runtime-devtools.js", import.meta.url).href}" data-n3xn-runtime-devtools="1"></script>`;
+const runtimeAgent = `<script src="${new URL("./runtime-agent.js", import.meta.url).href}" data-n3xn-runtime-agent="1" data-runtime-id="${encodeURIComponent(runtimeId)}" data-workspace-id="${encodeURIComponent(id)}"></script>`;
+      const devtoolsAgent = `<script src="${new URL("./penguin-eruda.js", import.meta.url).href}" data-penguin-eruda-host="1"></script>`;
             const html = /<head(?:\s[^>]*)?>/i.test(htmlSource)
         ? htmlSource.replace(/<head(?:\s[^>]*)?>/i, match => match + charset + baseTag + bridgeScript + devtoolsAgent + runtimeAgent)
         : '<!doctype html><html><head>' + charset + baseTag + bridgeScript + devtoolsAgent + runtimeAgent + '</head><body>' + htmlSource + '</body></html>';
@@ -598,7 +598,8 @@ const runtimeId = id + "@" + Date.now().toString(36) + "-" + Math.random().toStr
         opened.document.documentElement.style.cssText = "margin:0;width:100%;height:100%;overflow:hidden";
         opened.document.body.style.cssText = "margin:0;width:100%;height:100%";
         opened.document.body.appendChild(frame);
-        workspaceWindows.set(frame.contentWindow, { id, runtimeId, config: clone(config) });
+        // srcdoc relays messages through the outer popup, so authorize that
+        // same WindowProxy (already registered above), not the inner frame.
         workspaceRuntimeTargets.set(runtimeId, opened);
         return { mode, url: "about:blank (srcdoc)", baseUrl: routeRoot, window: opened, frame };
       }

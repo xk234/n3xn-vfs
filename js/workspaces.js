@@ -541,10 +541,25 @@ export function installWorkspaceVfsBridge() {
         if (!(launchConfig.serviceWorker.actions || []).includes(String(data.action))) throw new Error("Service-worker action is not allowed by this workspace manifest.");
       }
       if (["fs.list","fs.exists","fs.remove","fs.write","fs.readText","fs.read"].includes(data.method)) requireApi("filesystem");
-      if (data.method === "storage.get") { const value = localStorage.getItem("n3xn:workspace:" + allowedId + ":" + data.key); result = value == null ? null : JSON.parse(value); }
-      else if (data.method === "storage.set") { localStorage.setItem("n3xn:workspace:" + allowedId + ":" + data.key, JSON.stringify(data.value)); result = data.value; }
-      else if (data.method === "storage.delete") { localStorage.removeItem("n3xn:workspace:" + allowedId + ":" + data.key); result = true; }
-      else if (data.method === "storage.clear") { const prefix = "n3xn:workspace:" + allowedId + ":"; for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith(prefix))localStorage.removeItem(key);} result = true; }
+      else if (["storage.get","storage.set","storage.delete","storage.clear"].includes(data.method)) {
+        const storagePath = workspacePath(allowedId, ".n3xn/storage.json");
+        let values = {};
+        if (fs.exists(storagePath)) {
+          try { values = JSON.parse(await readText(storagePath)); }
+          catch (_) { throw new Error("Encrypted workspace storage is corrupt or unreadable."); }
+        }
+        if (data.method === "storage.get") {
+          result = Object.prototype.hasOwnProperty.call(values, String(data.key)) ? values[String(data.key)] : null;
+        } else {
+          if (data.method === "storage.set") values[String(data.key)] = data.value;
+          else if (data.method === "storage.delete") delete values[String(data.key)];
+          else values = {};
+          const parent = storagePath.slice(0, storagePath.lastIndexOf("/"));
+          if (!fs.exists(parent)) await fs.mkdir(parent, { parents: true });
+          await fs.writeFile(storagePath, JSON.stringify(values), { mime: "application/json" });
+          result = data.method === "storage.set" ? data.value : true;
+        }
+      }
       else if (data.method === "serviceWorker.action") {
         const cfg = await readWorkspaceConfig(allowedId);
         if (!cfg.serviceWorker.enabled || cfg.serviceWorker.mode === "disabled") throw new Error("Workspace service-worker API is disabled.");

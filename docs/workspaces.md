@@ -99,7 +99,7 @@ See [the JSON Schema](../schemas/n3xn-workspace-v1.schema.json) and [the example
 
 The `security` block documents fixed platform invariants. These values cannot be weakened: `vfs.encryption: "required"`, `algorithm: "AES-GCM-256"`, `exposeKeys: false`, `plaintextExport: false`, `directOpfsAccess: false`, `filesystem.scope: "workspace-only"`, `allowConfigWrite: false`, and `allowWorkspaceDelete: false`. Manifests that try to change these values fail validation. Applications cannot write `n3xn.app.json` or `.n3xn/**`, delete the workspace root, or escape their workspace folder.
 
-Workspace key-value storage (`n3xn.storage`) is written to the encrypted `.n3xn/storage.json` VFS file, not plaintext localStorage. Workspace APIs are separately gated by `apis.*`, storage flags, `python.enabled`, `network.proxy.enabled`, `network.wisp.enabled`, and the allowlisted `serviceWorker.actions`. Host-side checks are authoritative; hiding an API in JavaScript is not treated as authorization.
+Workspace key-value storage (`n3xn.storage`) is written to the encrypted `.n3xn/storage.json` VFS file, not plaintext localStorage. Direct localStorage, sessionStorage, IndexedDB, CacheStorage, and OPFS access are disabled in opaque-sandbox mode; trusted compatibility mode can opt into browser-native storage explicitly. Workspace APIs are separately gated by `apis.*`, storage flags, `python.enabled`, `network.proxy.enabled`, `network.wisp.enabled`, and the allowlisted `serviceWorker.actions`. Host-side checks are authoritative; hiding an API in JavaScript is not treated as authorization.
 
 ## Not implemented yet
 

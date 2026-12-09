@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080b12">
+  <title>n3xn Scramjet Browser</title>
+  <link rel="stylesheet" href="./app.css">
+  <script src="../eruda/eruda.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="n3xn Scramjet home"><span class="brand-mark">N</span><span>n3xn <b>SCRAMJET</b></span></a>
+    <div class="top-actions">
+      <span id="engine-status" class="status"><i></i> Starting backend</span>
+      <button id="devtools" class="tool-button" title="Open n3xn Eruda">⌘ DevTools</button>
+      <a class="tool-button" href="../" title="Return to n3xn VFS">VFS ↗</a>
+    </div>
+  </header>
+  <nav class="toolbar" aria-label="Browser controls">
+    <div class="nav-buttons">
+      <button id="back" title="Back" disabled>←</button>
+      <button id="forward" title="Forward" disabled>→</button>
+      <button id="reload" title="Reload">↻</button>
+      <button id="home" title="Home">⌂</button>
+    </div>
+    <form id="address-form" class="address-form">
+      <span class="scheme">⌕</span>
+      <input id="address" type="text" spellcheck="false" autocomplete="off" placeholder="Search or enter URL · vfs:///path/to/file.html">
+      <button type="submit">Go</button>
+    </form>
+    <button id="new-tab" class="new-tab" title="New tab">＋</button>
+  </nav>
+  <div class="tab-strip" id="tabs" role="tablist" aria-label="Browser tabs"></div>
+  <main id="viewport" class="viewport">
+    <section class="welcome" id="welcome">
+      <div class="hero-mark">n3xn<span>://</span></div>
+      <p class="eyebrow">LOCAL-FIRST · SCRAMJET ENGINE</p>
+      <h1>Your web, your workspace.</h1>
+      <p class="sub">Browse through the Scramjet proxy, open local VFS projects, and build injected app experiences with the n3xn runtime API.</p>
+      <div class="quick-links">
+        <button data-url="https://example.com">Example</button>
+        <button data-url="https://github.com">GitHub</button>
+        <button data-url="vfs:///">VFS root</button>
+      </div>
+      <div class="feature-grid">
+        <article><b>Proxy</b><span>Scramjet + Bare-Mux transport</span></article>
+        <article><b>Inject</b><span>Script, style, and app hooks</span></article>
+        <article><b>VFS</b><span>Local paths via vfs://</span></article>
+      </div>
+    </section>
+  </main>
+  <footer class="statusbar"><span id="status-text">Preparing Scramjet…</span><span id="active-wisp">Wisp: —</span></footer>
+  <dialog id="settings">
+    <form method="dialog" class="settings-panel">
+      <div class="dialog-head"><b>Scramjet settings</b><button value="cancel" aria-label="Close">×</button></div>
+      <label for="wisp-select">Wisp transport</label>
+      <select id="wisp-select">
+        <option value="wss://wisp.mercurywork.shop/">Mercury Workshop</option>
+        <option value="wss://anura.pro/">Anura</option>
+        <option value="wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/">Reeyuki</option>
+        <option value="wss://reeyukiwisp.onrender.com/">Reeyuki 2</option>
+        <option value="custom">Custom…</option>
+      </select>
+      <input id="wisp-custom" type="url" placeholder="wss://your-wisp.example/" hidden>
+      <p>Transport changes apply to all browser tabs. A Wisp endpoint must accept WebSocket connections.</p>
+      <button id="apply-wisp" value="apply" class="primary">Apply transport</button>
+    </form>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

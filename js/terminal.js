@@ -6,6 +6,7 @@ import * as fs from "./fs.js";
 import * as db from "./db.js";
 import * as runner from "./runner.js";
 import * as securityReview from "./security-review.js";
+import * as modal from "./modal.js";
 
 const outputEl = () => document.getElementById("terminal-output");
 const inputEl = () => document.getElementById("terminal-input");
@@ -114,7 +115,7 @@ async function onKey(e) {
   // Ctrl+R — reverse history search
   if (e.ctrlKey && (e.key === "r" || e.key === "R")) {
     e.preventDefault();
-    const q = prompt("History search:");
+    const q = await modal.prompt("Search command history:", "", { title: "History search", maxLength: 1000 });
     if (!q) return;
     const hit = [...history].reverse().find((h) => h.toLowerCase().includes(q.toLowerCase()));
     if (hit) inputEl().value = hit;
@@ -659,7 +660,7 @@ async function cmdCommand(args) {
     if (!name) throw new Error("Usage: cmd add <name> <description>");
     // Open a simple editor modal or use prompt for code
     const desc = args.slice(2).join(" ") || "Custom command";
-    const code = prompt("Enter JavaScript code for the command.\nAvailable: fs, db, print, args, cwd\nExample: print('Hello ' + args[0])");
+    const code = await modal.prompt("Enter JavaScript code for the command.", "", { title: "Create custom command", multiline: true, maxLength: 50000 });
     if (code) {
       customCommands[name] = { code, desc };
       await saveCustomCommands();
@@ -982,7 +983,7 @@ async function cmdWss(args) {
     const url = args[1];
     if (!url) throw new Error("Usage: wss connect <wss://host/room> [roomPassword]");
     let pass = args[2];
-    if (!pass) pass = prompt("Room E2E password (shared with teammates):");
+    if (!pass) pass = await modal.prompt("Room E2E password (shared with teammates):", "", { title: "WSS room password", type: "password", maxLength: 1024 });
     if (!pass) throw new Error("Room password required");
     await collab.connect(url, pass);
     print("Connected. Use: chat · share · pull · collab", "ok");
@@ -1279,7 +1280,7 @@ async function cmdGithub(args) {
   }
   if (sub === "auth" || sub === "login" || sub === "token") {
     let tok = args[1];
-    if (!tok) tok = prompt("GitHub classic PAT (ghp_…):");
+    if (!tok) tok = await modal.prompt("GitHub classic PAT (ghp_…):", "", { title: "GitHub authentication", type: "password", maxLength: 512 });
     if (!tok) throw new Error("Token required");
     await gh.setToken(tok);
     print("Token saved encrypted with your n3xn password", "ok");
@@ -2095,7 +2096,7 @@ async function cmdStorage(args) {
     const content = args.slice(2).join(" ");
     if (!path) throw new Error("Usage: storage put <path> <text…>");
     if (storage.isSystemPath(path)) {
-      if (!confirm("⚠ SYSTEM path: " + path + "\nModify anyway?")) {
+      if (!(await modal.confirm("⚠ SYSTEM path: " + path + "\nModify anyway?", { title: "Protected system path", danger: true, okText: "Modify anyway" }))) {
         print("Aborted", "err");
         return;
       }
@@ -2110,7 +2111,7 @@ async function cmdStorage(args) {
     const path = resolve(args[1] || "");
     if (!path) throw new Error("Usage: storage rm <path>");
     if (storage.isSystemPath(path)) {
-      if (!confirm("⚠ DELETE SYSTEM path: " + path + "\nAre you sure?")) {
+      if (!(await modal.confirm("⚠ DELETE SYSTEM path: " + path + "\nAre you sure?", { title: "Delete protected system path", danger: true, okText: "Delete" }))) {
         print("Aborted", "err");
         return;
       }
@@ -2352,7 +2353,7 @@ Rules include: eqeqeq, no-eval, empty-catch, unused-var, react-key,
     }
     print("Applied:", "ok");
     (result.applied || []).forEach((a) => print("  ✓ " + a, "ok"));
-    if (!confirm("Write fixed content to " + path + "?")) {
+    if (!(await modal.confirm("Write fixed content to " + path + "?", { title: "Apply repair", okText: "Write file" }))) {
       print("Aborted (preview only). Re-run and confirm to save.", "err");
       print(result.text.slice(0, 2000));
       return;

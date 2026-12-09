@@ -5,13 +5,25 @@ WorkSpaces are VFS-backed application projects. Each workspace owns a folder und
 ## Current architecture
 
 - Project files stay in the encrypted N3XN VFS / OPFS storage.
-- The N3XN service worker maps `/__n3xn__/workspace/<id>/<path>` to the workspace VFS.
+- The N3XN service worker maps `/__n3xn__/workspace/<id>/<path>` to the workspace VFS. App-origin requests are bridged to the host and decrypted only after workspace authorization.
 - The service worker does not decrypt OPFS. It asks the active N3XN shell page to read or write the encrypted VFS through a MessageChannel bridge.
 - HTTPS, blob, about:blank, and srcdoc launch documents get a small bootstrap bridge. It relays VFS requests to the N3XN shell host.
 - The same-origin HTTPS virtual path is the multi-file URL space. Relative HTML, CSS, JS, image, worker and WASM URLs can resolve beneath the workspace base URL.
 - The workspace bootstrap exposes `window.n3xn` APIs. Pyodide and Wisp/proxy operations are hosted by the N3XN shell.
 
-The bridge requires the N3XN shell window/account session to remain open. This is an initial secure-storage design; a standalone encrypted service-worker key/session bridge is a later step. Workspace pages using the virtual origin are same-origin with the N3XN shell and therefore are **not a hard security boundary** against untrusted app code. Do not run untrusted apps with a privileged workspace account.
+The bridge requires the N3XN shell window/account session to remain open. The secure default uses a sandboxed opaque-origin frame; trusted same-origin launch modes remain explicitly less isolated.
+
+## VFS security invariants
+
+VFS encryption is a platform invariant and cannot be disabled by a workspace manifest. File payloads remain AES-GCM-256 encrypted at rest in OPFS/IndexedDB; account credentials derive the encryption keys. Workspace APIs never return the account password or encryption keys. An app receives plaintext only for files in its own workspace after the host authorizes the request and decrypts the file.
+
+The manifest cannot be overwritten or deleted by the app runtime. Internal `.n3xn` paths are protected, filesystem operations are confined to `/Workspaces/<id>/`, and attempts to escape with `..` are rejected. The host rechecks API permissions for each privileged bridge call instead of trusting the JavaScript facade.
+
+New workspaces default to `runtime.document: "srcdoc"` with `security.isolation.level: "sandboxed-opaque"`. The iframe sandbox omits `allow-same-origin`, so app scripts do not share the N3XN shell origin or directly access its IndexedDB/OPFS namespace. The bridge authorizes the specific launched frame and workspace ID. Workspace asset responses use anonymous CORS so module scripts and fetch requests can load from the opaque app origin; credentials are omitted in this mode.
+
+`same-origin-path` is a trusted compatibility mode, **not a security boundary**. A page sharing N3XN's origin can potentially import same-origin modules and access origin-scoped storage. Use it only for applications you trust. Browser storage is scoped by origin, not URL path. See <https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy>.
+
+Encryption at rest does not protect plaintext while an authorized application is actively using its own files. Browser profile access, XSS in the N3XN shell, compromised same-origin scripts, and malicious extensions remain outside what a web app can fully defend against. OPFS is private to the origin but is not encryption itself. See <https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system>.
 
 ## Document / origin modes
 
@@ -83,6 +95,12 @@ await app.fs.readText("n3xn.app.json");
 
 See [the JSON Schema](../schemas/n3xn-workspace-v1.schema.json) and [the example manifest](../examples/workspaces/basic-web-app/n3xn.app.json). Unknown keys are retained so the format can grow without breaking older workspaces. Invalid core values and browser-forbidden header overrides are reported by `validateWorkspaceConfig`.
 
+## Workspace security configuration
+
+The `security` block documents fixed platform invariants. These values cannot be weakened: `vfs.encryption: "required"`, `algorithm: "AES-GCM-256"`, `exposeKeys: false`, `plaintextExport: false`, `directOpfsAccess: false`, `filesystem.scope: "workspace-only"`, `allowConfigWrite: false`, and `allowWorkspaceDelete: false`. Manifests that try to change these values fail validation. Applications cannot write `n3xn.app.json` or `.n3xn/**`, delete the workspace root, or escape their workspace folder.
+
+Workspace APIs are separately gated by `apis.*`, storage flags, `python.enabled`, `network.proxy.enabled`, `network.wisp.enabled`, and the allowlisted `serviceWorker.actions`. Host-side checks are authoritative; hiding an API in JavaScript is not treated as authorization.
+
 ## Not implemented yet
 
-This first foundation does not claim complete support for every possible browser override. Remaining runtime work includes a polished workspace manager/editor UI, robust navigation and history routing, full service-worker registration virtualization, request/response rule engine, true proxy-mediated CORS for supported upstreams, persistent offline bridge independent of the shell page, range requests, streaming large files, per-workspace origin isolation, permissions UI, and comprehensive browser runtime tests.
+This first foundation does not claim complete support for every possible browser override. Remaining runtime work includes a polished workspace manager/editor UI, robust navigation and history routing, full service-worker registration virtualization, request/response rule engine, true proxy-mediated CORS for supported upstreams, persistent offline bridge independent of the shell page, range requests, streaming large files, dedicated per-workspace HTTPS origins, comprehensive permissions UI, and comprehensive browser runtime tests.

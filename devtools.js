@@ -1327,7 +1327,7 @@ async function authenticate() {
           render();
           showAttr(kind === "cookies" ? "cookie" : kind, key, edit.value);
         } catch (err) {
-          window.await n3xnDialog("alert", String(err), { title: "DevTools script error" });
+          void n3xnDialog("alert", String(err), { title: "DevTools script error" });
         }
       };
       const del = el("button", { className: `${NS}action`, dataset: { danger: "1" } }, "Delete");

@@ -425,7 +425,8 @@ export async function createAccount(username, password) {
   // Initialize empty FS
   const database = await openDB(username);
   const tx = database.transaction(STORE_META, "readwrite");
-  tx.objectStore(STORE_META).put({ key: "root", value: { type: "dir", children: {} } });
+  const rootCipher = await encrypt(JSON.stringify({ type: "dir", children: {} }), password);
+  tx.objectStore(STORE_META).put({ key: "root", value: { __n3xnEncryptedMeta: 1, data: toBase64(rootCipher) } });
   await new Promise((res, rej) => {
     tx.oncomplete = res;
     tx.onerror = () => rej(tx.error);
@@ -681,20 +682,36 @@ export async function getStorageStatus() {
 }
 
 export async function getMeta(key) {
-  if (!db) throw new Error("Not logged in");
-  return new Promise((resolve, reject) => {
+  if (!db || !currentPassword) throw new Error("Not logged in");
+  const record = await new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_META, "readonly");
     const req = tx.objectStore(STORE_META).get(key);
-    req.onsuccess = () => resolve(req.result?.value ?? null);
+    req.onsuccess = () => resolve(req.result || null);
     req.onerror = () => reject(req.error);
   });
+  if (!record) return null;
+  const stored = record.value;
+  if (stored && stored.__n3xnEncryptedMeta === 1 && typeof stored.data === "string") {
+    const plain = await decrypt(fromBase64(stored.data), currentPassword);
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  // Transparent one-time migration for legacy plaintext metadata.
+  const encrypted = await encrypt(JSON.stringify(stored), currentPassword);
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_META, "readwrite");
+    tx.objectStore(STORE_META).put({ key, value: { __n3xnEncryptedMeta: 1, data: toBase64(encrypted) } });
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  return stored;
 }
 
 export async function setMeta(key, value) {
-  if (!db) throw new Error("Not logged in");
+  if (!db || !currentPassword) throw new Error("Not logged in");
+  const encrypted = await encrypt(JSON.stringify(value), currentPassword);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_META, "readwrite");
-    tx.objectStore(STORE_META).put({ key, value });
+    tx.objectStore(STORE_META).put({ key, value: { __n3xnEncryptedMeta: 1, data: toBase64(encrypted) } });
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });

@@ -264,6 +264,10 @@ function createWorkspaceHandle(id, config) {
     async fetch(url, init = {}) {
       assertApi("network");
       const target = new URL(String(url), location.href);
+      const corsMode = config.network.cors && config.network.cors.mode || "native";
+      if (corsMode === "same-origin" && target.origin !== location.origin) throw new Error("Workspace CORS policy allows same-origin requests only.");
+      if (corsMode === "disabled") throw new Error("Workspace network access is disabled by CORS policy.");
+      if (corsMode === "n3xn-proxy") throw new Error("N3XN proxy-mediated fetch is not yet available for this request type; use n3xn.proxy.open() for proxied browsing.");
       const rules = config.network.rules || [];
       const rule = rules.find(item => item && item.match && target.href.startsWith(item.match));
       const headers = new Headers(config.network.request && config.network.request.headers || {});

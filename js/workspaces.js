@@ -304,7 +304,8 @@ function createWorkspaceHandle(id, config) {
     }
   };
   const cache = {
-    async prefetch(urls) { assertApi("cache"); const list = (Array.isArray(urls) ? urls : [urls]).map(value => new URL(String(value), location.href).href); return serviceWorker.action("cache.prefetch", { namespace: config.storage.namespace, urls: list }); },\n    async keys() { assertApi("cache"); return serviceWorker.action("cache.keys", { namespace: config.storage.namespace }); },
+    async prefetch(urls) { assertApi("cache"); const list = (Array.isArray(urls) ? urls : [urls]).map(value => new URL(String(value), location.href).href); return serviceWorker.action("cache.prefetch", { namespace: config.storage.namespace, urls: list }); },
+    async keys() { assertApi("cache"); return serviceWorker.action("cache.keys", { namespace: config.storage.namespace }); },
     async clear() { assertApi("cache"); return serviceWorker.action("cache.clear", { namespace: config.storage.namespace }); }
   };
   return Object.freeze({

@@ -4,6 +4,7 @@
  */
 
 import * as fs from "./fs.js";
+import * as modal from "./modal.js";
 
 let editor = null;
 let openTabs = []; // { path, model, viewState }
@@ -542,11 +543,11 @@ export async function saveActive() {
   setStatus(`Saved ${activePath}`);
 }
 
-export function closeTab(path) {
+export async function closeTab(path) {
   const idx = openTabs.findIndex((t) => t.path === path);
   if (idx === -1) return;
   const tab = openTabs[idx];
-  if (tab.dirty && !confirm(`${path} has unsaved changes. Close anyway?`)) return;
+  if (tab.dirty && !(await modal.confirm(`${path} has unsaved changes. Close anyway?`, { title: "Unsaved changes", danger: true, okText: "Close without saving" }))) return;
   if (tab.model) tab.model.dispose();
   revokeTabBlob(tab);
   openTabs.splice(idx, 1);
@@ -578,7 +579,7 @@ function updateTabUI() {
     el.className = "tab" + (t.path === activePath ? " active" : "");
     el.innerHTML = `<span>${t.path.split("/").pop()}${t.dirty ? " •" : ""}</span><span class="close">×</span>`;
     el.querySelector("span").onclick = () => switchTo(t.path);
-    el.querySelector(".close").onclick = (e) => {
+    el.querySelector(".close").onclick = async (e) => {
       e.stopPropagation();
       closeTab(t.path);
     };

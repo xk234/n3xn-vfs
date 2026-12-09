@@ -495,22 +495,29 @@ async function warmPyodide() {
 
 async function warmEruda() {
   const cache = await caches.open(LOCAL_VENDOR_CACHE);
-  const localUrl = self.location.origin + ERUDA_PREFIX + "eruda.js";
-  if (await cache.match(localUrl)) return true;
-  try {
-    const response = await fetch(localUrl, { cache: "reload" });
-    if (!response.ok) throw new Error("Missing local vendor file /eruda/eruda.js (HTTP " + response.status + ")");
-    const source = await response.arrayBuffer();
-    if (source.byteLength < 10000) throw new Error("Local Eruda bundle is empty or incomplete");
-    await cache.put(localUrl, new Response(source, {
-      status: 200,
-      headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }
-    }));
-    return true;
-  } catch (error) {
-    console.warn("[n3xn sw] Local Eruda warm failed:", error);
-    return false;
+  const files = [
+    ["eruda.js", "application/javascript; charset=utf-8", 10000],
+    ["n3xn-eruda.css", "text/css; charset=utf-8", 100]
+  ];
+  let complete = true;
+  for (const [file, contentType, minimumSize] of files) {
+    const localUrl = self.location.origin + ERUDA_PREFIX + file;
+    if (await cache.match(localUrl)) continue;
+    try {
+      const response = await fetch(localUrl, { cache: "reload" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const source = await response.arrayBuffer();
+      if (source.byteLength < minimumSize) throw new Error("file is empty or incomplete");
+      await cache.put(localUrl, new Response(source, {
+        status: 200,
+        headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=31536000, immutable" }
+      }));
+    } catch (error) {
+      complete = false;
+      console.warn("[n3xn sw] Local Eruda asset missing (" + file + "):", error);
+    }
   }
+  return complete;
 }
 
 async function warmJsZip() {

@@ -564,14 +564,14 @@ async function insertTag(tag) {
   if (tag === "img") {
     const imageUrl = await modal.prompt("Enter an image URL or relative path:", "https://via.placeholder.com/300x200", { title: "Insert image", maxLength: 4096 });
     if (!imageUrl) return;
-    if (!/^(?:https?:\\/\\/|blob:|data:image\\/(?:png|jpeg|gif|webp|avif);base64,|\\/(?!\\/)|\\.{1,2}\\/)/i.test(imageUrl.trim())) { await modal.alert("That image URL scheme is not allowed.", { title: "Invalid image URL" }); return; }
+    if (!/^(?:https?:\/\/|blob:|data:image\/(?:png|jpeg|gif|webp|avif);base64,|\/(?!\/)|\.{1,2}\/)/i.test(imageUrl.trim())) { await modal.alert("That image URL scheme is not allowed.", { title: "Invalid image URL" }); return; }
     el.src = imageUrl.trim();
     el.alt = "Image";
     el.style.maxWidth = "100%";
   } else if (tag === "a") {
     const destination = await modal.prompt("Enter a link destination:", "#", { title: "Link destination", maxLength: 4096 });
     if (destination === null) return;
-    if (!/^(?:https?:\\/\\/|mailto:|tel:|#|\\/(?!\\/)|\\.{1,2}\\/)/i.test(destination.trim())) { await modal.alert("Only HTTP(S), mail, telephone, and relative links are allowed.", { title: "Invalid link" }); return; }
+    if (!/^(?:https?:\/\/|mailto:|tel:|#|\/(?!\/)|\.{1,2}\/)/i.test(destination.trim())) { await modal.alert("Only HTTP(S), mail, telephone, and relative links are allowed.", { title: "Invalid link" }); return; }
     el.href = destination.trim();
     el.textContent = (await modal.prompt("Enter link text:", "Click Here", { title: "Link text", maxLength: 500 })) || "Click Here";
     el.style.color = "#00f3ff";

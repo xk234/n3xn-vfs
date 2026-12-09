@@ -8,7 +8,6 @@ import * as vfsPicker from "./vfs-picker.js";
 import * as term from "./terminal.js";
 import * as ed from "./editor.js";
 import * as runner from "./runner.js";
-import * as securityReview from "./security-review.js";
 import * as media from "./media-editor.js";
 import * as htmlVisual from "./html-visual.js";
 import * as eruda from "./eruda.js";
@@ -850,17 +849,12 @@ async function runActiveFile() {
   try {
     // Save first so preview uses latest content
     await ed.saveActive();
-    if (securityReview.isReviewableFile(path, mode)) {
-      const activeFile = await fs.readFile(path);
-      const activeSource = typeof activeFile === "string" ? activeFile : activeFile && typeof activeFile.text === "function" ? await activeFile.text() : activeFile instanceof Uint8Array ? new TextDecoder().decode(activeFile) : "";
-      const mayRun = await securityReview.reviewVfsFile(path, activeSource, { title: "Run file: " + path });
-      if (!mayRun) { setStatus("Run cancelled after security review"); return; }
-    }
     await runner.run(path, mode);
     const closeBtn = document.getElementById("btn-preview-close-bar");
     if (closeBtn && runner.isPreviewVisible()) closeBtn.classList.remove("hidden");
     setStatus(`Ran ${path}`);
   } catch (err) {
+    if (err && err.code === "N3XN_RUN_CANCELLED") { setStatus("Run cancelled after security review"); return; }
     setStatus("Run error: " + err.message);
     console.error(err);
   }

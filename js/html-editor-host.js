@@ -96,10 +96,8 @@ async function handle(child,action,args={}){
     }
     case "paint.open": {
       let session=null;
-      await paint.openImageEditor({path:args.path||null,fileName:args.fileName||"drawing.png",saveDirectory:args.saveDirectory||cleanPath(activeRoot+"/assets"),onClose:()=>send(child,"N3XN_HTML_EDITOR_EVENT",{event:"paint.closed",detail:{path:session?.path||null}})});
-      session={path:args.path||null};
-      // The bridge returns its mutable session object after the editor is ready.
-      return {opened:true};
+      session=await paint.openImageEditor({path:args.path||null,fileName:args.fileName||"drawing.png",saveDirectory:args.saveDirectory||cleanPath(activeRoot+"/assets"),onClose:()=>send(child,"N3XN_HTML_EDITOR_EVENT",{event:"paint.closed",detail:{path:session?.path||null}})});
+      return {opened:true,path:session?.path||null};
     }
     case "visual.open": htmlVisual.openHtmlVisual(withinRoot(args.path));return {opened:true};
     case "editor.close": overlay?.remove();overlay=null;frame=null;return {closed:true};

@@ -5,6 +5,7 @@
 import * as fs from "./fs.js";
 import * as db from "./db.js";
 import * as runner from "./runner.js";
+import * as securityReview from "./security-review.js";
 
 const outputEl = () => document.getElementById("terminal-output");
 const inputEl = () => document.getElementById("terminal-input");
@@ -675,7 +676,9 @@ async function cmdCommand(args) {
 
 async function runCustom(name, args) {
   const cmd = customCommands[name];
-  // Safe-ish eval in a limited context
+  const mayRun = await securityReview.reviewSource(cmd.code, "custom-command.js", { title: "Custom terminal command: " + name });
+  if (!mayRun) throw Object.assign(new Error("Run cancelled after security review"), { code: "N3XN_RUN_CANCELLED" });
+  // This runs with the explicit custom-command host API below; review is not a sandbox.
   const fn = new Function("fs", "db", "print", "args", "cwd", "resolve", cmd.code);
   await fn(fs, db, print, args, cwd, resolve);
 }
@@ -2974,6 +2977,10 @@ async function cmdCanvas(args) {
         if (tt2) title = tt2[1];
       }
     } catch (_) {}
+  }
+  if (file && code) {
+    const mayRun = await securityReview.reviewVfsFile(file, code, { title: "Canvas runtime: " + file });
+    if (!mayRun) throw Object.assign(new Error("Run cancelled after security review"), { code: "N3XN_RUN_CANCELLED" });
   }
   if (kind === "python" || kind === "py") {
     const { runPythonCanvas } = await import("./python.js").catch(() => ({}));

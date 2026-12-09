@@ -18,13 +18,25 @@ function bindEncodingSelector() {
   const select = document.getElementById("editor-encoding");
   if (!select) return;
   encodingSelectorBound = true;
-  select.addEventListener("change", () => {
+  select.addEventListener("change", async () => {
     const tab = openTabs.find((item) => item.path === activePath);
     if (!tab || tab.media || !tab.model) return;
-    tab.encoding = select.value || "utf-8";
-    tab.dirty = true;
-    updateTabUI();
-    setStatus("Encoding set to " + tab.encoding.toUpperCase() + " — save to convert this file.");
+    const nextEncoding = select.value || "utf-8";
+    if (tab.dirty && !(await modal.confirm("Reopen this file using " + nextEncoding.toUpperCase() + "? Unsaved edits will be discarded.", { title: "Change file encoding", danger: true, okText: "Reopen" }))) {
+      select.value = tab.encoding || "utf-8";
+      return;
+    }
+    try {
+      tab.encoding = nextEncoding;
+      tab.model.setValue(decodeText(tab.originalBytes || new Uint8Array(), nextEncoding));
+      tab.bom = detectTextEncoding(tab.originalBytes || new Uint8Array(), nextEncoding).bom;
+      tab.dirty = false;
+      updateTabUI();
+      setStatus("Decoded " + activePath + " as " + nextEncoding.toUpperCase() + ". Save to keep this encoding.");
+    } catch (error) {
+      select.value = tab.encoding || "utf-8";
+      setStatus("Encoding change failed: " + error.message);
+    }
   });
 }
 
@@ -330,7 +342,7 @@ export function initEditor() {
 function mediaKind(path, mime) {
   const ext = (path || "").split(".").pop()?.toLowerCase() || "";
   const m = (mime || "").toLowerCase();
-  if (m.startsWith("image/") || ["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg"].includes(ext))
+  if (m.startsWith("image/") || ["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg", "avif", "apng", "tif", "tiff", "jxl"].includes(ext))
     return "image";
   if (m.startsWith("audio/") || ["mp3", "wav", "ogg", "m4a", "aac", "flac"].includes(ext))
     return "audio";
@@ -529,10 +541,12 @@ function renderMediaTab(tab) {
     </div>
   `);
   const btn = document.getElementById("mv-open-media-ed");
-  if (btn) {
+  if (btn && tab.kind === "image") {
     btn.onclick = () => {
       if (window.openMediaEditor) window.openMediaEditor(tab.path);
     };
+  } else if (btn) {
+    btn.remove();
   }
 }
 

@@ -118,10 +118,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
   function mapPackagePath(name){
     if(!name.startsWith("package/") || name.includes("\\") || name.split("/").includes("..")) return null;
     const mappings=[
-      ["package/min/vs/","monaco/vs/"],
-      ["package/dev/vs/","monaco/dev/vs/"],
-      ["package/esm/vs/","monaco/esm/vs/"],
-      ["package/min-maps/vs/","monaco/min-maps/vs/"]
+      ["package/min/","monaco/"],
+      ["package/dev/","monaco/dev/"],
+      ["package/esm/","monaco/esm/"],
+      ["package/min-maps/","monaco/min-maps/"]
     ];
     for(const [from,to] of mappings) if(name.startsWith(from)) return to+name.slice(from.length);
     const root={

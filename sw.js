@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.28-beta — WorkSpaces VFS virtual-origin routing */
-const SHELL = "n3xn-shell-v4-0-28";
+/* n3xn VFS SW v4.0.29-beta — WorkSpaces VFS virtual-origin routing */
+const SHELL = "n3xn-shell-v4-0-29";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v3";

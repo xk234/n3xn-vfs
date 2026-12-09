@@ -39,6 +39,13 @@ window.n3xn.htmlEditor.openFile("/Sites/example/index.html");
 // Open a project folder and optional entry file.
 window.n3xn.htmlEditor.openProject("/Sites/example", "index.html");
 
+// Create a project folder and starter entry page.
+const project = await window.n3xn.htmlEditor.createProject({
+  name: "My site",
+  entry: "index.html",
+  entryContent: "<!doctype html><title>My site</title><h1>Hello</h1>"
+});
+
 // Open with explicit options.
 window.n3xn.htmlEditor.open({
   root: "/Sites/example",

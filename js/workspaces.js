@@ -166,7 +166,7 @@ export function validateWorkspaceConfig(input) {
   if (mode === "blob" && input.serviceWorker && input.serviceWorker.mode === "native") {
     errors.push("A blob: document cannot be the script URL/scope host for a native service-worker registration.");
   }
-  const isolation = input.security && input.security.isolation && input.security.isolation.level || (mode === "srcdoc" ? DEFAULT_CONFIG.security.isolation.level : "same-origin-path");
+  const isolation = input.security && input.security.isolation && input.security.isolation.level || "same-origin-path";
   if (!["same-origin-path","sandboxed-opaque"].includes(isolation)) errors.push("Unsupported workspace isolation level: " + isolation);
   if (isolation === "sandboxed-opaque" && mode !== "srcdoc") errors.push("sandboxed-opaque isolation currently requires runtime.document=srcdoc.");
   if (isolation === "sandboxed-opaque" && input.storage && ["localStorage","sessionStorage","indexedDB","cacheStorage","opfs"].some(name => input.storage[name] === true)) errors.push("Opaque sandbox mode cannot enable direct browser storage APIs; use encrypted n3xn.storage instead.");
@@ -227,7 +227,7 @@ export async function readWorkspaceConfig(id) {
   if (!check.valid) throw new Error("Invalid workspace config:\n" + check.errors.join("\n"));
   const merged = merge(DEFAULT_CONFIG, parsed);
   // v1 manifests created before opaque sandbox defaults remain explicit trusted compatibility projects.
-  if (!parsed.security) merged.security.isolation.level = "same-origin-path";
+  if (!parsed.security || !parsed.security.isolation || !parsed.security.isolation.level) merged.security.isolation.level = "same-origin-path";
   return merged;
 }
 export async function saveWorkspaceConfig(id, patch) {

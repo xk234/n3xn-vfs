@@ -107,7 +107,9 @@
     "sessionStorage": true,
     "indexedDB": true,
     "cacheStorage": true,
-    "opfs": true
+    "opfs": true,
+    "backend": "encrypted-vfs",
+    "keyValue": true
   },
   "apis": {
     "filesystem": true,

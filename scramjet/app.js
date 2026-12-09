@@ -25,6 +25,8 @@ function normalizeInput(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
   if (/^(https?|vfs|n3xn):\/\//i.test(raw)) return raw;
+  if (raw.startsWith("~/")) return "vfs:///" + raw.slice(2);
+  if (raw.startsWith("/")) return "vfs://" + raw;
   if (/^localhost(?::\d+)?(?:\/|$)/i.test(raw) || /^[\w.-]+\.[a-z]{2,}(?::\d+)?(?:\/|$)/i.test(raw)) return "https://" + raw;
   return "https://www.google.com/search?q=" + encodeURIComponent(raw);
 }

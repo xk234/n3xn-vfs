@@ -83,7 +83,7 @@ const RUNTIME_MONITOR_SRC = new URL("./runtime-monitor.js", import.meta.url).hre
 // Eruda is a baseline runtime tool, not an opt-in n3xn DevTools preference.
 // Inject it into every generated HTML document, including user-created VFS files.
 function injectPenguinEruda(html, meta = {}) {
-  let out = String(html || "").replace(/^\\uFEFF/, "");
+  let out = String(html || "").replace(/^\uFEFF/, "");
   if (typeof out.toWellFormed === "function") out = out.toWellFormed();
   else {
     let normalized = "";
@@ -98,8 +98,8 @@ function injectPenguinEruda(html, meta = {}) {
     }
     out = normalized;
   }
-  if (/<head(?:\\s[^>]*)?>/i.test(out)) {
-    out = out.replace(/<head(?:\\s[^>]*)?>/i, match => match + '<meta charset="utf-8">');
+  if (/<head(?:\s[^>]*)?>/i.test(out)) {
+    out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + '<meta charset="utf-8">');
   } else if (/<html[^>]*>/i.test(out)) {
     out = out.replace(/<html[^>]*>/i, match => match + '<head><meta charset="utf-8"></head>');
   } else {

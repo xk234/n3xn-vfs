@@ -50,7 +50,7 @@ const DEFAULT_CONFIG = {
     allowRegistration: false,
     script: "sw.js",
     updateViaCache: "none",
-    actions: ["cache.clear", "cache.keys", "cache.prefetch"],
+    actions: ["cache.clear", "cache.keys"],
     caches: { enabled: true, namespace: "default", maxEntries: 500, maxBytes: 268435456 }
   },
   security: {

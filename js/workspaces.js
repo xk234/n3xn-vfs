@@ -353,11 +353,14 @@ function createWorkspaceHandle(id, config) {
       if (!opened) throw new Error("The browser blocked the workspace window. Allow pop-ups and launch again.");
       workspaceWindows.set(opened, { id, config: clone(config) });
       if (mode === "http" || mode === "external") {
+        // Remote origins never inherit the privileged workspace bridge.
+        workspaceWindows.delete(opened);
         const external = config.runtime.origin && config.runtime.origin.url;
         if (!external) throw new Error("Set runtime.origin.url to the external HTTP/HTTPS application URL for this mode.");
         const parsed = new URL(external);
         if (mode === "http" && parsed.protocol !== "http:") throw new Error("HTTP mode requires an http:// runtime.origin.url.");
         if (mode === "external" && !/^https?:$/.test(parsed.protocol)) throw new Error("External mode currently accepts HTTP or HTTPS URLs.");
+        try { opened.opener = null; } catch (_) {}
         opened.location.href = parsed.href;
         return { mode, url: parsed.href, window: opened };
       }
@@ -532,6 +535,8 @@ export function installWorkspaceVfsBridge() {
         if (["PUT","POST","DELETE"].includes(method)) {
           if (!launchConfig.apis || launchConfig.apis.filesystem !== true) throw new Error("Workspace filesystem writes are disabled.");
           if (!relative || relative.toLowerCase() === WORKSPACE_CONFIG.toLowerCase()) throw new Error("Workspace manifest and root paths are protected.");
+          const deny = launchConfig.security && launchConfig.security.filesystem && launchConfig.security.filesystem.denyPaths || [];
+          if (deny.some(pattern => pattern === relative || (pattern.endsWith("/**") && relative.startsWith(pattern.slice(0,-3))))) throw new Error("This path is protected by workspace filesystem policy: " + relative);
         }
         const forwarded = new MessageEvent("message", { data: { type:"N3XN_WORKSPACE_READ", workspaceId:allowedId, path:relative, method, contentType:data.contentType, body:data.body }, ports:[port] });
         navigator.serviceWorker.dispatchEvent(forwarded);

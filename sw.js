@@ -208,7 +208,6 @@ const EXTERNAL_CORE = [
   "https://esm.sh/react@18.3.1?dev",
   "https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.css",
   "https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.js",
-  "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js",
   /* game / teaching packs — offline via /__cdn__/ */
   "https://cdn.jsdelivr.net/npm/kaboom@3000.1.17/dist/kaboom.js",
   "https://esm.sh/kaboom@3000.1.17",

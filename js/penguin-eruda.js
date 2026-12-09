@@ -233,6 +233,7 @@ function installN3xnErudaEnhancements(win, doc) {
       win.setTimeout(() => win.URL.revokeObjectURL(url), 1500);
     }],
     ["Clear console", () => clearConsole()],
+    ["Clear network", () => win.eruda.get("network")?.clear?.()],
     ["Copy element HTML", (target) => {
       const element = target?.closest?.("*");
       if (element && !menu?.contains(element)) copyText(element.outerHTML || "");
@@ -243,6 +244,24 @@ function installN3xnErudaEnhancements(win, doc) {
       const selector = element.id ? "#" + element.id :
         element.localName + Array.from(element.classList || []).map((name) => "." + CSS.escape(name)).join("");
       copyText(selector);
+    }],
+    ["Inspect element", (target) => {
+      const element = target?.closest?.("*");
+      if (element && !menu?.contains(element)) {
+        win.eruda.get("elements")?.select?.(element);
+        win.eruda.show("elements");
+      }
+    }],
+    ["View page source", () => {
+      const doctype = doc.doctype
+        ? "<!DOCTYPE " + doc.doctype.name +
+          (doc.doctype.publicId ? ' PUBLIC "' + doc.doctype.publicId + '"' : "") +
+          (doc.doctype.systemId ? ' "' + doc.doctype.systemId + '"' : "") + ">"
+        : "";
+      const sources = win.eruda.get("sources");
+      sources._data = { type: "html", val: doctype + (doc.documentElement?.outerHTML || ""), url: win.location.href, liveSnapshot: true };
+      sources._render();
+      win.eruda.show("sources");
     }],
     ["Open Elements", () => win.eruda.show("elements")],
     ["Open Sources", () => win.eruda.show("sources")],

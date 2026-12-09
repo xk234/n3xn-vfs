@@ -74,6 +74,12 @@ const N3XN_MONACO_BASES = [
 function loadN3xnMonaco(win, doc) {
   if (win.monaco && win.monaco.editor && win.require && win.require.config)
     return Promise.resolve(win.__n3xnMonacoBase || N3XN_MONACO_CDN_BASE);
+  if (win.require && win.require.config) {
+    const existingBase = win.__n3xnMonacoBase || N3XN_MONACO_CDN_BASE;
+    win.__n3xnMonacoBase = existingBase;
+    win.require.config({paths:{vs:existingBase + "vs"}});
+    return Promise.resolve(existingBase);
+  }
   if (win.__n3xnMonacoLoaderPromise) return win.__n3xnMonacoLoaderPromise;
   win.__n3xnMonacoLoaderPromise = (async () => {
     let lastError;

@@ -1,11 +1,11 @@
 
-/* n3xn VFS SW v4.0.42-beta — WorkSpaces VFS virtual-origin routing */
-const SHELL = "n3xn-shell-v4-0-42";
+/* n3xn VFS SW v4.0.43-beta — WorkSpaces VFS virtual-origin routing */
+const SHELL = "n3xn-shell-v4-0-43";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
-const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v3";
+const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v4";
 const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v1";
 const ERUDA_PREFIX = "/eruda/";
 const MONACO_LOCAL_PREFIX = "/monaco/";

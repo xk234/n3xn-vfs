@@ -606,7 +606,6 @@ export function installWorkspaceVfsBridge() {
         requireApi("workspace");
         if (!launchConfig.storage || launchConfig.storage.keyValue === false || launchConfig.storage.localStorage === false) throw new Error("Workspace storage is disabled.");
       }
-      if (data.method === "python.run") { requireApi("python"); if (!launchConfig.python || !launchConfig.python.enabled) throw new Error("Python is disabled by workspace policy."); }
       if (["proxy.open","proxy.status","proxy.setWisp"].includes(data.method)) {
         requireApi(data.method === "proxy.setWisp" ? "wisp" : "proxy");
         if (data.method === "proxy.setWisp" && (!launchConfig.network.wisp || !launchConfig.network.wisp.enabled)) throw new Error("Wisp is disabled by workspace policy.");
@@ -660,7 +659,6 @@ export function installWorkspaceVfsBridge() {
         const file = await fs.readFile(workspacePath(allowedId, safeWorkspacePath(data.path || "", "read")));
         result = file instanceof Blob ? await file.arrayBuffer() : file instanceof Uint8Array ? file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength) : file instanceof ArrayBuffer ? file : new TextEncoder().encode(String(file)).buffer;
       }
-      else if (data.method === "python.run") result = await runPython(String(data.code || ""));
       else if (data.method === "proxy.setWisp") result = await offlineProxy.setWisp(String(data.endpoint || ""));
       else if (data.method === "proxy.status") result = offlineProxy.getStatus();
       else if (data.method === "proxy.open") {

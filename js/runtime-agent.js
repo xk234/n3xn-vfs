@@ -59,6 +59,7 @@
   win.addEventListener("unhandledrejection",event=>push("unhandled-rejection",serialize(event.reason)));
   win.addEventListener("securitypolicyviolation",event=>push("csp",{directive:safe(event.violatedDirective,200),blockedURI:safe(event.blockedURI,1000),file:safe(event.sourceFile,1000)}));
   win.addEventListener("n3xn-eruda-error",event=>push("eruda-error",safe(event.detail,500)));
+  win.addEventListener("n3xn-wisp-config",event=>{const endpoint=safe(event.detail&&event.detail.endpoint,1200);if(endpoint)push("wisp-config",{endpoint,kind:"wisp-websocket"});});
   function attachEruda(){
     const eruda=win.eruda;if(!eruda||typeof eruda.get!=="function")return;
     try{
@@ -121,6 +122,7 @@
     }).then(result=>port.postMessage({result}),error=>port.postMessage({error:safe(error.message,500)})).finally(()=>port.close());
   });
   win.__n3xnRuntimeAgent={runtimeId,workspaceId,capabilities,snapshot,send,pause(){paused=true;},resume(){paused=false;send();}};
+  const workspaceConfig=win.n3xn&&win.n3xn.workspace&&win.n3xn.workspace.config;const wispEndpoint=workspaceConfig&&workspaceConfig.network&&workspaceConfig.network.wisp&&workspaceConfig.network.wisp.endpoint;if(wispEndpoint)push("wisp-config",{endpoint:safe(wispEndpoint,1200),kind:"wisp-websocket",enabled:!!workspaceConfig.network.wisp.enabled});
   push("runtime-ready",{runtimeId,workspaceId:workspaceId||null,protocol:win.location.protocol,capabilities:capabilities()});
   win.setInterval(send,1000);
   win.setInterval(()=>{attachEruda();pollErudaNetwork();},500);

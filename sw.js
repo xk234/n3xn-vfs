@@ -1305,18 +1305,7 @@ self.addEventListener("message", (event) => {
           const cache = await caches.open(cacheName);
           result = (await cache.keys()).map(request => request.url);
         } else if (data.action === "cache.prefetch") {
-          const cache = await caches.open(cacheName);
-          const urls = Array.isArray(data.data && data.data.urls) ? data.data.urls : [];
-          result = [];
-          for (const value of urls) {
-            const target = new URL(String(value), self.location.origin);
-            if (target.origin !== self.location.origin) throw new Error("Managed cache prefetch currently accepts N3XN same-origin URLs only.");
-            const expectedPrefix = "/__n3xn__/workspace/" + encodeURIComponent(String(data.workspaceId || "")) + "/";
-            if (!target.pathname.startsWith(expectedPrefix)) throw new Error("Workspace cache prefetch is restricted to this workspace's own VFS path.");
-            const response = await fetch(target.href);
-            if (response.ok) { await cache.put(target.href, response.clone()); result.push({ url: target.href, ok: true }); }
-            else result.push({ url: target.href, ok: false, status: response.status });
-          }
+          throw new Error("VFS-aware workspace prefetch is not enabled yet.");
         } else {
           throw new Error("Unknown or unsupported workspace SW action: " + data.action);
         }

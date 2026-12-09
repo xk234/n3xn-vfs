@@ -519,7 +519,9 @@ function renderMediaTab(tab) {
   const url = tab.blobUrl;
   let body = "";
   if (tab.kind === "image") {
-    body = `<img src="${url}" data-blob-url="${url}" alt="${safeName}" class="mv-image" />`;
+    const extension = tab.path.split(".").pop()?.toLowerCase();
+    if (["tif", "tiff", "jxl"].includes(extension)) body = `<div class="mv-binary"><p>Native browser preview is not available for this image format. Open it in JS Paint to edit it.</p></div>`;
+    else body = `<img src="${url}" data-blob-url="${url}" alt="${safeName}" class="mv-image" />`;
   } else if (tab.kind === "audio") {
     body = `<audio src="${url}" data-blob-url="${url}" controls class="mv-audio"></audio>`;
   } else if (tab.kind === "video") {
@@ -533,8 +535,8 @@ function renderMediaTab(tab) {
     <div class="mv-wrap">
       <div class="mv-meta">
         <strong>${safeName}</strong>
-        <span>${tab.mime || tab.kind} · ${size}</span>
-        <a class="btn small" href="${url}" target="_blank" rel="noopener">Open blob</a>
+        <span>${escapeHtml(tab.mime || tab.kind)} · ${size}</span>
+        <a class="btn small" href="${url}" download="${safeName}" rel="noopener">Download</a>
         <button type="button" class="btn small" id="mv-open-media-ed">Media editor</button>
       </div>
       <div class="mv-body">${body}</div>

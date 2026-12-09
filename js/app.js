@@ -14,6 +14,7 @@ import * as eruda from "./eruda.js";
 import * as modal from "./modal.js";
 import * as offlineProxy from "./offline-proxy.js";
 import { installWorkspaceGlobal, installWorkspaceVfsBridge } from "./workspaces.js";
+import { installWorkspaceLauncher } from "./workspace-ui.js";
 import { loadSavedAppTheme } from "./themes-catalog.js";
 
 // Independent shell diagnostics record WorkSpaces startup even if later modules fail.
@@ -25,7 +26,6 @@ try { installWorkspaceGlobal(); workspaceBootLog("workspace.global.installed",{a
 try { installWorkspaceVfsBridge(); workspaceBootLog("workspace.host-bridge.installed",{serviceWorker:!!navigator.serviceWorker,controller:!!navigator.serviceWorker?.controller}); } catch(error) { workspaceBootLog("workspace.host-bridge.install.failed",{name:error.name,message:error.message,stack:error.stack},"error"); }
 
 // Same-tab WorkSpaces UI; avoids popup/opener/relay dependencies.
-import { installWorkspaceLauncher } from "./workspace-ui.js";
 installWorkspaceLauncher();
 
 // Optional modules — dynamic so a missing/CDN MIME failure cannot blank the auth UI

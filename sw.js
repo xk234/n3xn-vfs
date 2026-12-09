@@ -423,10 +423,10 @@ async function warmMonaco() {
   return ready;
 }
 
-// Cache the complete published runtime distribution (AMD + ESM) for this exact
-// version. Source maps and documentation are excluded because they are not
-// executable runtime assets; all production JS/CSS/fonts/JSON/WASM and types
-// from min/, esm/, plus the public declaration/package metadata are included.
+// Cache every file in the exact published npm package, including AMD, ESM,
+// source maps, declarations, metadata, and documentation. This is intentionally
+// comprehensive; browser storage quota is reported instead of silently claiming
+// the package is complete.
 async function warmMonacoPackage() {
   const cache = await caches.open(MONACO_CDN_CACHE);
   const send = async (detail) => {
@@ -451,12 +451,7 @@ async function warmMonacoPackage() {
   }
   const paths = manifest.files
     .map(file => file.name.replace(/^\/+/, ""))
-    .filter(path =>
-      (path.startsWith("min/") || path.startsWith("esm/")) &&
-      !/\.map$/i.test(path)
-    )
-    .concat(["monaco.d.ts", "package.json"])
-    .filter((path, index, all) => all.indexOf(path) === index);
+    .filter((path, index, all) => path && all.indexOf(path) === index);
   let completed = 0;
   let cached = 0;
   let failed = 0;

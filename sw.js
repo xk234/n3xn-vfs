@@ -129,8 +129,11 @@ function n3xnUnshuffleRoutePayload(value) {
   const nonce = parseInt(match[1], 16) >>> 0;
   return n3xnShuffleString(raw.slice(match[0].length), n3xnShuffleDictionary(nonce), true);
 }
-\nfunction unshuffleRoutePayload(value) {
+
+function unshuffleRoutePayload(value) {
   const raw = String(value || "");
+  const n3xnDecoded = n3xnUnshuffleRoutePayload(raw);
+  if (n3xnDecoded !== null) return n3xnDecoded;
   if (raw.startsWith("~n1")) {
     const shuffled = raw.slice(3);
     let base64 = "";
@@ -157,8 +160,8 @@ function scramjetRouteEvent(event) {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCRAMJET_PREFIX)) return event;
   const payload = url.pathname.slice(SCRAMJET_PREFIX.length);
-  if (!payload.startsWith("~n1") && !payload.startsWith("~n2.")) return event;
-  const decoded = unshuffleScramjetRoute(payload);
+  if (!payload.startsWith("~n1") && !payload.startsWith("~n2.") && !payload.startsWith("_n3")) return event;
+  const decoded = unshuffleRoutePayload(payload);
   url.pathname = SCRAMJET_PREFIX + decoded;
   const wrapRequest = original => new Proxy(original, {
     get(target, property) {

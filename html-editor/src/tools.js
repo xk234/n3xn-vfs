@@ -14,7 +14,6 @@ const snippets = {
 export function insertSnippet(name){if(snippets[name])insertAtCursor(snippets[name]);}
 export async function drawAsset(){
   const base=state.root.replace(/\/$/,"")+"/assets";
-  await host.request; // keep the host capability explicit for integrations
   await host.mkdir(base);
   await host.openPaint({fileName:"drawing.png",saveDirectory:base});
 }

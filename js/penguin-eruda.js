@@ -66,11 +66,15 @@
 
 const N3XN_MONACO_CDN_BASE = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/";
 
-const N3XN_MONACO_BASES = [
-  new URL("/monaco/", location.href).href,
-  "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/",
-  "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/"
-];
+function getN3xnMonacoBases(win) {
+  const origin = win.location && win.location.origin;
+  const localBase = origin && origin !== "null" ? origin + "/monaco/" : "";
+  return [
+    localBase,
+    "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/",
+    "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/"
+  ].filter(Boolean);
+}
 function loadN3xnMonaco(win, doc) {
   if (win.monaco && win.monaco.editor && win.require && win.require.config)
     return Promise.resolve(win.__n3xnMonacoBase || N3XN_MONACO_CDN_BASE);
@@ -83,7 +87,7 @@ function loadN3xnMonaco(win, doc) {
   if (win.__n3xnMonacoLoaderPromise) return win.__n3xnMonacoLoaderPromise;
   win.__n3xnMonacoLoaderPromise = (async () => {
     let lastError;
-    for (const base of N3XN_MONACO_BASES) {
+    for (const base of getN3xnMonacoBases(win)) {
       let blobUrl;
       try {
         const response = await win.fetch(base + "vs/loader.js", {mode:"cors",credentials:"omit",cache:"force-cache"});

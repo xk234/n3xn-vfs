@@ -247,8 +247,7 @@
           "items": {
             "enum": [
               "cache.clear",
-              "cache.keys",
-              "cache.prefetch"
+              "cache.keys"
             ]
           }
         },

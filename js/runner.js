@@ -25,6 +25,7 @@ window.n3xn.perf = {
  */
 
 import * as fs from "./fs.js";
+import * as db from "./db.js";
 import { injectIntoHtml } from "./n3xn-devtools.js";
 import { createVfsFrame } from "../n3xn-cloak-privacy-tools/shell-frame.js";
 
@@ -269,7 +270,8 @@ export async function runHtmlWindow(path) {
     const gr = await import("./game-runner.js");
     const f = await fs.readFile(path);
     if (f) {
-      const rewritten = gr.rewriteCdnImports(f.text());
+      const runSettings = await db.getFileRunSettings(path);
+      const rewritten = gr.rewriteCdnImports(f.text(), runSettings);
       if (rewritten !== f.text()) {
         const { url } = createBlobFromText(rewritten, "text/html", "html-offline:" + path);
         window.open(url, "_blank", "noopener");
@@ -292,7 +294,8 @@ export async function runHtml(path) {
   let source = f.text();
   try {
     const gr = await import("./game-runner.js");
-    source = gr.rewriteCdnImports(source);
+    const runSettings = await db.getFileRunSettings(path);
+    source = gr.rewriteCdnImports(source, runSettings);
   } catch (error) {
     console.warn("[n3xn] CDN offline rewrite skipped:", error);
   }

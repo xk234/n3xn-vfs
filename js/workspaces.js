@@ -376,12 +376,11 @@ function createWorkspaceHandle(id, config) {
     async list(path = "") { return rpc("N3XN_WORKSPACE_API", {method:"fs.list",path}); },
     async exists(path) { return rpc("N3XN_WORKSPACE_API",{method:"fs.exists",path}); }
   };
-  const storagePrefix = "n3xn:workspace:" + id + ":";
   const storage = {
-    get(key) { try { const v=localStorage.getItem(storagePrefix+key); return v===null?null:JSON.parse(v); } catch (_) { return null; } },
-    set(key,value) { localStorage.setItem(storagePrefix+key,JSON.stringify(value)); return value; },
-    delete(key) { localStorage.removeItem(storagePrefix+key); },
-    clear() { for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith(storagePrefix))localStorage.removeItem(k);} }
+    get(key) { return rpc("N3XN_WORKSPACE_API",{method:"storage.get",key}); },
+    set(key,value) { return rpc("N3XN_WORKSPACE_API",{method:"storage.set",key,value}); },
+    delete(key) { return rpc("N3XN_WORKSPACE_API",{method:"storage.delete",key}); },
+    clear() { return rpc("N3XN_WORKSPACE_API",{method:"storage.clear"}); }
   };
   const python = { run(code) { if(!config.python || !config.python.enabled) return Promise.reject(new Error("Python disabled by workspace config.")); return rpc("N3XN_WORKSPACE_API",{method:"python.run",code:String(code)}); } };
   const proxy = {
@@ -390,7 +389,7 @@ function createWorkspaceHandle(id, config) {
     open(url, selector = "#n3xn-proxy-container", options = {}) { return rpc("N3XN_WORKSPACE_API",{method:"proxy.open",url:String(url),selector,options}); }
   };
   const serviceWorker = {
-    action(name,data={}) { if(!config.serviceWorker || !config.serviceWorker.enabled) return Promise.reject(new Error("Workspace SW API disabled.")); const controller=navigator.serviceWorker&&navigator.serviceWorker.controller; if(!controller) return Promise.reject(new Error("No N3XN service-worker controller for this document.")); return new Promise((resolve,reject)=>{const ch=new MessageChannel();const timer=setTimeout(()=>reject(new Error("SW action timed out")),10000);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();e.data&&e.data.error?reject(new Error(e.data.error)):resolve(e.data&&e.data.result)};controller.postMessage({type:"N3XN_WORKSPACE_ACTION",workspaceId:id,action,data:{...data,namespace:config.storage.namespace||id}},[ch.port2]);}); }
+    action(name,data={}) { if(!config.serviceWorker || !config.serviceWorker.enabled) return Promise.reject(new Error("Workspace SW API disabled.")); return rpc("N3XN_WORKSPACE_API",{method:"serviceWorker.action",action:name,data}); }
   };
   window.n3xn = window.n3xn || {};
   Object.assign(window.n3xn,{app:config.app,workspace:{id,config,root:base},fs:fsApi,storage,python,network:{fetch:apiFetch},proxy,wisp:{set:endpoint=>proxy.setWisp(endpoint),status:()=>proxy.status()},serviceWorker,cache:{prefetch:urls=>serviceWorker.action("cache.prefetch",{urls:Array.isArray(urls)?urls:[urls]}),keys:()=>serviceWorker.action("cache.keys"),clear:()=>serviceWorker.action("cache.clear")}});
@@ -454,7 +453,18 @@ export function installWorkspaceVfsBridge() {
         return;
       }
       if (data.type !== "N3XN_WORKSPACE_API") throw new Error("Unknown workspace host API.");
-      if (data.method === "fs.list") result = fs.ls(workspacePath(allowedId, data.path || ""));
+      if (data.method === "storage.get") { const value = localStorage.getItem("n3xn:workspace:" + allowedId + ":" + data.key); result = value == null ? null : JSON.parse(value); }
+      else if (data.method === "storage.set") { localStorage.setItem("n3xn:workspace:" + allowedId + ":" + data.key, JSON.stringify(data.value)); result = data.value; }
+      else if (data.method === "storage.delete") { localStorage.removeItem("n3xn:workspace:" + allowedId + ":" + data.key); result = true; }
+      else if (data.method === "storage.clear") { const prefix = "n3xn:workspace:" + allowedId + ":"; for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith(prefix))localStorage.removeItem(key);} result = true; }
+      else if (data.method === "serviceWorker.action") {
+        const cfg = await readWorkspaceConfig(allowedId);
+        if (!cfg.serviceWorker.enabled || cfg.serviceWorker.mode === "disabled") throw new Error("Workspace service-worker API is disabled.");
+        const controller = navigator.serviceWorker && navigator.serviceWorker.controller;
+        if (!controller) throw new Error("N3XN service worker is not controlling the shell.");
+        result = await new Promise((resolve,reject)=>{ const channel = new MessageChannel(); const timer=setTimeout(()=>{channel.port1.close();reject(new Error("Workspace SW action timed out."));},10000); channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();e.data&&e.data.error?reject(new Error(e.data.error)):resolve(e.data&&e.data.result);}; controller.postMessage({type:"N3XN_WORKSPACE_ACTION",workspaceId:allowedId,action:String(data.action),data:{...(data.data||{}),namespace:cfg.storage.namespace||allowedId}},[channel.port2]); });
+      }
+      else if (data.method === "fs.list") result = fs.ls(workspacePath(allowedId, data.path || ""));
       else if (data.method === "fs.exists") result = fs.exists(workspacePath(allowedId, data.path || ""));
       else if (data.method === "fs.remove") { await fs.removeRecursive(workspacePath(allowedId, data.path || "")); result = true; }
       else if (data.method === "fs.write") {

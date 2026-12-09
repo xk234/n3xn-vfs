@@ -15,7 +15,7 @@ The bridge requires the N3XN shell window/account session to remain open. The se
 
 ## VFS security invariants
 
-VFS encryption is a platform invariant and cannot be disabled by a workspace manifest. File payloads remain AES-GCM-256 encrypted at rest in OPFS/IndexedDB; account credentials derive the encryption keys. Workspace APIs never return the account password or encryption keys. An app receives plaintext only for files in its own workspace after the host authorizes the request and decrypts the file.
+VFS encryption is a platform invariant and cannot be disabled by a workspace manifest. File payloads remain AES-GCM-256 encrypted at rest in OPFS/IndexedDB; the IndexedDB metadata store (including the VFS directory tree and workspace key-value records) is also encrypted and legacy plaintext metadata is migrated on unlock. Account credentials derive the encryption keys. Workspace APIs never return the account password or encryption keys. An app receives plaintext only for files in its own workspace after the host authorizes the request and decrypts the file. The IndexedDB file-record index and OPFS path segments still contain path/size/MIME routing metadata; hiding those requires a separate indexed-storage migration and is not claimed as complete metadata confidentiality.
 
 The manifest cannot be overwritten or deleted by the app runtime. Internal `.n3xn` paths are protected, filesystem operations are confined to `/Workspaces/<id>/`, and attempts to escape with `..` are rejected. The host rechecks API permissions for each privileged bridge call instead of trusting the JavaScript facade.
 

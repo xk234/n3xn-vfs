@@ -954,7 +954,7 @@ async function vfsBridgeResponse(event, url) {
     channel.port1.onmessage = message => { clearTimeout(timer); channel.port1.close(); resolve(message.data || {}); };
   });
   try {
-    const message = { type: "N3XN_VFS_BRIDGE", path, method, contentType: event.request.headers.get("Content-Type") || "", body };
+    const message = { type: "N3XN_VFS_BRIDGE", path, method, trailingSlash: url.pathname.endsWith("/"), contentType: event.request.headers.get("Content-Type") || "", body };
     host.postMessage(message, body ? [channel.port2, body] : [channel.port2]);
     const result = await answer;
     if (!result.ok) return new Response(result.error || "VFS request failed", {

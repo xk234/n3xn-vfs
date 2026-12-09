@@ -33,7 +33,7 @@
       if (!style) {
         style = document.createElement("style");
         style.id = "n3xn-devtools-dialog-style";
-        style.textContent = ".n3xn-devtools-dialog{width:min(92vw,440px);padding:0;border:1px solid #46516a;border-radius:16px;background:#171d2b;color:#edf1ff;box-shadow:0 24px 80px #0009;font:14px system-ui}.n3xn-devtools-dialog::backdrop{background:#050914bb;backdrop-filter:blur(5px)}.n3xn-devtools-dialog>div{padding:22px;display:grid;gap:14px}.n3xn-devtools-dialog h2{font-size:18px;margin:0}.n3xn-devtools-dialog p{white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c5db;margin:0;line-height:1.5}.n3xn-devtools-dialog input{box-sizing:border-box;width:100%;padding:11px;border:1px solid #46516a;border-radius:9px;background:#0e1420;color:inherit;font:inherit}.n3xn-devtools-dialog footer{display:flex;justify-content:flex-end;gap:8px}.n3xn-devtools-dialog button{border:1px solid #46516a;border-radius:9px;padding:9px 14px;background:#252e42;color:inherit;font:600 13px system-ui;cursor:pointer}.n3xn-devtools-dialog button.primary{background:#647cf6;border-color:#647cf6;color:white}.n3xn-devtools-dialog button.danger{background:#a9364b;border-color:#a9364b;color:white}";
+        style.textContent = ".n3xn-devtools-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,440px);max-width:calc(100vw - 24px);max-height:min(82vh,720px);max-height:min(82dvh,720px);height:fit-content;overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid #46516a;border-radius:16px;background:#171d2b;color:#edf1ff;box-shadow:0 24px 80px #0009;font:14px system-ui}.n3xn-devtools-dialog[data-fallback]::before{content:\\\"\\\";position:fixed;inset:0;z-index:-1;background:#050914bb;backdrop-filter:blur(5px)}.n3xn-devtools-dialog::backdrop{background:#050914bb;backdrop-filter:blur(5px)}.n3xn-devtools-dialog>div{padding:22px;display:grid;gap:14px}.n3xn-devtools-dialog h2{font-size:18px;margin:0}.n3xn-devtools-dialog p{white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c5db;margin:0;line-height:1.5}.n3xn-devtools-dialog input{box-sizing:border-box;width:100%;padding:11px;border:1px solid #46516a;border-radius:9px;background:#0e1420;color:inherit;font:inherit}.n3xn-devtools-dialog footer{display:flex;justify-content:flex-end;gap:8px}.n3xn-devtools-dialog button{border:1px solid #46516a;border-radius:9px;padding:9px 14px;background:#252e42;color:inherit;font:600 13px system-ui;cursor:pointer}.n3xn-devtools-dialog button.primary{background:#647cf6;border-color:#647cf6;color:white}.n3xn-devtools-dialog button.danger{background:#a9364b;border-color:#a9364b;color:white}";
         document.head.appendChild(style);
       }
       const dialog = document.createElement("dialog");
@@ -65,7 +65,7 @@
       document.body.appendChild(dialog);
       dialog.addEventListener("cancel", event => { event.preventDefault(); finish(kind === "prompt" ? null : false); });
       dialog.addEventListener("click", event => { if (event.target === dialog) finish(false); });
-      try { dialog.showModal(); } catch (_) { dialog.setAttribute("open", ""); }
+      try { dialog.showModal(); } catch (_) { dialog.dataset.fallback = "true"; dialog.setAttribute("open", ""); }
       if (field) { field.focus(); field.select(); } else ok.focus();
     });
   }

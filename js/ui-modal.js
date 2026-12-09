@@ -12,8 +12,8 @@ function ensureCss() {
   const s = document.createElement("style");
   s.id = CSS_ID;
   s.textContent = `
-.n3xn-modal-root{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);font-family:var(--font-ui,"JetBrains Mono",system-ui,monospace);color:var(--text,#e8e8f0)}
-.n3xn-modal{width:min(420px,100%);background:var(--bg-panel,#0a0a0f);border:1px solid var(--border,#1a1a28);border-radius:12px;box-shadow:0 0 0 1px rgba(255,255,255,.04),0 20px 50px rgba(0,0,0,.55),0 0 30px rgba(255,255,255,.06);padding:16px 16px 14px;animation:n3xnModalIn .16s ease}
+.n3xn-modal-root{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;overflow-y:auto;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:rgba(0,0,0,.55);backdrop-filter:blur(6px);font-family:var(--font-ui,"JetBrains Mono",system-ui,monospace);color:var(--text,#e8e8f0)}
+.n3xn-modal{box-sizing:border-box;width:min(420px,100%);max-height:min(82vh,720px);max-height:min(82dvh,720px);overflow:auto;overscroll-behavior:contain;background:var(--bg-panel,#0a0a0f);border:1px solid var(--border,#1a1a28);border-radius:12px;box-shadow:0 0 0 1px rgba(255,255,255,.04),0 20px 50px rgba(0,0,0,.55),0 0 30px rgba(255,255,255,.06);padding:16px 16px 14px;animation:n3xnModalIn .16s ease}
 @keyframes n3xnModalIn{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
 .n3xn-modal-title{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#c8c8d8;margin:0 0 8px}
 .n3xn-modal-body{font-size:13px;line-height:1.45;color:var(--text,#e8e8f0);margin:0 0 14px;white-space:pre-wrap;word-break:break-word}

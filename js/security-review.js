@@ -73,6 +73,8 @@ export function scanFiles(files=[]){
           addConfig("network-enabled","info","Workspace network API enabled","network.enabled","This WorkSpace can make network requests through its configured APIs. Network-capable code can expose the user's public IP and connection metadata.");
         if(["http","external"].includes(config.runtime?.document))
           addConfig("remote-document","high","Remote HTTP(S) document mode","runtime.document","The WorkSpace opens remote page content. N3XN cannot fully inspect that remote code before it runs, and extensions with site access may inspect or modify it.");
+        if(config.runtime?.document==="https")
+          addConfig("top-level-https","medium","Top-level HTTPS WorkSpace","runtime.document","HTTPS encrypts network transport, but browser extensions with permission for the N3XN origin may still inspect or modify this page.");
         if(config.security?.isolation?.level==="same-origin-path")
           addConfig("trusted-origin","high","Trusted same-origin compatibility mode","security.isolation.level","This mode is not an origin security boundary. Code may share origin-scoped access with N3XN resources and storage.");
         if(config.serviceWorker?.mode==="native"&&config.serviceWorker?.enabled!==false)

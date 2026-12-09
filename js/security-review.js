@@ -12,6 +12,8 @@ const RULES = [
   {id:"network",severity:"info",title:"Network request / remote resource",re:/(?:\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\s*\(|\bEventSource\s*\(|\bsendBeacon\s*\(|\.src\s*=|\bimport\s*\(|\bhttps?:\/\/|\burl\s*\()/ig,why:"Network access can expose the user's public IP, request timing, headers, and connection metadata. This is common functionality, not proof of malicious intent."},
   {id:"webrtc",severity:"medium",title:"WebRTC / peer connection",re:/(?:RTCPeerConnection|webkitRTCPeerConnection|iceServers|stun:|turn:)/ig,why:"WebRTC can establish peer connections and reveal network information to peers or STUN/TURN infrastructure, depending on browser privacy protections."},
   {id:"dynamic-code",severity:"high",title:"Dynamic code execution",re:/(?:\beval\s*\(|\bnew\s+Function\s*\(|\bFunction\s*\(|setTimeout\s*\(\s*['"]|setInterval\s*\(\s*['"])/ig,why:"Executes code assembled at runtime, making behavior harder to review and potentially enabling injected code."},
+  {id:"blob-code",severity:"medium",title:"Blob / generated executable content",re:/(?:URL\.createObjectURL\s*\(|blob:)/ig,why:"Blob URLs or generated documents can contain executable content that may not exist as a separately reviewable source file."},
+  {id:"unsafe-shell",severity:"high",title:"Potentially destructive shell command",re:/(?:\brm\s+-rf\b|\bsudo\b|\bcurl\b[^\n|]*\|\s*(?:sh|bash)|\bwget\b[^\n|]*\|\s*(?:sh|bash)|\bInvoke-Expression\b|\biex\b|Remove-Item[^\n]*-Recurse|\bchmod\s+777\b|\bdd\s+if=|\bdel\s+\/[sfq])/ig,why:"This command pattern can download and execute remote code, elevate privileges, recursively delete files, or overwrite data. Review the exact command before running it."},
   {id:"dom-injection",severity:"high",title:"HTML / DOM injection sink",re:/(?:\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML\s*\(|document\.write\s*\()/ig,why:"Writing strings into HTML parsing sinks can create cross-site scripting vulnerabilities if any part of the string is untrusted."},
   {id:"script-url",severity:"high",title:"Remote script or module loading",re:/(?:<script[^>]+src\s*=|import\s*\(\s*['"]https?:|from\s+['"]https?:|\.src\s*=\s*['"]https?:)/ig,why:"Remote scripts execute with the privileges of the page that loads them and may change after this review."},
   {id:"credential-access",severity:"high",title:"Cookie / credential / token reference",re:/(?:document\.cookie|localStorage\s*\.|sessionStorage\s*\.|indexedDB\.open|password|authorization|access[_-]?token|refresh[_-]?token|api[_-]?key)/ig,why:"References browser storage or credential-like data. Context matters, but stolen tokens or session data can expose accounts."},
@@ -33,6 +35,7 @@ export function scanSource(source,path="source"){
   const text=String(source??""),findings=[];
   for(const rule of RULES){
     if(rule.id==="python-danger"&&!/\.(?:py|pyw)$/i.test(path))continue;
+    if(rule.id==="unsafe-shell"&&!/\.(?:sh|bash|zsh|bat|cmd|ps1)$/i.test(path))continue;
     rule.re.lastIndex=0;let match,count=0;
     while((match=rule.re.exec(text))&&count<30){
       const line=lineAt(text,match.index),key=rule.id+":"+path+":"+line;
@@ -124,8 +127,12 @@ export async function reviewWorkspace(root,options={}){return reviewFiles(await 
 export async function reviewVfsFile(path, source, options = {}) {
   const files = [{ path, content: String(source ?? "") }];
   const base = String(path).slice(0, String(path).lastIndexOf("/") + 1);
-  const refs = [...String(source ?? "").matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/ig)]
-    .map(match => match[1]).filter(value => value && !/^(?:[a-z]+:|\/\/|#|data:|blob:|javascript:)/i.test(value));
+  const sourceText = String(source ?? "");
+  const refs = [
+    ...[...sourceText.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/ig)].map(match => match[1]),
+    ...[...sourceText.matchAll(/(?:import|export)\s+(?:[^'"]+?\s+from\s*)?["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)/ig)].map(match => match[1] || match[2]),
+    ...[...sourceText.matchAll(/@import\s+(?:url\()?["']([^"']+)["']/ig)].map(match => match[1])
+  ].filter(value => value && !/^(?:[a-z]+:|\/\/|#|data:|blob:|javascript:)/i.test(value));
   const seen = new Set([path]);
   for (const ref of refs.slice(0, 80)) {
     const clean = ref.split(/[?#]/)[0];
@@ -155,7 +162,7 @@ function showReview(report,options={}){
     const intro=el("p","n3xn-security-intro","Code can run from almost anywhere. Any code with network access may contact a server and reveal your public IP address, request timing, and connection metadata. This can happen through JavaScript, HTML resources, Python, WebAssembly, and other runtimes—not only HTTP/HTTPS WorkSpaces.");
     const risks=el("ul","n3xn-security-risks");
     [
-      "IP collection, tracking, analytics, remote requests, and data exfiltration.",
+      "IP collection, tracking, browser fingerprinting, analytics, remote requests, and data exfiltration.",
       "Access to data the running app can reach, including its own decrypted workspace files and permissions you grant.",
       "Unsafe commands or code that may alter or delete data when the runtime exposes those capabilities.",
       "Credential, cookie, clipboard, location, camera, microphone, or notification access where browser permissions allow it.",

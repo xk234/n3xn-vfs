@@ -47,6 +47,61 @@ function loadClassicBundle() {
   }));
 }
 
+
+const ERUDA_PLUGIN_DEFS = [
+  ["eruda-code@2.2.0", "erudaCode"],
+  ["eruda-monitor@1.1.2", "erudaMonitor"],
+  ["eruda-features@2.1.0", "erudaFeatures"],
+  ["eruda-timing@2.0.1", "erudaTiming"],
+  ["eruda-benchmark@2.0.1", "erudaBenchmark"],
+  ["eruda-geolocation@2.1.0", "erudaGeolocation"],
+  ["eruda-orientation@2.1.1", "erudaOrientation"],
+  ["eruda-touches@2.1.0", "erudaTouches"],
+  ["eruda-vue@1.1.1", "erudaVue"]
+];
+let erudaPluginsPromise = null;
+
+function loadErudaPlugins() {
+  if (erudaPluginsPromise) return erudaPluginsPromise;
+  erudaPluginsPromise = (async () => {
+    const instance = window.eruda;
+    if (!instance || instance._isInit !== true) return 0;
+    let loaded = 0;
+    for (const [packagePath, globalName] of ERUDA_PLUGIN_DEFS) {
+      if (instance.get && instance.get(globalName.replace(/^eruda/, "").toLowerCase())) {
+        loaded++;
+        continue;
+      }
+      try {
+        if (typeof window[globalName] === "undefined") {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.async = true;
+            script.src = "/eruda-plugins/" + packagePath;
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("Could not load " + packagePath));
+            (document.head || document.documentElement).appendChild(script);
+          });
+        }
+        const plugin = window[globalName];
+        if (!plugin) throw new Error("Plugin global " + globalName + " was not exported");
+        instance.add(plugin);
+        loaded++;
+        console.info("[n3xn Eruda] Plugin enabled:", packagePath);
+      } catch (error) {
+        console.warn("[n3xn Eruda] Plugin failed:", packagePath, error);
+      }
+    }
+    window.__n3xnErudaPluginsLoaded = loaded;
+    return loaded;
+  })().catch(error => {
+    erudaPluginsPromise = null;
+    console.warn("[n3xn Eruda] Plugin initialization failed:", error);
+    return 0;
+  });
+  return erudaPluginsPromise;
+}
+
 function applyPenguinDefaults() {
   const eruda = window.eruda;
   if (!eruda || eruda._isInit !== true) return;
@@ -75,6 +130,7 @@ function applyPenguinDefaults() {
 export async function openEruda() {
   // The global PenguinProxy preload owns this document when it is present.
   if (window.eruda && window.__penguinErudaReady && window.eruda._isInit === true) {
+    await loadErudaPlugins();
     window.eruda.show();
     window.__n3xnErudaVisible = true;
     return window.eruda;
@@ -83,6 +139,7 @@ export async function openEruda() {
     await window.__n3xnErudaInitPromise;
     if (window.eruda && window.eruda._isInit === true) {
       window.__n3xnErudaReady = true;
+      await loadErudaPlugins();
       window.eruda.show();
       window.__n3xnErudaVisible = true;
       return window.eruda;
@@ -123,6 +180,7 @@ export async function openEruda() {
     });
   }
   const eruda = await initPromise;
+  await loadErudaPlugins();
   eruda.show();
   return eruda;
 }

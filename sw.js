@@ -225,6 +225,7 @@ const SHELL_URLS = [
   "./scramjet/app.css",
   "./scramjet/app.js",
   "./scramjet/penguinproxy-sw.reference.js",
+  "./scramjet/penguinproxy-script.reference.js",
   "./scramjet/scramjet.all.js",
   "./scramjet/scramjet.sync.js",
   "./scramjet/scramjet.sync.js.map",

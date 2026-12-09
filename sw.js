@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.59-beta — complete Monaco 0.52.2 package cache */
-const SHELL = "n3xn-shell-v4-0-59";
+/* n3xn VFS SW v4.0.60-beta — complete Monaco 0.52.2 package cache */
+const SHELL = "n3xn-shell-v4-0-60";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -212,6 +212,16 @@ const SHELL_URLS = [
   "./js/game-runner.js",
   "./js/github.js",
   "./js/html-visual.js",
+  "./js/html-editor-host.js",
+  "./html-editor/index.html",
+  "./html-editor/css/editor.css",
+  "./html-editor/src/bridge.js",
+  "./html-editor/src/project.js",
+  "./html-editor/src/editor.js",
+  "./html-editor/src/preview.js",
+  "./html-editor/src/tools.js",
+  "./html-editor/src/workspaces.js",
+  "./html-editor/src/main.js",
   "./js/lang-runner.js",
   "./js/media-editor.js",
   "./js/minecraft.js",

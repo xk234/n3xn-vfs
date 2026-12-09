@@ -88,7 +88,7 @@ function definePenguinMonacoTheme(win) {
     if (!node || !node.isConnected) continue;
     const style = win.getComputedStyle(node);
     const bg = style.backgroundColor;
-    if (bg && bg !== "transparent" && !/rgba\\([^)]*,\\s*0\\s*\\)$/.test(bg)) {
+    if (bg && bg !== "transparent" && !/rgba\([^)]*,\s*0\s*\)$/.test(bg)) {
       background = bg;
       if (style.color) foreground = style.color;
       if (/panel|container|content|body/i.test(String(node.className || ""))) break;
@@ -171,7 +171,7 @@ function installPenguinEruda(doc, openPanel = false) {
       observer.observe(inputContainer, { attributes: true, attributeFilter: ["class"] });
 
       let editor = null;
-      const base = new URL("/__monaco__/npm/monaco-editor@0.52.0/min/", win.location.href).href;
+      const base = win.location.origin + "/__monaco__/npm/monaco-editor@0.52.0/min/";
       const startEditor = () => {
         try {
           if (!win.require || !win.require.config) {
@@ -259,7 +259,7 @@ function installPenguinEruda(doc, openPanel = false) {
       if (!sources || typeof sources._renderHtml !== "function") return false;
 
       win.__penguinMonacoSourcesInstalled = true;
-      const base = new URL("/__monaco__/npm/monaco-editor@0.52.0/min/", win.location.href).href;
+      const base = win.location.origin + "/__monaco__/npm/monaco-editor@0.52.0/min/";
       const loadMonaco = (ready, failed) => {
         if (win.monaco && win.monaco.editor) {
           ready();

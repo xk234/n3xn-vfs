@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.69-beta — Scramjet config guard, new-tab home, and version sync */
-const SHELL = "n3xn-shell-v4-0-69";
+/* n3xn VFS SW v4.0.70-beta — Scramjet config guard, new-tab home, and version sync */
+const SHELL = "n3xn-shell-v4-0-70";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

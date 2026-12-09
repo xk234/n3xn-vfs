@@ -55,7 +55,7 @@ function vfsUrl(value) {
   if (!isFile && !/^(vfs|n3xn):\/\//i.test(value)) return null;
   const parsed = new URL(value);
   let path = isFile
-    ? decodeURIComponent(parsed.pathname || "/")
+    ? (parsed.pathname || "/")
     : (parsed.host ? "/" + parsed.host : "") + parsed.pathname;
   if (isFile && parsed.host && parsed.host !== "localhost") path = "/" + parsed.host + path;
   path = decodeURIComponent(path || "/").replace(/\\/g, "/");

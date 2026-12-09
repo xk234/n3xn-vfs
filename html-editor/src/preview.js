@@ -13,19 +13,29 @@ function resolveLocal(from, ref) {
 export async function buildPreview(path) {
   objectUrls.forEach(URL.revokeObjectURL); objectUrls=[];
   const files=state.files.filter(x=>x.type==="file");
+  const records=new Map();
+  for(const file of files) records.set(file.path,await host.read(file.path));
   const urlMap=new Map();
-  for(const file of files){
-    const record=await host.read(file.path);
-    const blob=new Blob([record.content||""],{type:record.mime||mime(file.path)});
-    const url=URL.createObjectURL(blob);objectUrls.push(url);urlMap.set(file.path,url);
+  for(const [filePath,record] of records){
+    if(/\.css$/i.test(filePath))continue;
+    const url=URL.createObjectURL(new Blob([record.content||""],{type:record.mime||mime(filePath)}));
+    objectUrls.push(url);urlMap.set(filePath,url);
   }
-  const entry=await host.read(path);
-  let html=entry.text || new TextDecoder().decode(entry.content||new Uint8Array());
+  for(const [filePath,record] of records){
+    if(!/\.css$/i.test(filePath))continue;
+    let css=typeof record.content==="string"?record.content:new TextDecoder().decode(record.content||new Uint8Array());
+    css=css.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi,(whole,q,ref)=>{
+      const local=resolveLocal(filePath,ref);return local&&urlMap.has(local)?"url("+q+urlMap.get(local)+q+")":whole;
+    });
+    css=css.replace(/@import\s+(["'])([^"']+)\1/gi,(whole,q,ref)=>{
+      const local=resolveLocal(filePath,ref);return local&&urlMap.has(local)?'@import "'+urlMap.get(local)+'"':whole;
+    });
+    const url=URL.createObjectURL(new Blob([css],{type:"text/css"}));objectUrls.push(url);urlMap.set(filePath,url);
+  }
+  const entry=records.get(path)||await host.read(path);
+  let html=typeof entry.content==="string"?entry.content:new TextDecoder().decode(entry.content||new Uint8Array());
   html=html.replace(/\b(src|href|poster)=(["'])([^"']+)\2/gi,(whole,attr,q,ref)=>{
     const local=resolveLocal(path,ref);return local&&urlMap.has(local)?attr+"="+q+urlMap.get(local)+q:whole;
-  });
-  html=html.replace(/<link([^>]+)href=(["'])([^"']+\.css(?:[?#][^"']*)?)\2([^>]*)>/gi,(whole,before,q,ref,after)=>{
-    const local=resolveLocal(path,ref);return local&&urlMap.has(local)?whole.replace(ref,urlMap.get(local)):whole;
   });
   const frame=document.getElementById("preview-frame");
   frame.srcdoc=html;

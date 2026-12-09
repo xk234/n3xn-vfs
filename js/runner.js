@@ -666,7 +666,7 @@ export async function runText(path) {
 <style>body{margin:0;background:#0a0a0f;color:#ccc;font-family:ui-monospace,monospace;font-size:12px;padding:16px;white-space:pre-wrap;word-break:break-word}</style>
 </head><body>${escapeHtml(truncated)}</body></html>`;
   const { url } = createBlobFromText(page, "text/html", `text:${path}`);
-  window.open(url, "_blank");
+  openRuntimeWindow(url, `text:${path}`);
   return url;
 }
 

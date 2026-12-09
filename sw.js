@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.71-beta — initialize Scramjet's internal codec before routing */
-const SHELL = "n3xn-shell-v4-0-71";
+/* n3xn VFS SW v4.0.72-beta — per-tab Eruda bootstrap and YukiOS-style tabs */
+const SHELL = "n3xn-shell-v4-0-72";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -1061,9 +1061,14 @@ function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
     const runtimeId = "scramjet@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
     const devtoolsUrl = new URL("/js/penguin-eruda.js", self.location.origin).href;
     const agentUrl = new URL("/js/runtime-agent.js", self.location.origin).href;
-    const tags = '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1"></script>\n' +
+    // Carry an existing page nonce onto the injected bootstrap. The Eruda
+    // helper then carries it forward to its per-document classic bundle.
+    const nonceMatch = out.match(/<script\\b[^>]*\\bnonce\\s*=\\s*["']([^"']+)["']/i);
+    const nonceAttr = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' : "";
+    const assetBase = self.location.origin + "/";
+    const tags = '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="' + assetBase + '"' + nonceAttr + '></script>\\n' +
       '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' +
-      encodeURIComponent(runtimeId) + '"></script>\n';
+      encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\\n';
     if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
     else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
     const headers = new Headers(response.headers);

@@ -77,7 +77,8 @@ export async function getStandaloneScriptSource() {
   throw new Error("Could not load standalone DevTools script");
 }
 
-const PENGUIN_ERUDA_SRC = new URL("./penguin-eruda.js", import.meta.url).href;
+const RUNTIME_DEVTOOLS_SRC = new URL("./runtime-devtools.js", import.meta.url).href;
+const RUNTIME_AGENT_SRC = new URL("./runtime-agent.js", import.meta.url).href;
 const RUNTIME_MONITOR_SRC = new URL("./runtime-monitor.js", import.meta.url).href;
 
 // Eruda is a baseline runtime tool, not an opt-in n3xn DevTools preference.
@@ -105,37 +106,11 @@ function injectPenguinEruda(html, meta = {}) {
   } else {
     out = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + out + '</body></html>';
   }
-  const hasEruda = /data-penguin-eruda(?:\s|=|>)/i.test(out);
-  if (/data-n3xn-standalone-runtime=/.test(out)) return out;
-  const runtimeId = String(meta.path || "standalone");
-  const runtimeIdLiteral = JSON.stringify(runtimeId).replace(/</g, "\\u003c");
-  const agent = `<script data-n3xn-standalone-runtime="1">
-(() => {
-  const runtimeId = ${runtimeIdLiteral};
-  if (window.__n3xnStandaloneRuntimeAgent) return;
-  window.__n3xnStandaloneRuntimeAgent = true;
-  const events = [], connections = [];
-  let paused = false, fps = 0, frames = 0, start = performance.now(), last = 0;
-  const safe = (v,n=1000) => String(v == null ? "" : v).slice(0,n);
-  const push = (type,detail) => { events.push({time:Date.now(),type,detail}); if(events.length>80)events.shift(); };
-  const memory = () => { const m=performance.memory; return m?{usedJSHeapSize:m.usedJSHeapSize,totalJSHeapSize:m.totalJSHeapSize}:null; };
-  function tick(now){if(!paused){if(last&&now-last>100)push("spike",{kind:"frame",duration:Math.round(now-last)+"ms"});frames++;if(now-start>=1000){fps=Math.round(frames*1000/(now-start));frames=0;start=now;}last=now;}requestAnimationFrame(tick);}
-  requestAnimationFrame(tick);
-  function observe(type,fn){if(!window.PerformanceObserver)return;try{const o=new PerformanceObserver(list=>list.getEntries().forEach(e=>{try{fn(e);}catch(_){}}));o.observe({type,buffered:true});}catch(_){}}
-  observe("resource",e=>{const item={time:Date.now(),url:safe(e.name,1200),initiator:safe(e.initiatorType,40),duration:Math.round(e.duration*10)/10,transferSize:e.transferSize||0,responseStatus:e.responseStatus||0};connections.push(item);if(e.duration>1500)push("spike",{kind:"slow-resource",url:item.url,duration:item.duration+"ms"});if(e.transferSize>5242880)push("spike",{kind:"large-transfer",url:item.url,bytes:e.transferSize});});
-  observe("longtask",e=>{if(e.duration>=50)push("spike",{kind:"long-task",duration:Math.round(e.duration)+"ms"});});
-  observe("long-animation-frame",e=>{if(e.duration>=50)push("spike",{kind:"long-animation-frame",duration:Math.round(e.duration)+"ms"});});
-  addEventListener("error",e=>push("error",{message:safe(e.message||"resource error",1000),file:safe(e.filename,1000),line:e.lineno||0}),true);
-  addEventListener("unhandledrejection",e=>push("unhandled-rejection",safe(e.reason&&(e.reason.stack||e.reason.message)||e.reason,1200)));
-  addEventListener("securitypolicyviolation",e=>push("csp",{directive:safe(e.violatedDirective,200),blockedURI:safe(e.blockedURI,1000)}));
-  function send(){if(paused)return;const target=window.parent&&window.parent!==window?window.parent:window.opener;if(!target)return;const metrics={snapshot:{at:Date.now(),fps,memory:memory(),resourceCount:performance.getEntriesByType("resource").length,url:safe(location.href,1200)},events:events.splice(0),connections:connections.splice(0,100)};try{target.postMessage({type:"N3XN_STANDALONE_METRICS",runtimeId,metrics},"*");}catch(_){}}
-  addEventListener("message",e=>{const d=e.data||{},p=e.ports&&e.ports[0];if(d.type!=="N3XN_RUNTIME_COMMAND"||!p)return;Promise.resolve().then(()=>{if(d.action==="pause"){paused=true;return{paused:true};}if(d.action==="resume"){paused=false;send();return{paused:false};}if(d.action==="snapshot")return{fps,memory:memory(),url:location.href};if(d.action==="mark"){performance.mark(safe(d.args&&d.args.name||"n3xn-marker",100));return{marked:true};}throw new Error("Unsupported command");}).then(result=>p.postMessage({result}),error=>p.postMessage({error:safe(error.message)})).finally(()=>p.close());});
-  window.n3xn=window.n3xn||{};window.n3xn.runtimeMonitor=Object.freeze({capabilities:()=>({secureContext:!!isSecureContext,indexedDB:!!indexedDB,opfs:!!(navigator.storage&&navigator.storage.getDirectory),cacheStorage:!!window.caches,serviceWorker:!!navigator.serviceWorker,worker:typeof Worker==="function",sharedWorker:typeof SharedWorker==="function",webSocket:typeof WebSocket==="function",webRTC:typeof RTCPeerConnection==="function",wasm:!!window.WebAssembly,offscreenCanvas:typeof OffscreenCanvas==="function",localStorage:(()=>{try{return!!localStorage;}catch(_){return false;}})(),sessionStorage:(()=>{try{return!!sessionStorage;}catch(_){return false;}})()}),snapshot:()=>({fps,memory:memory(),resources:performance.getEntriesByType("resource").length,url:location.href}),mark(name){const value=safe(name||"n3xn-marker",100);performance.mark(value);return value;}});
-  setInterval(send,1000);
-})();
-</script>`;
-  const monitorTag = `<script src="${RUNTIME_MONITOR_SRC}" data-n3xn-runtime-host="1"></script>\n`;
-  const tag = monitorTag + (hasEruda ? "" : `<script src="${PENGUIN_ERUDA_SRC}" data-penguin-eruda="1"></script>\n`) + agent;
+  const runtimeId = String(meta.path || "standalone") + "@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
+  const monitorTag = `<script src="${RUNTIME_MONITOR_SRC}" data-n3xn-runtime-host="1"></script>\\n`;
+  const devtoolsTag = `<script src="${RUNTIME_DEVTOOLS_SRC}" data-n3xn-runtime-devtools="1"></script>\\n`;
+  const agentTag = `<script src="${RUNTIME_AGENT_SRC}" data-n3xn-runtime-agent="1" data-runtime-id="${encodeURIComponent(runtimeId)}"></script>\\n`;
+  const tag = monitorTag + devtoolsTag + agentTag;
   if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tag + "</head>");
   else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, (match) => match + "\n" + tag);
   else out = tag + out;

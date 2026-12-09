@@ -4,6 +4,9 @@ const SHELL = "n3xn-shell-v4-0-18";
 const MONACO = "n3xn-monaco-v4";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
+const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v1";
+const ERUDA_PREFIX = "/eruda/";
+const MONACO_LOCAL_PREFIX = "/monaco/";
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
 const SCRAMJET_CACHE = "n3xn-scramjet-offline-v1";
 const SCRAMJET_PREFIX = new URL("./__n3xn_scramjet__/", self.location.href).pathname;
@@ -26,7 +29,6 @@ const PREFIX = "/__monaco__/";
 const PY_PREFIX = "/__pyodide__/";
 const CDN_PREFIX = "/__cdn__/";
 const CDN = "https://cdn.jsdelivr.net/";
-const ERUDA_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
 const JSZIP_BUNDLE_URL = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
 const VER = "monaco-editor@0.52.0";
 
@@ -154,37 +156,22 @@ const SHELL_URLS = [
 ];
 
 const MONACO_CORE = [
-  "npm/" + VER + "/min/vs/loader.js",
-  "npm/" + VER + "/min/vs/editor/editor.main.js",
-  "npm/" + VER + "/min/vs/editor/editor.main.css",
-  "npm/" + VER + "/min/vs/editor/editor.main.nls.js",
-  "npm/" + VER + "/min/vs/base/worker/workerMain.js",
-  "npm/" + VER + "/min/vs/language/html/htmlWorker.js",
-  "npm/" + VER + "/min/vs/language/css/cssWorker.js",
-  "npm/" + VER + "/min/vs/language/json/jsonWorker.js",
-  "npm/" + VER + "/min/vs/language/typescript/tsMode.js",
-  "npm/" + VER + "/min/vs/language/typescript/tsWorker.js",
-  "npm/" + VER + "/min/vs/basic-languages/javascript/javascript.js",
-  "npm/" + VER + "/min/vs/basic-languages/typescript/typescript.js",
-  "npm/" + VER + "/min/vs/basic-languages/html/html.js",
-  "npm/" + VER + "/min/vs/basic-languages/css/css.js",
-  "npm/" + VER + "/min/vs/basic-languages/scss/scss.js",
-  "npm/" + VER + "/min/vs/basic-languages/json/json.js",
-  "npm/" + VER + "/min/vs/basic-languages/python/python.js",
-  "npm/" + VER + "/min/vs/basic-languages/markdown/markdown.js",
-  "npm/" + VER + "/min/vs/basic-languages/shell/shell.js",
-  "npm/" + VER + "/min/vs/basic-languages/cpp/cpp.js",
-  "npm/" + VER + "/min/vs/basic-languages/csharp/csharp.js",
-  "npm/" + VER + "/min/vs/basic-languages/java/java.js",
-  "npm/" + VER + "/min/vs/basic-languages/go/go.js",
-  "npm/" + VER + "/min/vs/basic-languages/rust/rust.js",
-  "npm/" + VER + "/min/vs/basic-languages/lua/lua.js",
-  "npm/" + VER + "/min/vs/basic-languages/php/php.js",
-  "npm/" + VER + "/min/vs/basic-languages/xml/xml.js",
-  "npm/" + VER + "/min/vs/basic-languages/yaml/yaml.js",
-  "npm/" + VER + "/min/vs/basic-languages/sql/sql.js",
-  "npm/" + VER + "/min/vs/basic-languages/dockerfile/dockerfile.js",
-];
+  "vs/loader.js",
+  "vs/editor/editor.main.js",
+  "vs/editor/editor.main.css",
+  "vs/editor/editor.main.nls.js",
+  "vs/base/worker/workerMain.js",
+  "vs/language/html/htmlWorker.js",
+  "vs/language/css/cssWorker.js",
+  "vs/language/json/jsonWorker.js",
+  "vs/language/typescript/tsMode.js",
+  "vs/language/typescript/tsWorker.js",
+  "vs/basic-languages/javascript/javascript.js",
+  "vs/basic-languages/typescript/typescript.js",
+  "vs/basic-languages/html/html.js",
+  "vs/basic-languages/css/css.js",
+  "vs/basic-languages/json/json.js"
+
 
 const PYODIDE_CORE = [
   "pyodide.js",
@@ -256,7 +243,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL, MONACO, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE]);
+      const keep = new Set([SHELL, MONACO, LOCAL_VENDOR_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE]);
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
       await loadFlags();
@@ -338,15 +325,15 @@ async function putBoth(cache, localUrl, remoteUrl, buf, contentType) {
 }
 
 async function warmMonaco() {
-  const cache = await caches.open(MONACO);
-  await Promise.all(
-    MONACO_CORE.map(async (rel) => {
-      try {
-        const res = await cdnFetch(rel);
-        if (res.ok) await cache.put(self.location.origin + PREFIX + rel, res.clone());
-      } catch (_) {}
-    })
-  );
+  const cache = await caches.open(LOCAL_VENDOR_CACHE);
+  await Promise.all(MONACO_CORE.map(async (rel) => {
+    const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel;
+    try {
+      if (await cache.match(localUrl)) return;
+      const res = await fetch(localUrl);
+      if (res.ok) await cache.put(localUrl, res.clone());
+    } catch (_) {}
+  }));
 }
 
 
@@ -507,20 +494,21 @@ async function warmPyodide() {
 }
 
 async function warmEruda() {
-  const cache = await caches.open(CDN_CACHE);
-  if (await cache.match(ERUDA_BUNDLE_URL)) return true;
+  const cache = await caches.open(LOCAL_VENDOR_CACHE);
+  const localUrl = self.location.origin + ERUDA_PREFIX + "eruda.js";
+  if (await cache.match(localUrl)) return true;
   try {
-    const response = await fetch(ERUDA_BUNDLE_URL, { mode: "cors", credentials: "omit", cache: "reload" });
-    if (!response.ok) throw new Error("Eruda bundle HTTP " + response.status);
+    const response = await fetch(localUrl, { cache: "reload" });
+    if (!response.ok) throw new Error("Missing local vendor file /eruda/eruda.js (HTTP " + response.status + ")");
     const source = await response.arrayBuffer();
-    if (source.byteLength < 10000) throw new Error("Eruda bundle was incomplete");
-    await cache.put(ERUDA_BUNDLE_URL, new Response(source, {
+    if (source.byteLength < 10000) throw new Error("Local Eruda bundle is empty or incomplete");
+    await cache.put(localUrl, new Response(source, {
       status: 200,
       headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }
     }));
     return true;
   } catch (error) {
-    console.warn("[n3xn sw] Eruda offline warm failed:", error);
+    console.warn("[n3xn sw] Local Eruda warm failed:", error);
     return false;
   }
 }
@@ -781,7 +769,18 @@ self.addEventListener("fetch", (event) => {
       return;
     }
 
-  // Monaco proxy
+  // Fully local vendor directories. These never contact a CDN.
+  if (url.origin === self.location.origin && url.pathname.startsWith(ERUDA_PREFIX)) {
+    event.respondWith(localVendorProxy(req, url, ERUDA_PREFIX, LOCAL_VENDOR_CACHE, "Eruda"));
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname.startsWith(MONACO_LOCAL_PREFIX)) {
+    event.respondWith(localVendorProxy(req, url, MONACO_LOCAL_PREFIX, LOCAL_VENDOR_CACHE, "Monaco"));
+    return;
+  }
+
+  // Compatibility route for old cached /__monaco__/ URLs, redirected internally
+  // to the repository-local /monaco/ tree without any CDN fallback.
   if (url.origin === self.location.origin && url.pathname.startsWith(PREFIX)) {
     event.respondWith(monacoProxy(req, url));
     return;
@@ -799,20 +798,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Monaco jsDelivr
-  if (url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("monaco-editor")) {
-    event.respondWith(monacoCdn(req, url));
-    return;
-  }
-
   // Pyodide CDN
   if (url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("/pyodide/")) {
     event.respondWith(cacheThenNetwork(PYODIDE_CACHE, req, url, offlinePyodide));
     return;
   }
 
-  // Eruda and JSZip are mandatory core dependencies; never bypass their offline caches.
-  if (url.href === ERUDA_BUNDLE_URL || url.href === JSZIP_BUNDLE_URL) {
+  // JSZip remains separately managed; Eruda is served only from /eruda/.
+  if (url.href === JSZIP_BUNDLE_URL) {
     event.respondWith(cacheThenNetwork(CDN_CACHE, req, url, true));
     return;
   }
@@ -945,21 +938,27 @@ async function cacheThenNetwork(cacheName, req, url, shouldCache) {
   }
 }
 
-async function monacoProxy(req, url) {
-  const cache = await caches.open(MONACO);
+async function localVendorProxy(req, url, prefix, cacheName, label) {
+  const cache = await caches.open(cacheName);
   const hit = await cache.match(req);
   if (hit) return hit;
-  const rel = url.pathname.slice(PREFIX.length) + url.search;
   try {
-    const res = await cdnFetch(rel);
-    if (res.ok) await cache.put(req, res.clone());
-    return res;
-  } catch {
-    return new Response("/* monaco offline miss: " + rel + " */", {
+    const response = await fetch(req);
+    if (response.ok) await cache.put(req, response.clone());
+    return response;
+  } catch (_) {
+    return new Response("n3xn local " + label + " asset missing offline: " + url.pathname + ". Add the vendor file to the repository at this exact path.", {
       status: 503,
-      headers: { "Content-Type": "application/javascript" },
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Local-Asset-Missing": "1" }
     });
   }
+}
+
+async function monacoProxy(req, url) {
+  const oldRel = url.pathname.slice(PREFIX.length).replace(/^npm\\/monaco-editor@0\\.52\\.0\\/min\\//, "");
+  const localUrl = new URL(MONACO_LOCAL_PREFIX + oldRel + url.search, self.location.origin);
+  const localRequest = new Request(localUrl.href, req);
+  return localVendorProxy(localRequest, localUrl, MONACO_LOCAL_PREFIX, LOCAL_VENDOR_CACHE, "Monaco");
 }
 
 async function monacoCdn(req, url) {

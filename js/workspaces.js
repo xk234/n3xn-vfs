@@ -541,7 +541,7 @@ export function installWorkspaceVfsBridge() {
         if (!(launchConfig.serviceWorker.actions || []).includes(String(data.action))) throw new Error("Service-worker action is not allowed by this workspace manifest.");
       }
       if (["fs.list","fs.exists","fs.remove","fs.write","fs.readText","fs.read"].includes(data.method)) requireApi("filesystem");
-      else if (["storage.get","storage.set","storage.delete","storage.clear"].includes(data.method)) {
+      if (["storage.get","storage.set","storage.delete","storage.clear"].includes(data.method)) {
         const storagePath = workspacePath(allowedId, ".n3xn/storage.json");
         let values = {};
         if (fs.exists(storagePath)) {

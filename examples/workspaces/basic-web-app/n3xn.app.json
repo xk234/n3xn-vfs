@@ -15,7 +15,7 @@
     "files": "folder"
   },
   "runtime": {
-    "document": "https",
+    "document": "srcdoc",
     "origin": {
       "mode": "virtual",
       "inherit": "workspace",
@@ -89,7 +89,11 @@
     "scope": "./",
     "allowRegistration": false,
     "script": "sw.js",
-    "actions": [],
+    "actions": [
+      "cache.clear",
+      "cache.keys",
+      "cache.prefetch"
+    ],
     "caches": {
       "enabled": true,
       "namespace": "basic-web-app",
@@ -156,5 +160,27 @@
     "network": true,
     "errors": true,
     "verbose": false
+  },
+  "security": {
+    "vfs": {
+      "encryption": "required",
+      "algorithm": "AES-GCM-256",
+      "exposeKeys": false,
+      "plaintextExport": false,
+      "directOpfsAccess": false
+    },
+    "filesystem": {
+      "scope": "workspace-only",
+      "allowConfigWrite": false,
+      "allowWorkspaceDelete": false,
+      "denyPaths": [
+        "n3xn.app.json",
+        ".n3xn/**"
+      ]
+    },
+    "isolation": {
+      "level": "sandboxed-opaque",
+      "warnOnTrustedMode": true
+    }
   }
 }

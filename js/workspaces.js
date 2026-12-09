@@ -450,7 +450,7 @@ function createWorkspaceHandle(id, config) {
     action(name,data={}) { if(!config.serviceWorker || !config.serviceWorker.enabled) return Promise.reject(new Error("Workspace SW API disabled.")); return rpc("N3XN_WORKSPACE_API",{method:"serviceWorker.action",action:name,data}); }
   };
   window.n3xn = window.n3xn || {};
-  Object.assign(window.n3xn,{app:config.app,workspace:{id,config,root:base},fs:fsApi,storage,python,network:networkApi,proxy,wisp:{set:endpoint=>proxy.setWisp(endpoint),status:()=>proxy.status()},serviceWorker,cache:{prefetch:urls=>serviceWorker.action("cache.prefetch",{urls:Array.isArray(urls)?urls:[urls]}),keys:()=>serviceWorker.action("cache.keys"),clear:()=>serviceWorker.action("cache.clear")}});
+  Object.assign(window.n3xn,{app:config.app,workspace:{id,config,root:base},fs:fsApi,storage,python,network:networkApi,proxy,wisp:{set:endpoint=>proxy.setWisp(endpoint),status:()=>proxy.status()},serviceWorker,cache:{prefetch:urls=>serviceWorker.action("cache.prefetch",{urls:(Array.isArray(urls)?urls:[urls]).map(value=>new URL(String(value),base).href)}),keys:()=>serviceWorker.action("cache.keys"),clear:()=>serviceWorker.action("cache.clear")}});
 })();
 </script>`;
       const html = /<head(?:\s[^>]*)?>/i.test(source)
@@ -528,9 +528,10 @@ export function installWorkspaceVfsBridge() {
         const method = String(data.method || "GET").toUpperCase();
         if (!["GET","HEAD","PUT","POST","DELETE"].includes(method)) throw new Error("Unsupported workspace VFS method.");
         const relative = normalizePath(data.path || "index.html");
+        if (relative.toLowerCase().startsWith(".n3xn/") || relative.toLowerCase() === ".n3xn") throw new Error("Internal workspace metadata is not directly accessible to applications.");
         if (["PUT","POST","DELETE"].includes(method)) {
           if (!launchConfig.apis || launchConfig.apis.filesystem !== true) throw new Error("Workspace filesystem writes are disabled.");
-          if (!relative || relative.toLowerCase() === WORKSPACE_CONFIG.toLowerCase() || relative.toLowerCase().startsWith(".n3xn/") || relative.toLowerCase() === ".n3xn") throw new Error("Workspace manifest and internal metadata paths are protected.");
+          if (!relative || relative.toLowerCase() === WORKSPACE_CONFIG.toLowerCase()) throw new Error("Workspace manifest and root paths are protected.");
         }
         const forwarded = new MessageEvent("message", { data: { type:"N3XN_WORKSPACE_READ", workspaceId:allowedId, path:relative, method, contentType:data.contentType, body:data.body }, ports:[port] });
         navigator.serviceWorker.dispatchEvent(forwarded);
@@ -541,9 +542,8 @@ export function installWorkspaceVfsBridge() {
       const safeWorkspacePath = (value, operation = "read") => {
         const relative = normalizePath(value || "");
         const lower = relative.toLowerCase();
-        if (lower === WORKSPACE_CONFIG.toLowerCase() || lower.startsWith(".n3xn/") || lower === ".n3xn") {
-          if (operation !== "read") throw new Error("Workspace manifests and internal metadata are host-managed and read-only to applications.");
-        }
+        if (lower.startsWith(".n3xn/") || lower === ".n3xn") throw new Error("Internal workspace metadata is not directly accessible to applications.");
+        if (lower === WORKSPACE_CONFIG.toLowerCase() && operation !== "read") throw new Error("Workspace manifests are host-managed and read-only to applications.");
         if (!relative && operation !== "read") throw new Error("Applications cannot modify or delete the workspace root.");
         const deny = launchConfig.security && launchConfig.security.filesystem && launchConfig.security.filesystem.denyPaths || [];
         if (deny.some(pattern => pattern === relative || (pattern.endsWith("/**") && relative.startsWith(pattern.slice(0,-3))))) {

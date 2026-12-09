@@ -5,14 +5,34 @@ const tabs = [];
 let activeId = null;
 let nextId = 1;
 let initialized = false;
-const DEFAULT_WISP = "wss://wisp.mercurywork.shop/";
 const WISP_KEY = "n3xn_scramjet_wisp";
-const WISPS = [
-  "wss://wisp.mercurywork.shop/",
-  "wss://anura.pro/",
-  "wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/",
-  "wss://reeyukiwisp.onrender.com/"
-];
+const WISPS = proxy.getWispPool();
+function populateWispOptions(saved) {
+  const select = $("wisp-select");
+  select.replaceChildren();
+  const auto = document.createElement("option");
+  auto.value = "auto";
+  auto.textContent = "Auto — fastest working relay";
+  select.append(auto);
+  for (const url of WISPS) {
+    const option = document.createElement("option");
+    option.value = url;
+    try {
+      const parsed = new URL(url);
+      option.textContent = parsed.hostname + (parsed.pathname !== "/" ? parsed.pathname : "");
+    } catch (_) { option.textContent = url; }
+    select.append(option);
+  }
+  const custom = document.createElement("option");
+  custom.value = "custom"; custom.textContent = "Custom…";
+  select.append(custom);
+  if (saved && WISPS.includes(saved)) select.value = saved;
+  else if (saved) {
+    select.value = "custom";
+    $("wisp-custom").value = saved;
+    $("wisp-custom").hidden = false;
+  } else select.value = "auto";
+}
 
 function status(message, state = "loading") {
   $("status-text").textContent = message;
@@ -170,21 +190,26 @@ async function boot() {
   $("reload").addEventListener("click", reload);
   $("home").addEventListener("click", showHome);
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
-  const savedWisp = localStorage.getItem(WISP_KEY) || DEFAULT_WISP;
-  if (Array.from($("wisp-select").options).some(option => option.value === savedWisp)) $("wisp-select").value = savedWisp;
-  else { $("wisp-select").value = "custom"; $("wisp-custom").value = savedWisp; $("wisp-custom").hidden = false; }
+  const savedWisp = localStorage.getItem(WISP_KEY) || "";
+  populateWispOptions(savedWisp);
   $("wisp-select").addEventListener("change", () => { $("wisp-custom").hidden = $("wisp-select").value !== "custom"; });
   $("apply-wisp").addEventListener("click", async (event) => {
     event.preventDefault();
     const value = $("wisp-select").value === "custom" ? $("wisp-custom").value.trim() : $("wisp-select").value;
     if (!/^wss?:\/\//i.test(value)) { status("Wisp must be a ws:// or wss:// URL", "failed"); return; }
-    try { await proxy.setWisp(value); localStorage.setItem(WISP_KEY, value); $("settings").close(); status("Transport updated", "ready"); }
-    catch (error) { status(error.message || String(error), "failed"); console.error(error); }
+    try {
+      status("Testing Wisp tunnel end-to-end…");
+      const selected = value === "auto" ? await proxy.selectWorkingWisp() : await proxy.selectWorkingWisp(value);
+      localStorage.setItem(WISP_KEY, selected);
+      $("settings").close();
+      status("Verified tunnel: " + selected, "ready");
+    } catch (error) { status(error.message || String(error), "failed"); console.error(error); }
   });
   $("active-wisp").addEventListener("click", () => $("settings").showModal());
   try {
     status("Initializing Scramjet…");
-    await proxy.initialize({ wisp: localStorage.getItem(WISP_KEY) || DEFAULT_WISP });
+    const preferredWisp = localStorage.getItem(WISP_KEY);
+    await proxy.initialize(preferredWisp ? { wisp: preferredWisp } : {});
     initialized = true;
     status("Scramjet ready", "ready");
     await newTab();

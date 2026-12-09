@@ -1032,7 +1032,13 @@ async function monacoAssetProxy(req, url, rel) {
       mode: "cors", credentials: "omit", redirect: "follow"
     });
     const type = (cdn.headers.get("Content-Type") || "").toLowerCase();
-    if (!cdn.ok || type.includes("text/html")) return cdn;
+    if (!cdn.ok) return cdn;
+    if (type.includes("text/html")) {
+      return new Response("Monaco CDN returned HTML instead of an asset: " + rel, {
+        status: 502,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Monaco-Miss": "1" }
+      });
+    }
     await cdnCache.put(localUrl, cdn.clone());
     return cdn;
   } catch (error) {

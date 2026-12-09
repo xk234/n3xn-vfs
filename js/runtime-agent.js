@@ -88,15 +88,6 @@
     const eruda=win.eruda;if(!eruda||typeof eruda.get!=="function")return;
     try{
       const consoleTool=eruda.get("console");
-      if(consoleTool&&!consoleTool.__n3xnBridgeAttached&&typeof consoleTool.on==="function"){
-        consoleTool.__n3xnBridgeAttached=true;
-        for(const level of ["trace","debug","info","warn","error","log","html"]){
-          consoleTool.on(level,(...args)=>{
-            consoleQueue.push({time:Date.now(),level,args:args.slice(0,12).map(serialize)});
-            if(consoleQueue.length>100)consoleQueue.shift();
-          });
-        }
-      }
       consoleAttached=!!consoleTool;
     }catch(_){}
   }

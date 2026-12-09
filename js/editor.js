@@ -5,12 +5,29 @@
 
 import * as fs from "./fs.js";
 import * as modal from "./modal.js";
+import { decodeText, detectTextEncoding, encodeText, isProbablyText } from "./encoding.js";
 
 let editor = null;
 let openTabs = []; // { path, model, viewState }
 let activePath = null;
 let monacoReady = false;
 let monacoLoading = null;
+let encodingSelectorBound = false;
+function bindEncodingSelector() {
+  if (encodingSelectorBound) return;
+  const select = document.getElementById("editor-encoding");
+  if (!select) return;
+  encodingSelectorBound = true;
+  select.addEventListener("change", () => {
+    const tab = openTabs.find((item) => item.path === activePath);
+    if (!tab || tab.media || !tab.model) return;
+    tab.encoding = select.value || "utf-8";
+    tab.dirty = true;
+    updateTabUI();
+    setStatus("Encoding set to " + tab.encoding.toUpperCase() + " — save to convert this file.");
+  });
+}
+
 
 const MONACO_THEMES = [
   "vs-dark",
@@ -283,6 +300,7 @@ export function initEditor() {
     // chrome, caret effects, transitions and per-editor options.
     monacoSettings.applySettings(startupSettings);
     monacoReady = true;
+    bindEncodingSelector();
     requestMonacoOfflineWarm();
     try {
       const cl = await import("./custom-languages.js");
@@ -412,12 +430,14 @@ export async function openFile(path) {
   const file = await fs.readFile(path);
   if (!file) throw new Error("Cannot open file");
 
-  const kind = mediaKind(path, file.mime);
+  const bytes = file.content instanceof Uint8Array ? file.content : new Uint8Array(file.content || 0);
+  const detectedEncoding = detectTextEncoding(bytes, file.encoding);
   const mime = file.mime || "application/octet-stream";
+  const kind = mediaKind(path, mime) || (!isProbablyText(bytes) ? "binary" : null);
 
   if (kind) {
     // Binary media — never decode as text / never put in Monaco
-    const blob = new Blob([file.content], { type: mime });
+    const blob = new Blob([bytes], { type: mime });
     const blobUrl = URL.createObjectURL(blob);
     tab = {
       path,
@@ -425,8 +445,9 @@ export async function openFile(path) {
       media: true,
       kind,
       mime,
-      size: file.size || file.content.length,
+      size: file.size || bytes.byteLength,
       blobUrl,
+      hexPreview: kind === "binary" ? Array.from(bytes.subarray(0, 512), (b) => b.toString(16).padStart(2, "0")).join(" ").match(/.{1,47}/g)?.join("\n") || "" : "",
       dirty: false,
       viewState: null,
     };
@@ -438,7 +459,7 @@ export async function openFile(path) {
   }
 
   // Text files → Monaco
-  const text = file.text();
+  const text = decodeText(bytes, detectedEncoding.encoding);
   const lang = detectLanguage(path);
   const model = monaco.editor.createModel(text, lang);
   try {
@@ -448,7 +469,7 @@ export async function openFile(path) {
       monaco.editor.setModelLanguage(model, "plaintext");
     } catch (__) {}
   }
-  tab = { path, model, media: false, dirty: false, viewState: null, language: lang };
+  tab = { path, model, media: false, dirty: false, viewState: null, language: lang, encoding: detectedEncoding.encoding, bom: detectedEncoding.bom, mime, originalBytes: bytes.slice() };
   openTabs.push(tab);
   switchTo(path);
   updateTabUI();
@@ -477,24 +498,29 @@ function setEditingMode(on) {
   });
 }
 
+function escapeHtml(value) { return String(value).replace(/[&<>"\']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "\'": "&#39;" }[ch])); }
+
 function renderMediaTab(tab) {
   const name = tab.path.split("/").pop();
+  const safeName = escapeHtml(name);
   const size = tab.size ? `${(tab.size / 1024).toFixed(1)} KB` : "";
   const url = tab.blobUrl;
   let body = "";
   if (tab.kind === "image") {
-    body = `<img src="${url}" data-blob-url="${url}" alt="${name}" class="mv-image" />`;
+    body = `<img src="${url}" data-blob-url="${url}" alt="${safeName}" class="mv-image" />`;
   } else if (tab.kind === "audio") {
     body = `<audio src="${url}" data-blob-url="${url}" controls class="mv-audio"></audio>`;
   } else if (tab.kind === "video") {
     body = `<video src="${url}" data-blob-url="${url}" controls class="mv-video"></video>`;
   } else if (tab.kind === "pdf") {
-    body = `<iframe src="${url}" data-blob-url="${url}" class="mv-pdf" title="${name}"></iframe>`;
+    body = `<iframe src="${url}" data-blob-url="${url}" class="mv-pdf" title="${safeName}"></iframe>`;
+  } else if (tab.kind === "binary") {
+    body = `<div class="mv-binary"><p>This file is binary and is not safe to decode as source text.</p><pre>${escapeHtml(tab.hexPreview || "")}</pre></div>`;
   }
   showMediaView(`
     <div class="mv-wrap">
       <div class="mv-meta">
-        <strong>${name}</strong>
+        <strong>${safeName}</strong>
         <span>${tab.mime || tab.kind} · ${size}</span>
         <a class="btn small" href="${url}" target="_blank" rel="noopener">Open blob</a>
         <button type="button" class="btn small" id="mv-open-media-ed">Media editor</button>
@@ -536,6 +562,11 @@ function switchTo(path) {
   }
   updateTabUI();
   // Suggest run mode based on extension
+  const encodingSelect = document.getElementById("editor-encoding");
+  if (encodingSelect) {
+    encodingSelect.hidden = !!tab?.media;
+    if (!tab?.media) encodingSelect.value = tab?.encoding || "utf-8";
+  }
   const sel = document.getElementById("run-mode");
   if (sel && path) {
     const ext = path.split(".").pop()?.toLowerCase();
@@ -572,7 +603,9 @@ export async function saveActive() {
     return;
   }
   const content = tab.model.getValue();
-  await fs.writeFile(activePath, content);
+  const bytes = encodeText(content, tab.encoding || "utf-8", !!tab.bom);
+  await fs.writeFile(activePath, bytes, { mime: tab.mime || "text/plain", encoding: tab.encoding || "utf-8", bom: !!tab.bom });
+  tab.originalBytes = bytes.slice();
   tab.dirty = false;
   updateTabUI();
   setStatus(`Saved ${activePath}`);

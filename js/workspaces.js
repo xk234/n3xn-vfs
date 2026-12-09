@@ -618,7 +618,6 @@ const runtimeId = id + "@" + Date.now().toString(36) + "-" + Math.random().toStr
  * Only controlled same-origin N3XN clients receive these requests.
  */
 export function installWorkspaceVfsBridge() {
-export function installWorkspaceVfsBridge() {
   if (typeof window === "undefined") return;
   if (!window.__n3xnRuntimeMetricsBridgeInstalled) {
     window.__n3xnRuntimeMetricsBridgeInstalled = true;

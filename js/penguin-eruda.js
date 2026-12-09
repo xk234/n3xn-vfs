@@ -224,12 +224,30 @@ function installN3xnErudaEnhancements(win, doc) {
     }],
     ["Select all", () => selectConsole()],
     ["Copy all console text", () => copyText(consoleRoot.innerText || "")],
+    ["Save console text", () => {
+      const blob = new win.Blob([consoleRoot.innerText || ""], { type: "text/plain;charset=utf-8" });
+      const url = win.URL.createObjectURL(blob);
+      const anchor = doc.createElement("a");
+      anchor.href = url;
+      anchor.download = "n3xn-console.txt";
+      anchor.click();
+      win.setTimeout(() => win.URL.revokeObjectURL(url), 1500);
+    }],
     ["Clear console", () => clearConsole()],
     ["Copy element HTML", (target) => {
       const element = target?.closest?.("*");
       if (element && !menu?.contains(element)) copyText(element.outerHTML || "");
     }],
+    ["Copy element selector", (target) => {
+      const element = target?.closest?.("*");
+      if (!element || menu?.contains(element)) return;
+      const selector = element.id ? "#" + element.id :
+        element.localName + Array.from(element.classList || []).map((name) => "." + CSS.escape(name)).join("");
+      copyText(selector);
+    }],
     ["Open Elements", () => win.eruda.show("elements")],
+    ["Open Sources", () => win.eruda.show("sources")],
+    ["Open Network", () => win.eruda.show("network")],
     ["Copy page URL", () => copyText(win.location.href)],
     ["Reload page", () => win.location.reload()],
     ["Hide Eruda", () => win.eruda.hide()]

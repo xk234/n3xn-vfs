@@ -78,13 +78,40 @@ export async function getStandaloneScriptSource() {
 }
 
 const PENGUIN_ERUDA_SRC = new URL("./penguin-eruda.js", import.meta.url).href;
+const RUNTIME_MONITOR_SRC = new URL("./runtime-monitor.js", import.meta.url).href;
 
 // Eruda is a baseline runtime tool, not an opt-in n3xn DevTools preference.
 // Inject it into every generated HTML document, including user-created VFS files.
 function injectPenguinEruda(html) {
   let out = String(html || "");
   if (/data-penguin-eruda(?:\s|=|>)/i.test(out)) return out;
-  const tag = `<script src="${PENGUIN_ERUDA_SRC}" data-penguin-eruda="1"></script>\n`;
+  const runtimeId = String(meta.path || "standalone");
+  const agent = `<script data-n3xn-standalone-runtime="1">
+(() => {
+  const runtimeId = ${JSON.stringify(runtimeId)};
+  if (window.__n3xnStandaloneRuntimeAgent) return;
+  window.__n3xnStandaloneRuntimeAgent = true;
+  const events = [], connections = [];
+  let paused = false, fps = 0, frames = 0, start = performance.now(), last = 0;
+  const safe = (v,n=1000) => String(v == null ? "" : v).slice(0,n);
+  const push = (type,detail) => { events.push({time:Date.now(),type,detail}); if(events.length>80)events.shift(); };
+  const memory = () => { const m=performance.memory; return m?{usedJSHeapSize:m.usedJSHeapSize,totalJSHeapSize:m.totalJSHeapSize}:null; };
+  function tick(now){if(!paused){if(last&&now-last>100)push("spike",{kind:"frame",duration:Math.round(now-last)+"ms"});frames++;if(now-start>=1000){fps=Math.round(frames*1000/(now-start));frames=0;start=now;}last=now;}requestAnimationFrame(tick);}
+  requestAnimationFrame(tick);
+  function observe(type,fn){if(!window.PerformanceObserver)return;try{const o=new PerformanceObserver(list=>list.getEntries().forEach(e=>{try{fn(e);}catch(_){}}));o.observe({type,buffered:true});}catch(_){}}
+  observe("resource",e=>connections.push({time:Date.now(),url:safe(e.name,1200),initiator:safe(e.initiatorType,40),duration:Math.round(e.duration*10)/10,transferSize:e.transferSize||0,responseStatus:e.responseStatus||0}));
+  observe("longtask",e=>{if(e.duration>=50)push("spike",{kind:"long-task",duration:Math.round(e.duration)+"ms"});});
+  observe("long-animation-frame",e=>{if(e.duration>=50)push("spike",{kind:"long-animation-frame",duration:Math.round(e.duration)+"ms"});});
+  addEventListener("error",e=>push("error",{message:safe(e.message||"resource error",1000),file:safe(e.filename,1000),line:e.lineno||0}),true);
+  addEventListener("unhandledrejection",e=>push("unhandled-rejection",safe(e.reason&&(e.reason.stack||e.reason.message)||e.reason,1200)));
+  addEventListener("securitypolicyviolation",e=>push("csp",{directive:safe(e.violatedDirective,200),blockedURI:safe(e.blockedURI,1000)}));
+  function send(){if(paused)return;const target=window.parent&&window.parent!==window?window.parent:window.opener;if(!target)return;const metrics={snapshot:{at:Date.now(),fps,memory:memory(),resourceCount:performance.getEntriesByType("resource").length,url:safe(location.href,1200)},events:events.splice(0),connections:connections.splice(0,100)};try{target.postMessage({type:"N3XN_STANDALONE_METRICS",runtimeId,metrics},"*");}catch(_){}}
+  addEventListener("message",e=>{const d=e.data||{},p=e.ports&&e.ports[0];if(d.type!=="N3XN_RUNTIME_COMMAND"||!p)return;Promise.resolve().then(()=>{if(d.action==="pause"){paused=true;return{paused:true};}if(d.action==="resume"){paused=false;send();return{paused:false};}if(d.action==="snapshot")return{fps,memory:memory(),url:location.href};if(d.action==="mark"){performance.mark(safe(d.args&&d.args.name||"n3xn-marker",100));return{marked:true};}throw new Error("Unsupported command");}).then(result=>p.postMessage({result}),error=>p.postMessage({error:safe(error.message)})).finally(()=>p.close());});
+  setInterval(send,1000);
+})();
+</script>`;
+  const monitorTag = `<script src="${RUNTIME_MONITOR_SRC}" data-n3xn-runtime-host="1"></script>\n`;
+  const tag = monitorTag + `<script src="${PENGUIN_ERUDA_SRC}" data-penguin-eruda="1"></script>\n` + agent;
   if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tag + "</head>");
   else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, (match) => match + "\n" + tag);
   else out = tag + out;
@@ -92,7 +119,7 @@ function injectPenguinEruda(html) {
 }
 
 export function injectIntoHtml(html, meta = {}) {
-  const s = injectPenguinEruda(html);
+  const s = injectPenguinEruda(html, meta);
   let enableN3xnDevtools = false;
   try {
     enableN3xnDevtools = localStorage.getItem("n3xn_devtools_in_runners") === "1";

@@ -304,7 +304,7 @@ function createWorkspaceHandle(id, config) {
     }
   };
   const cache = {
-    async prefetch(urls) { assertApi("cache"); const list = Array.isArray(urls) ? urls : [urls]; return Promise.all(list.map(url => network.fetch(url).then(async response => ({ url: String(url), ok: response.ok, bytes: (await response.arrayBuffer()).byteLength })))); },
+    async prefetch(urls) { assertApi("cache"); const list = (Array.isArray(urls) ? urls : [urls]).map(value => new URL(String(value), location.href).href); return serviceWorker.action("cache.prefetch", { namespace: config.storage.namespace, urls: list }); },\n    async keys() { assertApi("cache"); return serviceWorker.action("cache.keys", { namespace: config.storage.namespace }); },
     async clear() { assertApi("cache"); return serviceWorker.action("cache.clear", { namespace: config.storage.namespace }); }
   };
   return Object.freeze({
@@ -387,39 +387,45 @@ export function installWorkspaceVfsBridge() {
     if (data.type !== "N3XN_WORKSPACE_READ" || !port) return;
     try {
       const id = cleanId(data.workspaceId);
-      let relative = normalizePath(data.path || "index.html");
-      if (!relative) relative = "index.html";
+      const relative = normalizePath(data.path || "index.html") || "index.html";
       const root = workspacePath(id);
       let target = root + "/" + relative;
-      if (fs.isDir(target)) target += "/index.html";
-      if (!fs.exists(target)) {
-        const config = await readWorkspaceConfig(id);
-        const fallback = normalizePath(config.project.entry || "index.html");
-        if (!relative || relative === "/") target = root + "/" + fallback;
+      const method = String(data.method || "GET").toUpperCase();
+      const config = await readWorkspaceConfig(id);
+      if (method === "PUT" || method === "POST") {
+        const parent = target.slice(0, target.lastIndexOf("/"));
+        if (parent && !fs.exists(parent)) await fs.mkdir(parent, { parents: true });
+        await fs.writeFile(target, new Uint8Array(data.body || new ArrayBuffer(0)), { mime: data.contentType || mimeForWorkspacePath(target) });
+        port.postMessage({ ok: true, status: 201, headers: { "Content-Type": "application/json" }, body: new TextEncoder().encode(JSON.stringify({ path: relative, saved: true })).buffer }, []);
+        return;
       }
+      if (method === "DELETE") {
+        if (!fs.exists(target)) { port.postMessage({ ok: false, status: 404, error: "Workspace file not found: " + relative }); return; }
+        await fs.removeRecursive(target);
+        port.postMessage({ ok: true, status: 204, headers: {}, body: null });
+        return;
+      }
+      if (fs.isDir(target)) target += "/index.html";
       if (!fs.isFile(target)) {
         port.postMessage({ ok: false, status: 404, error: "Workspace file not found: " + relative });
         return;
       }
       const file = await fs.readFile(target);
       let body;
-      let mime = file && file.type || mimeForWorkspacePath(target);
+      const mime = file && file.type || mimeForWorkspacePath(target);
       if (file instanceof Blob) body = await file.arrayBuffer();
       else if (file instanceof ArrayBuffer) body = file;
       else if (file instanceof Uint8Array) body = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
       else if (typeof file === "string") body = new TextEncoder().encode(file).buffer;
       else if (file && typeof file.arrayBuffer === "function") body = await file.arrayBuffer();
       else throw new Error("Unsupported VFS file payload.");
-      const config = await readWorkspaceConfig(id);
       const headers = { "Content-Type": mime || "application/octet-stream" };
       const overrides = config.network && config.network.response && config.network.response.headers || {};
       for (const [name, value] of Object.entries(overrides)) {
         if (!/^(host|content-length|connection|transfer-encoding|upgrade|sec-|proxy-)/i.test(name)) headers[name] = String(value);
       }
-      for (const name of config.network && config.network.response && config.network.response.removeHeaders || []) {
-        delete headers[name];
-      }
-      port.postMessage({ ok: true, status: 200, headers, body: data.method === "HEAD" ? null : body }, body ? [body] : []);
+      for (const name of config.network && config.network.response && config.network.response.removeHeaders || []) delete headers[name];
+      port.postMessage({ ok: true, status: 200, headers, body: method === "HEAD" ? null : body }, body ? [body] : []);
     } catch (error) {
       try { port.postMessage({ ok: false, status: 500, error: error.message || String(error) }); } catch (_) {}
     }

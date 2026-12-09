@@ -553,7 +553,7 @@ function renderNode(container, node, path, depth) {
     };
     item.oncontextmenu = async (e) => {
       e.preventDefault();
-      const action = prompt(`Actions for ${full}:\n1 = Rename\n2 = Delete\n3 = Download`, "2");
+      const action = await modal.choose({ title: "File actions", message: full, options: [{id:"rename",title:"Rename"},{id:"delete",title:"Delete"},{id:"download",title:"Download"}] });
       if (action === "delete") {
         if (await modal.confirm(`Delete ${full}?`, { title: "Delete item", danger: true, okText: "Delete" })) {
           fs.removeRecursive(full).then(() => refreshTree());
@@ -772,7 +772,7 @@ document.getElementById("zip-input").onchange = async (e) => {
 // Chromebook / Downloads folder import via File System Access API
 document.getElementById("btn-import-downloads").onclick = async () => {
   if (!window.showDirectoryPicker) {
-    alert("File System Access API not supported in this browser.\nUse the regular Folder import instead (works on Chromebook too).");
+    await modal.alert("File System Access API not supported in this browser.\\nUse the regular Folder import instead (works on Chromebook too).", { title: "Folder picker unavailable" });
     document.getElementById("folder-input").click();
     return;
   }

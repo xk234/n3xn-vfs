@@ -224,11 +224,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
         const task=uploadBlob(owner,repo,token,path,data).then(sha=>{
           entries.push({path,mode:"100644",type:"blob",sha});
           completed++;
-          progress(completed/Math.max(total,1)*88);
+          progress(completed/1467*88);
           status("Uploading Monaco 0.52.0 files… "+completed+" uploaded; "+total+" discovered; "+seen+" archive entries scanned.\nCurrent: "+path);
         });
         pending.push(task);
-        if(pending.length>=3)await flushOne();
+        if(pending.length>=2)await flushOne();
       }
       await Promise.all(pending);
       if(!packageInfo || packageInfo.name!=="monaco-editor" || packageInfo.version!=="0.52.0"){
@@ -237,7 +237,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       const required=["monaco/vs/loader.js","monaco/vs/editor/editor.main.js","monaco/dev/vs/editor/editor.main.js","monaco/esm/vs/editor/editor.main.js"];
       const got=new Set(entries.map(e=>e.path));
       for(const path of required)if(!got.has(path))throw new Error("Archive is missing required distribution file: "+path);
-      if(entries.length!==1467)status("Package validated. Found "+entries.length+" mapped files (archive entries: "+seen+"). Continuing…");
+      if(entries.length!==1467)throw new Error("Expected all 1,467 Monaco 0.52.0 package files, but mapped "+entries.length+" (archive entries: "+seen+"). No branch commit was made.");
       if(languageManifest.length<80)throw new Error("Could not build the complete built-in language registry from the ESM contributions (found "+languageManifest.length+"). No branch commit was made.");
       const packageFileCount=entries.length;
       const manifestBytes=new TextEncoder().encode(JSON.stringify({version:packageInfo.version,languages:languageManifest}));

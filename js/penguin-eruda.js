@@ -133,9 +133,9 @@ function installN3xnErudaEnhancements(win, doc) {
 
   // Load n3xn's theme into Eruda's shadow tree so it remains isolated from
   // the inspected page's CSS and works in injected blob/srcdoc documents.
+  const erudaRoot = win.eruda._$el?.get?.(0);
+  const styleRoot = erudaRoot?.shadowRoot || erudaRoot;
   try {
-    const erudaRoot = win.eruda._$el?.get?.(0);
-    const styleRoot = erudaRoot?.shadowRoot || erudaRoot;
     if (styleRoot && !styleRoot.querySelector("[data-n3xn-eruda-theme]")) {
       const link = doc.createElement("link");
       link.rel = "stylesheet";
@@ -257,7 +257,7 @@ function installN3xnErudaEnhancements(win, doc) {
       });
       menu.appendChild(item);
     }
-    doc.body.appendChild(menu);
+    (styleRoot || doc.body).appendChild(menu);
   }, true);
 
   doc.addEventListener("pointerdown", (event) => {

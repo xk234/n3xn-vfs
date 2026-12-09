@@ -375,10 +375,11 @@ function createWorkspaceHandle(id, config) {
       if (!mayRun) return { cancelled: true };
       const routeRoot = new URL("/__n3xn__/workspace/" + encodeURIComponent(id) + "/", location.origin).href;
       const virtualUrl = routeRoot + entry.split("/").map(encodeURIComponent).join("/");
-      const openTarget = options.target || config.runtime.launch.target || "_blank";
-      const opened = options.window || window.open("about:blank", openTarget);
-      if (!opened) throw new Error("The browser blocked the workspace window. Allow pop-ups and launch again.");
-      report("runtime.window.available",{opener:!!opened.opener,target:openTarget,sameOrigin:(()=>{try{return opened.location.origin===location.origin;}catch(_){return false;}})()});
+      const embeddedFrame = options.frame && options.frame.tagName === "IFRAME" ? options.frame : null;
+      const openTarget = embeddedFrame ? "same-tab-iframe" : (options.target || config.runtime.launch.target || "_blank");
+      const opened = embeddedFrame ? embeddedFrame.contentWindow : (options.window || window.open("about:blank", openTarget));
+      if (!opened) throw new Error("The browser could not create the workspace runtime target.");
+      report("runtime.window.available",{sameTab:!!embeddedFrame,embeddedFrame:!!embeddedFrame,opener:!!opened.opener,target:openTarget,sameOrigin:(()=>{try{return opened.location.origin===location.origin;}catch(_){return false;}})()});
       const runtimeId = id + "@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
       workspaceWindows.set(opened, { id, runtimeId, config: clone(config) });
       workspaceRuntimeTargets.set(runtimeId, opened);
@@ -606,33 +607,41 @@ const runtimeAgent = `<script src="${new URL("./runtime-agent.js", import.meta.u
         return { mode, url: blobUrl, baseUrl: routeRoot, window: opened };
       }
       if (mode === "srcdoc") {
-        opened.document.open();
-        opened.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>N3XN srcdoc host</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}</style><script src="${new URL("./workspace-relay.js", import.meta.url).href}"></script></head><body></body></html>`);
-        opened.document.close();
-        const frame = opened.document.createElement("iframe");
-        frame.title = config.app.name || "N3XN workspace";
         const iframeConfig = config.runtime.iframe || {};
         const isolation = config.security && config.security.isolation && config.security.isolation.level;
+        const frame = embeddedFrame || opened.document.createElement("iframe");
+        frame.title = config.app.name || "N3XN workspace";
         if (isolation === "sandboxed-opaque") {
           const requested = Array.isArray(iframeConfig.sandbox) ? iframeConfig.sandbox : [];
           const safeTokens = requested.filter(token => token !== "allow-same-origin");
           if (!safeTokens.includes("allow-scripts")) safeTokens.push("allow-scripts");
           frame.setAttribute("sandbox", safeTokens.join(" "));
-        } else if (Array.isArray(iframeConfig.sandbox) && iframeConfig.sandbox.length) frame.setAttribute("sandbox", iframeConfig.sandbox.join(" "));
+        } else if (Array.isArray(iframeConfig.sandbox) && iframeConfig.sandbox.length) {
+          frame.setAttribute("sandbox", iframeConfig.sandbox.join(" "));
+        }
         if (Array.isArray(iframeConfig.allow) && iframeConfig.allow.length) frame.setAttribute("allow", iframeConfig.allow.join("; "));
-        frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
-        frame.addEventListener("load",()=>report("runtime.iframe.load",{srcdoc:true,sandbox:frame.getAttribute("sandbox")||"none"}));
+        frame.style.cssText = embeddedFrame
+          ? "position:absolute;inset:0;width:100%;height:100%;border:0"
+          : "position:fixed;inset:0;width:100%;height:100%;border:0";
+        frame.addEventListener("load",()=>report("runtime.iframe.load",{srcdoc:true,sameTab:!!embeddedFrame,sandbox:frame.getAttribute("sandbox")||"none"}),{once:true});
         frame.addEventListener("error",event=>report("runtime.iframe.error",{message:event.message||"iframe load error"},"error"));
+        if (!embeddedFrame) {
+          opened.document.open();
+          opened.document.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>N3XN srcdoc host</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}</style><script src=\"" + new URL("./workspace-relay.js", import.meta.url).href + "\"></script></head><body></body></html>");
+          opened.document.close();
+          opened.document.documentElement.style.cssText = "margin:0;width:100%;height:100%;overflow:hidden";
+          opened.document.body.style.cssText = "margin:0;width:100%;height:100%";
+          opened.document.body.appendChild(frame);
+        }
         frame.srcdoc = html;
-        opened.document.documentElement.style.cssText = "margin:0;width:100%;height:100%;overflow:hidden";
-        opened.document.body.style.cssText = "margin:0;width:100%;height:100%";
-        opened.document.body.appendChild(frame);
-        report("runtime.iframe.created",{sandbox:frame.getAttribute("sandbox")||"none",allow:frame.getAttribute("allow")||"",srcdocCharacters:html.length});
-        // srcdoc relays messages through the outer popup, so authorize that
-        // same WindowProxy (already registered above), not the inner frame.
-        workspaceRuntimeTargets.set(runtimeId, opened);
-        report("runtime.launch.complete",{mode,url:"about:blank (srcdoc)",routeRoot,runtimeId});
-        return { mode, url: "about:blank (srcdoc)", baseUrl: routeRoot, window: opened, frame };
+        // In same-tab mode the srcdoc frame posts directly to its parent N3XN
+        // document. Authorize that exact WindowProxy; no popup relay is needed.
+        const runtimeWindow = frame.contentWindow;
+        workspaceWindows.set(runtimeWindow, { id, runtimeId, config: clone(config) });
+        workspaceRuntimeTargets.set(runtimeId, runtimeWindow);
+        report("runtime.iframe.created",{sandbox:frame.getAttribute("sandbox")||"none",allow:frame.getAttribute("allow")||"",srcdocCharacters:html.length,sameTab:!!embeddedFrame,bridgeTarget:"iframe.contentWindow"});
+        report("runtime.launch.complete",{mode,url:"same-tab iframe (srcdoc)",routeRoot,runtimeId});
+        return { mode, url: "same-tab iframe (srcdoc)", baseUrl: routeRoot, window: runtimeWindow, frame };
       }
       opened.document.open();
       opened.document.write(html);

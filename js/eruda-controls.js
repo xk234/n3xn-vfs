@@ -94,10 +94,13 @@
     try { drag.button.releasePointerCapture(event.pointerId); } catch (_) {}
     if (!drag.moved && !cancelled) {
       try {
-        window.eruda && window.eruda.show();
-        window.__n3xnErudaVisible = true;
+        if (!window.eruda || window.eruda._isInit !== true) throw new Error("Eruda is not initialized yet.");
+        // The entry button must toggle, not always call show(); otherwise it
+        // can open Eruda but can never close it again.
+        window.eruda.toggle();
+        window.__n3xnErudaVisible = !!window.eruda._isShow;
       } catch (error) {
-        console.error("[n3xn Eruda] Entry button could not open DevTools:", error);
+        console.error("[n3xn Eruda] Entry button toggle failed:", error);
       }
     } else if (drag.moved) {
       const rect = drag.button.getBoundingClientRect();

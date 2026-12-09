@@ -106,8 +106,8 @@ function injectPenguinEruda(html, meta = {}) {
     out = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + out + '</body></html>';
   }
   const runtimeId = String(meta.path || "standalone") + "@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
-  const devtoolsTag = `<script src="${RUNTIME_DEVTOOLS_SRC}" data-n3xn-runtime-devtools="1"></script>\\n`;
-  const agentTag = `<script src="${RUNTIME_AGENT_SRC}" data-n3xn-runtime-agent="1" data-runtime-id="${encodeURIComponent(runtimeId)}"></script>\\n`;
+  const devtoolsTag = `<script src="${RUNTIME_DEVTOOLS_SRC}" data-n3xn-runtime-devtools="1"></script>\n`;
+  const agentTag = `<script src="${RUNTIME_AGENT_SRC}" data-n3xn-runtime-agent="1" data-runtime-id="${encodeURIComponent(runtimeId)}"></script>\n`;
   const tag = devtoolsTag + agentTag;
   if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tag + "</head>");
   else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, (match) => match + "\n" + tag);

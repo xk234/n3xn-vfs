@@ -4,11 +4,15 @@
   if (window.__n3xnJSPaintErudaBoot) return;
   window.__n3xnJSPaintErudaBoot = true;
 
+  const pending = [];
   const report = (level, ...args) => {
     try {
-      const tool = window.eruda?.get?.("console");
+      const tool = window.eruda?._isInit === true ? window.eruda.get?.("console") : null;
       if (tool && typeof tool[level] === "function") tool[level](...args);
-      else (console[level] || console.log).apply(console, ["[XK Paint]", ...args]);
+      else {
+        pending.push({ level, args });
+        (console[level] || console.log).apply(console, ["[XK Paint]", ...args]);
+      }
     } catch (_) {}
   };
 
@@ -66,6 +70,10 @@
         styleRoot.appendChild(link);
       }
       window.__n3xnJSPaintErudaReady = true;
+      const consoleTool = window.eruda.get?.("console");
+      for (const entry of pending.splice(0)) {
+        try { (consoleTool?.[entry.level] || consoleTool?.log)?.apply(consoleTool, entry.args); } catch (_) {}
+      }
       report("info", "XK Paint DevTools ready · n3xn CRT theme");
       // Keep the panel closed initially; Eruda's floating entry button opens it.
     } catch (error) {

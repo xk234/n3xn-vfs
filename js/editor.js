@@ -43,6 +43,94 @@ const N3XN_THEME = {
   },
 };
 
+let monacoBasicLanguageManifestPromise = null;
+const monacoBasicLanguageModules = new Map();
+
+async function loadMonacoBasicLanguage(meta) {
+  let modulePromise = monacoBasicLanguageModules.get(meta.module);
+  if (!modulePromise) {
+    modulePromise = new Promise((resolve, reject) => {
+      if (typeof window.require !== "function") {
+        reject(new Error("Monaco AMD loader is unavailable"));
+        return;
+      }
+      window.require(
+        ["vs/basic-languages/" + meta.module + "/" + meta.module],
+        resolve,
+        reject
+      );
+    });
+    monacoBasicLanguageModules.set(meta.module, modulePromise);
+    modulePromise.catch(() => monacoBasicLanguageModules.delete(meta.module));
+  }
+  const definition = await modulePromise;
+  if (definition?.language) {
+    window.monaco.languages.setMonarchTokensProvider(meta.id, definition.language);
+  }
+  if (definition?.conf) {
+    window.monaco.languages.setLanguageConfiguration(meta.id, definition.conf);
+  }
+}
+
+async function installMonacoBasicLanguages() {
+  if (monacoBasicLanguageManifestPromise) return monacoBasicLanguageManifestPromise;
+  monacoBasicLanguageManifestPromise = (async () => {
+    const response = await fetch("/monaco/languages.json", { cache: "force-cache" });
+    if (!response.ok) throw new Error("Language registry HTTP " + response.status);
+    const manifest = await response.json();
+    if (manifest.version !== "0.52.0" || !Array.isArray(manifest.languages)) {
+      throw new Error("Unsupported Monaco language registry");
+    }
+
+    const byExtension = new Map();
+    const byFilename = new Map();
+    for (const meta of manifest.languages) {
+      try {
+        window.monaco.languages.register({
+          id: meta.id,
+          extensions: meta.extensions || [],
+          aliases: meta.aliases || [],
+          mimetypes: meta.mimetypes || [],
+        });
+      } catch (_) {
+        // editor.main already registers some core language IDs.
+      }
+
+      for (const extension of meta.extensions || []) {
+        const key = String(extension).replace(/^\./, "").toLowerCase();
+        if (key && !byExtension.has(key)) byExtension.set(key, meta.id);
+      }
+      for (const filename of meta.filenames || []) {
+        const key = String(filename).toLowerCase();
+        if (key && !byFilename.has(key)) byFilename.set(key, meta.id);
+      }
+
+      if (typeof window.monaco.languages.onLanguage === "function") {
+        window.monaco.languages.onLanguage(meta.id, () => {
+          loadMonacoBasicLanguage(meta).catch((error) => {
+            console.warn("[n3xn Monaco] Language module failed:", meta.id, error);
+          });
+        });
+      }
+    }
+
+    window.__n3xnResolveBuiltinLanguage = (path) => {
+      const base = String(path || "").split("/").pop().toLowerCase();
+      if (byFilename.has(base)) return byFilename.get(base);
+      const dot = base.lastIndexOf(".");
+      if (dot < 0) return null;
+      return byExtension.get(base.slice(dot + 1)) || null;
+    };
+    console.info("[n3xn Monaco] Registered " + manifest.languages.length + " built-in language IDs");
+    return manifest.languages.length;
+  })().catch((error) => {
+    monacoBasicLanguageManifestPromise = null;
+    console.warn("[n3xn Monaco] Full language registry unavailable:", error);
+    return 0;
+  });
+  return monacoBasicLanguageManifestPromise;
+}
+
 export function initEditor() {
   if (editor && monacoReady) return Promise.resolve(editor);
   if (monacoLoading) return monacoLoading;
@@ -97,7 +185,7 @@ export function initEditor() {
       });
     }
 
-    // Load Monaco Settings BEFORE editor creation. This removes the first-paint
+    // Register Monaco 0.52 built-in language IDs; tokenizers load lazily on first use.\n    await installMonacoBasicLanguages();\n\n    // Load Monaco Settings BEFORE editor creation. This removes the first-paint
     // mismatch where the editor briefly used n3xn-dark and Settings replaced it later.
     const monacoSettings = await import("./monaco-settings.js");
     monacoSettings.defineExtraThemes();
@@ -511,7 +599,7 @@ function detectLanguage(path) {
   // built-in nmath/nexc before plaintext fallback (custom loader also registers these)
   if (lower.endsWith(".nmath")) return "nmath";
   if (lower.endsWith(".nexc")) return "nexc";
-  const ext = lower.includes(".") ? lower.split(".").pop() : "";
+  try {\n    const builtin = window.__n3xnResolveBuiltinLanguage?.(path);\n    if (builtin) return builtin;\n  } catch (_) {}\n    const ext = lower.includes(".") ? lower.split(".").pop() : "";
   const map = {
     js: "javascript",
     mjs: "javascript",

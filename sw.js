@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.22-beta — faster activation + resilient Monaco CDN */
-const SHELL = "n3xn-shell-v4-0-22";
+/* n3xn VFS SW v4.0.23-beta — faster activation + resilient Monaco CDN */
+const SHELL = "n3xn-shell-v4-0-23";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v3";
@@ -31,6 +31,7 @@ const PY_PREFIX = "/__pyodide__/";
 const CDN_PREFIX = "/__cdn__/";
 const CDN = "https://cdn.jsdelivr.net/";
 const JSZIP_BUNDLE_URL = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+const JQUERY_BUNDLE_URL = "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js";
 
 // Relay service-worker diagnostics into each controlled page so Eruda can display them.
 (function installN3xnSwLogRelay() {
@@ -226,7 +227,7 @@ self.addEventListener("install", (event) => {
       const cache = await caches.open(SHELL);
       await Promise.all(SHELL_URLS.map((u) => cache.add(u).catch(() => null)));
       // Keep installation lean: do not block activation on optional heavy packs.
-      await Promise.all([warmMonaco(), warmEruda(), warmJsZip()]);
+      await Promise.all([warmMonaco(), warmEruda(), warmJsZip(), warmJQuery()]);
       await self.skipWaiting();
     })()
   );
@@ -545,6 +546,26 @@ async function warmEruda() {
   return complete;
 }
 
+async function warmJQuery() {
+  const cache = await caches.open(CDN_CACHE);
+  if (await cache.match(JQUERY_BUNDLE_URL)) return true;
+  try {
+    const response = await fetch(JQUERY_BUNDLE_URL, {mode:"cors",credentials:"omit",cache:"reload"});
+    const type = (response.headers.get("content-type") || "").toLowerCase();
+    if (!response.ok || type.includes("text/html")) throw new Error("jQuery CDN returned HTTP/HTML response");
+    const source = await response.arrayBuffer();
+    if (source.byteLength < 20000) throw new Error("jQuery bundle was incomplete");
+    await cache.put(JQUERY_BUNDLE_URL, new Response(source, {
+      status:200,
+      headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"public, max-age=31536000, immutable"}
+    }));
+    return true;
+  } catch (error) {
+    console.warn("[n3xn sw] jQuery offline warm failed:", error);
+    return false;
+  }
+}
+
 async function warmJsZip() {
   const cache = await caches.open(CDN_CACHE);
   if (await cache.match(JSZIP_BUNDLE_URL)) return true;
@@ -838,6 +859,11 @@ self.addEventListener("fetch", (event) => {
   }
 
   // JSZip remains separately managed; Eruda is served only from /eruda/.
+  if (url.href === JQUERY_BUNDLE_URL) {
+    event.respondWith(cacheThenNetwork(CDN_CACHE, req, url, true));
+    return;
+  }
+
   if (url.href === JSZIP_BUNDLE_URL) {
     event.respondWith(cacheThenNetwork(CDN_CACHE, req, url, true));
     return;

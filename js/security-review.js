@@ -94,6 +94,30 @@ export function reviewFiles(files,options={}){return showReview(scanFiles(files)
 export function reviewSource(source,path,options={}){return reviewFiles([{path,content:source}],options);}
 export async function reviewWorkspace(root,options={}){return reviewFiles(await collectWorkspaceFiles(root,options),options);}
 
+export async function reviewVfsFile(path, source, options = {}) {
+  const files = [{ path, content: String(source ?? "") }];
+  const base = String(path).slice(0, String(path).lastIndexOf("/") + 1);
+  const refs = [...String(source ?? "").matchAll(/(?:src|href)\\s*=\\s*["']([^"']+)["']/ig)]
+    .map(match => match[1]).filter(value => value && !/^(?:[a-z]+:|\\/\\/|#|data:|blob:|javascript:)/i.test(value));
+  const seen = new Set([path]);
+  for (const ref of refs.slice(0, 80)) {
+    const clean = ref.split(/[?#]/)[0];
+    if (!clean) continue;
+    const parts = (clean.startsWith("/") ? clean : base + clean).replace(/\\\\/g,"/").split("/");
+    const normalized = [];
+    for (const part of parts) {
+      if (!part || part === ".") continue;
+      if (part === "..") normalized.pop(); else normalized.push(part);
+    }
+    const candidate = "/" + normalized.join("/");
+    if (seen.has(candidate) || !TEXT_EXT.test(candidate) || !fs.exists(candidate)) continue;
+    seen.add(candidate);
+    try { files.push({ path: candidate, content: await readVfsText(candidate) }); } catch (_) {}
+  }
+  return reviewFiles(files, options);
+}
+
+
 function showReview(report,options={}){
   if(isGeneralWarningDismissed()&&report.findings.length===0&&!options.force)return Promise.resolve(true);
   return new Promise(resolve=>{
@@ -114,6 +138,7 @@ function showReview(report,options={}){
       "VFS encryption protects stored data at rest; it cannot make actively running code or a compromised shell completely safe."
     ].forEach(value=>risks.append(el("li","",value)));
     const high=report.findings.some(f=>f.severity==="high"),medium=report.findings.some(f=>f.severity==="medium");
+    if(options.notice)panel.append(el("p","n3xn-security-notice",options.notice));
     const summary=el("div","n3xn-security-summary",report.findings.length?report.findings.length+" potential indicator(s) found across "+report.scannedFiles+" scanned file(s).":"No known indicators found in scanned text. This does NOT mean the code is safe.");
     summary.dataset.level=high?"high":medium?"medium":"info";
     const results=el("div","n3xn-security-findings");

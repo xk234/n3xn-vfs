@@ -167,3 +167,21 @@ label {
 .hidden {
   display: none !important;
 }
+
+
+/* Unified n3xn text selection — browser text, inputs, terminal and editor hosts. */
+::selection {
+  color: #fff;
+  background: rgba(255, 51, 79, .42);
+  text-shadow: none;
+}
+::-moz-selection {
+  color: #fff;
+  background: rgba(255, 51, 79, .42);
+}
+input::selection, textarea::selection, [contenteditable="true"]::selection {
+  background: rgba(255, 51, 79, .5);
+}
+:focus-visible {
+  outline-color: rgba(255, 51, 79, .78);
+}

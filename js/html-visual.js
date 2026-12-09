@@ -5,6 +5,7 @@
  */
 
 import * as fs from "./fs.js";
+import * as modal from "./modal.js";
 
 let panel = null;
 let currentPath = null;
@@ -23,11 +24,11 @@ export function openHtmlVisual(filePath) {
     showPanelEl(panel);
     load(currentPath).catch((e) => {
       console.error(e);
-      alert("HTML Visual Studio load error: " + e.message);
+      void modal.alert("HTML Visual Studio load error: " + e.message, { title: "HTML Visual Studio error" });
     });
   } catch (e) {
     console.error(e);
-    alert("HTML Visual Studio error: " + e.message);
+    void modal.alert("HTML Visual Studio error: " + e.message, { title: "HTML Visual Studio error" });
   }
 }
 
@@ -226,7 +227,7 @@ function bindGlobalEvents() {
 
   // Element Insertion Listeners
   panel.querySelectorAll("[data-tag]").forEach((btn) => {
-    btn.onclick = () => insertTag(btn.dataset.tag);
+    btn.onclick = async () => insertTag(btn.dataset.tag);
   });
 
   panel.querySelectorAll("[data-preset]").forEach((btn) => {
@@ -555,18 +556,24 @@ function renderTree() {
    ELEMENT & PRESET INSERTION
    ========================================================================== */
 
-function insertTag(tag) {
+async function insertTag(tag) {
   if (!docRoot) return;
   const parent = selectedEl && selectedEl !== docRoot.body ? selectedEl.parentElement : docRoot.body;
   const el = docRoot.createElement(tag);
 
   if (tag === "img") {
-    el.src = prompt("Image URL or path:", "https://via.placeholder.com/300x200") || "";
+    const imageUrl = await modal.prompt("Enter an image URL or relative path:", "https://via.placeholder.com/300x200", { title: "Insert image", maxLength: 4096 });
+    if (!imageUrl) return;
+    if (!/^(?:https?:\\/\\/|blob:|data:image\\/(?:png|jpeg|gif|webp|avif);base64,|\\/(?!\\/)|\\.{1,2}\\/)/i.test(imageUrl.trim())) { await modal.alert("That image URL scheme is not allowed.", { title: "Invalid image URL" }); return; }
+    el.src = imageUrl.trim();
     el.alt = "Image";
     el.style.maxWidth = "100%";
   } else if (tag === "a") {
-    el.href = prompt("Link destination:", "#") || "#";
-    el.textContent = prompt("Link Text:", "Click Here") || "Click Here";
+    const destination = await modal.prompt("Enter a link destination:", "#", { title: "Link destination", maxLength: 4096 });
+    if (destination === null) return;
+    if (!/^(?:https?:\\/\\/|mailto:|tel:|#|\\/(?!\\/)|\\.{1,2}\\/)/i.test(destination.trim())) { await modal.alert("Only HTTP(S), mail, telephone, and relative links are allowed.", { title: "Invalid link" }); return; }
+    el.href = destination.trim();
+    el.textContent = (await modal.prompt("Enter link text:", "Click Here", { title: "Link text", maxLength: 500 })) || "Click Here";
     el.style.color = "#00f3ff";
   } else if (tag === "button") {
     el.textContent = "Button";
@@ -700,7 +707,7 @@ async function applyToFile() {
   }
   if (window.refreshTree) window.refreshTree();
 
-  alert("Saved HTML file to " + currentPath);
+  await modal.alert("Saved HTML file to " + currentPath, { title: "HTML saved" });
 }
 
 /* ==========================================================================

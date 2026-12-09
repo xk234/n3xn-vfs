@@ -91,9 +91,10 @@ async function probeCurrentTunnel(ms = 8000) {
   }), "Wisp end-to-end probe", ms + 500);
 }
 export function getWispPool() { return BUILTIN_WISPS.slice(); }
-export async function selectWorkingWisp(preferred = null, { exclude = [] } = {}) {
+export async function selectWorkingWisp(preferred = null, { exclude = [], strict = false } = {}) {
   const now = Date.now();
-  const all = [...new Set([preferred, ...BUILTIN_WISPS].filter(Boolean))].filter(url => {
+  const candidates = strict ? [preferred] : [preferred, ...BUILTIN_WISPS];
+  const all = [...new Set(candidates.filter(Boolean))].filter(url => {
     if (exclude.includes(url)) return false;
     const cooldown = wispCooldowns.get(url) || 0;
     const failedAt = wispHealth[url]?.failedAt || 0;

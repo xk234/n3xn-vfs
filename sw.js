@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.27-beta — shell-context Monaco loader + jQuery URL routing */
-const SHELL = "n3xn-shell-v4-0-27";
+/* n3xn VFS SW v4.0.28-beta — WorkSpaces VFS virtual-origin routing */
+const SHELL = "n3xn-shell-v4-0-28";
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v3";
@@ -153,7 +153,7 @@ const SHELL_URLS = [
   "./js/performance.js",
   "./js/python.js",
   "./js/react-runner.js",
-  "./js/runner.js",
+  "./js/runner.js",\n  "./js/workspaces.js",
   "./js/storage-backends.js",
   "./js/terminal.js",
   "./js/vfs-picker.js",

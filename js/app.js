@@ -12,11 +12,14 @@ import * as media from "./media-editor.js";
 import * as htmlVisual from "./html-visual.js";
 import * as eruda from "./eruda.js";
 import * as offlineProxy from "./offline-proxy.js";
+import { installWorkspaceGlobal } from "./workspaces.js";
 import { loadSavedAppTheme } from "./themes-catalog.js";
 
 // Apply the saved shell theme before any app screen or editor is initialized.
 loadSavedAppTheme();
 window.n3xnOfflineProxy = offlineProxy;
+// Expose the VFS-backed WorkSpaces manager and app API to the shell.
+installWorkspaceGlobal();
 
 // Optional modules — dynamic so a missing/CDN MIME failure cannot blank the auth UI
 async function loadMonacoSettings() {

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.72-beta — per-tab Eruda bootstrap and YukiOS-style tabs */
-const SHELL = "n3xn-shell-v4-0-72";
+/* n3xn VFS SW v4.0.73-beta — per-tab Eruda bootstrap and YukiOS-style tabs */
+const SHELL = "n3xn-shell-v4-0-73";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -20,30 +20,98 @@ const SCRAMJET_CACHE = "n3xn-scramjet-offline-v2";
 const SCRAMJET_PREFIX = new URL("./scramjet/proxy/", self.location.href).pathname;
 const SCRAMJET_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 let scramjetActiveWisp = null;
-function unshuffleScramjetRoute(value) {
-  const raw = String(value || "");
-  if (!raw.startsWith("~n1")) return raw;
-  const shuffled = raw.slice(3);
-  let base64 = "";
-  for (let i = 0; i < shuffled.length; i++) {
-    const value = SCRAMJET_ROUTE_ALPHABET.indexOf(shuffled[i]);
-    if (value < 0) throw new Error("Invalid shuffled Scramjet route payload");
-    const shift = i * 17 + 29;
-    base64 += SCRAMJET_ROUTE_ALPHABET[(((value - shift) * 13) % 64 + 64) % 64];
-  }
-  base64 = base64.replace(/-/g, "+").replace(/_/g, "/");
-  base64 += "=".repeat((4 - (base64.length % 4)) % 4);
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
+
+function n3xnCodecRandom(seed) {
+  let state = seed >>> 0;
+  return function() {
+    state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
+    return state >>> 0;
+  };
+}
+function n3xnCodecBytesToB64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function n3xnCodecB64ToBytes(value) {
+  let base64 = String(value).replace(/-/g, "+").replace(/_/g, "/");
+  base64 += "=".repeat((4 - base64.length % 4) % 4);
+  const binary = atob(base64), bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
+  return bytes;
+}
+function n3xnCodecChecksum(bytes) {
+  let hash = 0x811c9dc5;
+  for (const byte of bytes) { hash ^= byte; hash = Math.imul(hash, 0x01000193) >>> 0; }
+  return hash.toString(16).padStart(8, "0");
+}
+function n3xnCodecTransform(chars, nonce, reverse = false) {
+  const multipliers = [5, 13, 17, 29], inverses = [13, 5, 49, 53];
+  if (!reverse) {
+    for (let round = 0; round < 4; round++) {
+      for (let i = 0; i < chars.length; i++) {
+        const shift = (((nonce >>> ((round * 5) % 24)) & 63) + Math.imul(i, 17 + round * 6) + round * 29) & 63;
+        chars[i] = (chars[i] * multipliers[round] + shift) & 63;
+      }
+    }
+  } else {
+    for (let round = 3; round >= 0; round--) {
+      for (let i = 0; i < chars.length; i++) {
+        const shift = (((nonce >>> ((round * 5) % 24)) & 63) + Math.imul(i, 17 + round * 6) + round * 29) & 63;
+        chars[i] = (Math.imul((chars[i] - shift + 64) & 63, inverses[round])) & 63;
+      }
+    }
+  }
+}
+function n3xnCodecShuffle(chars, nonce, reverse = false) {
+  const random = n3xnCodecRandom((nonce ^ 0x9e3779b9) >>> 0);
+  const swaps = [];
+  for (let i = chars.length - 1; i > 0; i--) swaps.push([i, random() % (i + 1)]);
+  if (!reverse) {
+    for (const [i, j] of swaps) [chars[i], chars[j]] = [chars[j], chars[i]];
+  } else {
+    for (let k = swaps.length - 1; k >= 0; k--) {
+      const [i, j] = swaps[k]; [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+  }
+}
+function n3xnCodecXor(bytes, nonce) {
+  let state = (nonce ^ 0xa5c31e27) >>> 0;
+  for (let i = 0; i < bytes.length; i++) {
+    state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
+    bytes[i] ^= state & 255;
+  }
+  return bytes;
+}
+function unshuffleRoutePayload(value) {
+  const raw = String(value || "");
+  if (raw.startsWith("~n1")) {
+    const shuffled = raw.slice(3);
+    let base64 = "";
+    for (let i = 0; i < shuffled.length; i++) {
+      const value = SCRAMJET_ROUTE_ALPHABET.indexOf(shuffled[i]);
+      if (value < 0) throw new Error("Invalid legacy shuffled Scramjet route");
+      base64 += SCRAMJET_ROUTE_ALPHABET[(((value - (i * 17 + 29)) * 13) % 64 + 64) % 64];
+    }
+    return new TextDecoder().decode(n3xnCodecB64ToBytes(base64));
+  }
+  const match = /^~n2\.([0-9a-f]{8})\.([A-Za-z0-9_-]*)\.([0-9a-f]{8})$/i.exec(raw);
+  if (!match) throw new Error("Unknown or malformed n3xn shuffled route");
+  const nonce = parseInt(match[1], 16) >>> 0;
+  const chars = Array.from(match[2], ch => SCRAMJET_ROUTE_ALPHABET.indexOf(ch));
+  if (chars.some(index => index < 0)) throw new Error("Invalid shuffled route alphabet");
+  n3xnCodecTransform(chars, nonce, true);
+  n3xnCodecShuffle(chars, nonce, true);
+  const bytes = n3xnCodecXor(n3xnCodecB64ToBytes(chars.map(index => SCRAMJET_ROUTE_ALPHABET[index]).join("")), nonce);
+  if (n3xnCodecChecksum(bytes) !== match[3].toLowerCase()) throw new Error("Shuffled route integrity check failed");
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 function scramjetRouteEvent(event) {
   const request = event.request;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCRAMJET_PREFIX)) return event;
   const payload = url.pathname.slice(SCRAMJET_PREFIX.length);
-  if (!payload.startsWith("~n1")) return event;
+  if (!payload.startsWith("~n1") && !payload.startsWith("~n2.")) return event;
   const decoded = unshuffleScramjetRoute(payload);
   url.pathname = SCRAMJET_PREFIX + decoded;
   const wrapRequest = original => new Proxy(original, {
@@ -1050,7 +1118,11 @@ function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
   const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
   if (!contentType.includes("text/html")) return Promise.resolve(response);
   return response.clone().text().then(html => {
-    if (!html || /data-n3xn-runtime-devtools=["']1["']/.test(html)) return response;
+    if (!html) return response;
+    const hasDevtools = /data-n3xn-runtime-devtools=["']1["']/.test(html);
+    const hasAgent = /data-n3xn-runtime-agent=["']1["']/.test(html);
+    const hasCloak = /data-n3xn-proxy-cloak=["']1["']/.test(html);
+    if (hasDevtools && hasAgent && hasCloak) return response;
     let out = String(html).replace(/^\uFEFF/, "");
     if (typeof out.toWellFormed === "function") out = out.toWellFormed();
     if (!/<html(?:\s[^>]*)?>/i.test(out)) {
@@ -1061,26 +1133,23 @@ function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
     const runtimeId = "scramjet@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
     const devtoolsUrl = new URL("/js/penguin-eruda.js", self.location.origin).href;
     const agentUrl = new URL("/js/runtime-agent.js", self.location.origin).href;
-    // Carry an existing page nonce onto the injected bootstrap. The Eruda
-    // helper then carries it forward to its per-document classic bundle.
+    const cloakUrl = new URL("/js/proxy-page-shell.js", self.location.origin).href;
     const nonceMatch = out.match(/<script\b[^>]*\bnonce\s*=\s*["']([^"']+)["']/i);
     const nonceAttr = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' : "";
     const assetBase = self.location.origin + "/";
-    const tags = '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="' + assetBase + '"' + nonceAttr + '></script>\n' +
-      '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' +
-      encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
+    let tags = "";
+    if (!hasDevtools) tags += '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="' + assetBase + '"' + nonceAttr + '></script>\n';
+    if (!hasAgent) tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
+    if (!hasCloak) tags += '<script type="module" src="' + cloakUrl + '" data-n3xn-proxy-cloak="1"' + nonceAttr + '></script>\n';
     if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
     else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
     const headers = new Headers(response.headers);
     for (const name of ["Content-Length", "Content-Encoding", "Content-MD5", "ETag", "Content-Range", "Accept-Ranges"]) headers.delete(name);
-    headers.set("X-N3XN-Eruda-Injected", "1");
-    return new Response(out, {
-      status: response.status,
-      statusText: response.statusText,
-      headers
-    });
+    headers.set("X-N3XN-Eruda-Injected", hasDevtools ? "1" : "1");
+    headers.set("X-N3XN-Proxy-Cloak", "eligible-top-level-only");
+    return new Response(out, { status: response.status, statusText: response.statusText, headers });
   }).catch(error => {
-    console.warn("[n3xn sw] Eruda HTML injection skipped:", requestUrl, error);
+    console.warn("[n3xn sw] HTML shell injection skipped:", requestUrl, error);
     return response;
   });
 }

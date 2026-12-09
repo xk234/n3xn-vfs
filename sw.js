@@ -704,7 +704,7 @@ async function workspaceVfsResponse(event, url) {
     headers.set("X-N3XN-Workspace", workspaceId);
     headers.set("Access-Control-Allow-Origin", "*");
     headers.set("Access-Control-Allow-Methods", "GET, HEAD, PUT, POST, DELETE, OPTIONS");
-    headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With");
+    headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Requested-With, X-N3XN-App, *");
     headers.set("Access-Control-Expose-Headers", "X-N3XN-Workspace, Content-Type");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Cache-Control", "no-store");
@@ -732,7 +732,7 @@ self.addEventListener("fetch", (event) => {
       event.respondWith(new Response(null, { status: 204, headers: {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, HEAD, PUT, POST, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Requested-With, X-N3XN-App, *",
         "Access-Control-Max-Age": "600"
       }}));
     }

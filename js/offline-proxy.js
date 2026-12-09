@@ -134,7 +134,7 @@ function installUrlShuffler(instance) {
     const base = hashAt < 0 ? route : route.slice(0, hashAt);
     const hash = hashAt < 0 ? "" : route.slice(hashAt);
     const payload = base.slice(PREFIX.length);
-    if (!payload || payload.startsWith("~n1")) return route;
+    if (!payload || payload.startsWith("~n1") || payload.startsWith("~n2.")) return route;
     return PREFIX + shuffleRoutePayload(payload) + hash;
   };
   instance.decodeUrl = function(input) {

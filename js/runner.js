@@ -121,7 +121,8 @@ export async function createBlobFromPath(path, overrideMime) {
       data = text;
     } catch (_) {}
   }
-  const blob = new Blob([data], { type: mime });
+  const blobType = /html/i.test(mime) ? "text/html;charset=UTF-8" : mime;
+  const blob = new Blob([data], { type: blobType });
   const url = URL.createObjectURL(blob);
   blobRegistry.push({ url, path, mime, created: Date.now(), size: typeof data === "string" ? data.length : data.length });
   termPrintLink(`[blob] ${path} (${mime}, ${blob.size}b) →`, url);
@@ -135,7 +136,8 @@ export function createBlobFromText(text, mime, label = "inline") {
       body = injectIntoHtml(String(text), { path: label });
     } catch (_) {}
   }
-  const blob = new Blob([body], { type: mime || "text/html" });
+  const blobType = /html/i.test(mime || "text/html") ? "text/html;charset=UTF-8" : (mime || "text/html");
+  const blob = new Blob([body], { type: blobType });
   const url = URL.createObjectURL(blob);
   blobRegistry.push({ url, path: label, mime: mime || "text/html", created: Date.now(), size: body.length });
   termPrintLink(`[blob] ${label} (${mime || "text/html"}, ${body.length}b) →`, url);

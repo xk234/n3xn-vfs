@@ -1277,3 +1277,8 @@
 .n3xn-security-actions .n3xn-security-remember-button{background:#7c2d12;border-color:#c2410c}
 .n3xn-security-actions button:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
 @media(max-width:600px){.n3xn-security-overlay{padding:6px}.n3xn-security-panel{width:100%;max-height:96vh;padding:13px}.n3xn-security-actions{display:grid;grid-template-columns:1fr}.n3xn-security-actions button{width:100%}}
+
+
+.n3xn-security-badge[data-level=high]{background:#7f1d1d;color:#fee2e2}
+.n3xn-security-badge[data-level=medium]{background:#78350f;color:#fef3c7}
+.n3xn-security-badge[data-level=info]{background:#1e3a8a;color:#dbeafe}

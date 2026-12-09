@@ -1,3 +1,5 @@
+import * as modal from "./modal.js";
+
 /**
  * n3xn VFS file/folder picker + glass create/import modal (API-ready)
  */
@@ -221,7 +223,7 @@ export async function chooseDestination(kind, { defaultName = "" } = {}) {
     return p ? { mode: "extract", path: p } : null;
   }
   if (choice === "url") {
-    const url = prompt("URL (https://…, data:…, blob:…, or host/path):");
+    const url = await modal.prompt("Enter a URL (https://, data:, blob:, or host/path):", "", { title: "Fetch from URL", maxLength: 4096 });
     if (!url) return null;
     return { mode: "url", url: normalizeFetchUrl(url), dir: work };
   }

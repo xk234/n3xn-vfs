@@ -83,17 +83,17 @@ function installUrlShuffler(instance) {
     return decode(raw);
   };
 }
-function fileUrlToVfsUrl(value) {
+function localUrlToVfsUrl(value) {
   try {
     const url = new URL(String(value));
-    if (url.protocol !== "file:") return null;
+    if (!["file:", "vfs:", "n3xn:"].includes(url.protocol)) return null;
     let path = decodeURIComponent(url.pathname || "/").replace(/\\/g, "/");
-    if (url.host && url.host !== "localhost") path = "/" + url.host + path;
+    if (url.host && (url.protocol === "file:" ? url.host !== "localhost" : true)) path = "/" + url.host + path;
     const parts = path.split("/").filter(Boolean);
-    if (parts.some(part => part === "." || part === "..")) throw new Error("File URL path traversal is not allowed");
+    if (parts.some(part => part === "." || part === "..")) throw new Error("Virtual file URL path traversal is not allowed");
     return location.origin + "/__n3xn__/vfs/" + parts.map(encodeURIComponent).join("/") + url.search + url.hash;
   } catch (error) {
-    if (/^file:/i.test(String(value))) throw error;
+    if (/^(?:file|vfs|n3xn):/i.test(String(value))) throw error;
     return null;
   }
 }
@@ -193,6 +193,10 @@ export async function selectWorkingWisp(preferred = null, { exclude = [], strict
     url, latency: await probeWispHandshake(url)
   })));
   const ranked = handshakes.filter(item => item.latency != null).sort((a,b) => a.latency - b.latency);
+  if (preferred) {
+    const preferredIndex = ranked.findIndex(item => item.url === preferred);
+    if (preferredIndex > 0) ranked.unshift(ranked.splice(preferredIndex, 1)[0]);
+  }
   const failures = handshakes.filter(item => item.latency == null).map(item => item.url);
   for (const url of failures) {
     wispHealth[url] = { healthy: false, failedAt: Date.now(), reason: "websocket-handshake" };
@@ -200,7 +204,7 @@ export async function selectWorkingWisp(preferred = null, { exclude = [], strict
   saveWispHealth();
   if (!ranked.length) throw new Error("No Wisp endpoint accepted a WebSocket connection");
   let lastError = null;
-  for (const candidate of ranked.slice(0, 8)) {
+  for (const candidate of ranked) {
     try {
       await configureTransport(candidate.url);
       const result = await probeCurrentTunnel();
@@ -463,7 +467,7 @@ export async function createFrame(container, url = "", options = {}) {
   attachFrameHooks(frame);
   container.appendChild(iframe);
   if (url) {
-    const localFile = fileUrlToVfsUrl(url);
+    const localFile = localUrlToVfsUrl(url);
     if (localFile) iframe.src = localFile;
     else frame.go(String(url));
   }
@@ -515,8 +519,8 @@ export function getStatus() {
 }
 export function vfsUrl(path = "/") {
   const raw = String(path || "/");
-  if (/^file:\/\//i.test(raw)) {
-    const local = fileUrlToVfsUrl(raw);
+  if (/^(?:file|vfs|n3xn):\/\//i.test(raw)) {
+    const local = localUrlToVfsUrl(raw);
     if (local) return local;
   }
   const clean = raw.replace(/\\/g, "/");

@@ -537,7 +537,7 @@ function createWorkspaceHandle(id, config) {
     version() { return config.python && config.python.version || "0.26.2"; }
   };
   const proxy = {
-    setWisp(endpoint) { return rpc("N3XN_WORKSPACE_API",{method:"proxy.setWisp",endpoint}); },
+    setWisp(endpoint) { window.dispatchEvent(new CustomEvent("n3xn-wisp-config",{detail:{endpoint:String(endpoint||"")}})); return rpc("N3XN_WORKSPACE_API",{method:"proxy.setWisp",endpoint}); },
     status() { return rpc("N3XN_WORKSPACE_API",{method:"proxy.status"}); },
     open(url, selector = "#n3xn-proxy-container", options = {}) { return rpc("N3XN_WORKSPACE_API",{method:"proxy.open",url:String(url),selector,options}); }
   };

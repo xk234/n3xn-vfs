@@ -1147,7 +1147,7 @@ setupInstallPrompt();
         } catch (_) {}
       });
       // try restore token
-      if (!gh.isAuthed() && db.getPassword()) {
+      if (!gh.isAuthed() && db.isUnlocked()) {
         await gh.loadSavedToken().catch(() => {});
       }
       openGithubPanel(gh, storage);

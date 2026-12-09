@@ -5,6 +5,7 @@
  */
 
 import * as db from "./db.js";
+import * as modal from "./modal.js";
 
 const GLOBAL_KEY = "monaco_settings_global";
 const PRESETS_KEY = "monaco_presets";
@@ -1063,7 +1064,7 @@ async function applyFromForm(persist) {
     try {
       await saveSettings(s, { path: window.__n3xnActivePath, asGlobal });
     } catch (e) {
-      alert("Save to IndexedDB failed (sign in?): " + e.message);
+      await modal.alert("Save to IndexedDB failed (sign in?): " + e.message, { title: "Settings save failed" });
     }
   }
 }
@@ -1111,11 +1112,11 @@ function fillFormFromObj(s) {
 }
 
 async function savePresetFromForm() {
-  const name = prompt("Preset name:", "my-preset");
+  const name = await modal.prompt("Choose a name for this preset:", "my-preset", { title: "Save preset", maxLength: 80 });
   if (!name) return;
   await savePreset(name, readForm());
   await fillForm();
-  alert("Preset saved: " + name);
+  await modal.alert("Preset saved: " + name, { title: "Preset saved" });
 }
 
 async function sharePresetWss() {
@@ -1124,13 +1125,13 @@ async function sharePresetWss() {
   try {
     const collab = await import("./collab.js");
     if (!collab.isConnected()) {
-      alert("Connect WSS first: wss connect <url> <password>");
+      await modal.alert("Connect WSS first: wss connect <url> <password>", { title: "WSS not connected" });
       return;
     }
     await collab.chat("[monaco-preset]" + JSON.stringify(s));
-    alert("Preset shared to room.");
+    await modal.alert("Preset shared to room.", { title: "Preset shared" });
   } catch (e) {
-    alert("Share failed: " + e.message);
+    await modal.alert("Share failed: " + e.message, { title: "Preset sharing failed" });
   }
 }
 

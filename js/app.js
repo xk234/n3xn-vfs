@@ -31,7 +31,7 @@ if (workspacesButton && !workspacesButton.__n3xnBound) {
     try {
       const api = window.n3xn.workspaces;
       const items = await api.list();
-      const listing = items.length ? items.map(item => item.id).join("\\n") : "(no workspaces yet)";
+      const listing = items.length ? items.map(item => item.id).join("\n") : "(no workspaces yet)";
       const id = prompt("Enter a workspace ID to open, or type a new ID to create one:\\n\\n" + listing);
       if (!id) { popup.close(); return; }
       const existing = items.some(item => item.id === id.trim().toLowerCase());

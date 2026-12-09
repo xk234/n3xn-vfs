@@ -1,6 +1,8 @@
 
 /* n3xn VFS SW v4.0.29-beta — WorkSpaces VFS virtual-origin routing */
 const SHELL = "n3xn-shell-v4-0-29";
+let workspaceAuthToken = null;
+let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v3";
@@ -1267,11 +1269,24 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
   const data = event.data;
   if (!data || typeof data !== "object") return;
+  if (data.type === "N3XN_WORKSPACE_AUTH") {
+    try {
+      const sourceUrl = new URL(event.source && event.source.url || "");
+      if (sourceUrl.origin !== self.location.origin || !["/", "/index.html"].includes(sourceUrl.pathname)) return;
+      if (typeof data.token !== "string" || data.token.length < 32) return;
+      workspaceAuthToken = data.token;
+      workspaceAuthClientId = event.source.id;
+    } catch (_) {}
+    return;
+  }
   if (data.type === "N3XN_WORKSPACE_ACTION") {
     event.waitUntil((async () => {
       const port = event.ports && event.ports[0];
       if (!port) return;
       try {
+        if (!workspaceAuthToken || data.token !== workspaceAuthToken || !event.source || event.source.id !== workspaceAuthClientId) {
+          throw new Error("Workspace service-worker action is not authorized by the N3XN shell.");
+        }
         const namespace = String(data.data && data.data.namespace || data.workspaceId || "default").replace(/[^a-z0-9._-]/gi, "-").slice(0, 80);
         const cacheName = "n3xn-workspace-" + namespace;
         let result = null;
@@ -1287,6 +1302,8 @@ self.addEventListener("message", (event) => {
           for (const value of urls) {
             const target = new URL(String(value), self.location.origin);
             if (target.origin !== self.location.origin) throw new Error("Managed cache prefetch currently accepts N3XN same-origin URLs only.");
+            const expectedPrefix = "/__n3xn__/workspace/" + encodeURIComponent(String(data.workspaceId || "")) + "/";
+            if (!target.pathname.startsWith(expectedPrefix)) throw new Error("Workspace cache prefetch is restricted to this workspace's own VFS path.");
             const response = await fetch(target.href);
             if (response.ok) { await cache.put(target.href, response.clone()); result.push({ url: target.href, ok: true }); }
             else result.push({ url: target.href, ok: false, status: response.status });

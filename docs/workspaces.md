@@ -55,7 +55,7 @@ Request header overrides apply only to headers the browser lets N3XN set. Forbid
 - `disabled`: no workspace SW actions.
 - `compatibility`: reserved for mediated compatibility behavior; it does not grant arbitrary worker control.
 
-Managed actions currently include `cache.clear`, `cache.keys`, and `cache.prefetch` for same-origin URLs. Cache prefetch does not yet make decrypted VFS files independent of the live shell bridge.
+Managed actions currently include `cache.clear` and `cache.keys`. VFS-aware offline prefetch is intentionally withheld until it can populate the cache through the encrypted host bridge without bypassing workspace authorization.
 
 ## APIs exposed to app documents
 

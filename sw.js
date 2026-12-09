@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.63-beta — Eruda-enabled XK Paint diagnostics */
-const SHELL = "n3xn-shell-v4-0-63";
+/* n3xn VFS SW v4.0.64-beta — Scramjet backend + VFS virtual origin */
+const SHELL = "n3xn-shell-v4-0-64";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -17,8 +17,8 @@ const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco
 const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_manifest_" + MONACO_VERSION + ".json";
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
 const SCRAMJET_CACHE = "n3xn-scramjet-offline-v1";
-const SCRAMJET_PREFIX = new URL("./__n3xn_scramjet__/", self.location.href).pathname;
-const SCRAMJET_WASM_LOCAL = new URL("./scramjet/scramjet.wasm.wasm", self.location.href).href;
+const SCRAMJET_PREFIX = new URL("./scramjet/proxy/", self.location.href).pathname;
+const SCRAMJET_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
 const SCRAMJET_WASM_REMOTE = "https://raw.githubusercontent.com/xk234/PenguinProxy/432cc044eacb13b20d004cf7c5ca46ecff545f15/scramjet.wasm.wasm";
 let scramjetWorker = null;
 let scramjetWorkerError = null;
@@ -79,6 +79,7 @@ try {
   const { ScramjetServiceWorker } = self.$scramjetLoadWorker();
   scramjetWorkerReady = ensureScramjetDatabase().then(database => {
     scramjetWorker = new ScramjetServiceWorker({ prefix: SCRAMJET_PREFIX });
+    installScramjetRequestHandler(scramjetWorker);
     console.info("[n3xn sw] Scramjet database ready:", database.version, database.stores);
     return scramjetWorker;
   }).catch(error => {
@@ -183,9 +184,15 @@ const SHELL_URLS = [
   "./js/version.js",
   "./js/compress.js",
   "./js/offline-proxy.js",
+  "./scramjet/index.html",
+  "./scramjet/app.css",
+  "./scramjet/app.js",
+  "./scramjet/penguinproxy-sw.reference.js",
   "./scramjet/scramjet.all.js",
   "./scramjet/scramjet.sync.js",
+  "./scramjet/scramjet.sync.js.map",
   "./scramjet/bareworker.js",
+  "./scramjet.wasm.wasm",
   "./js/themes-catalog.js",
   "./js/settings-app.js",
   "./js/connectors-app.js",
@@ -799,7 +806,8 @@ async function warmScramjetWasm() {
   const cache = await caches.open(SHELL);
   if (await cache.match(SCRAMJET_WASM_LOCAL)) return true;
   try {
-    const response = await fetch(SCRAMJET_WASM_REMOTE, { mode: "cors", credentials: "omit", cache: "reload" });
+    let response = await fetch(SCRAMJET_WASM_LOCAL, { cache: "no-store" });
+    if (!response.ok) response = await fetch(SCRAMJET_WASM_REMOTE, { mode: "cors", credentials: "omit", cache: "reload" });
     if (!response.ok) throw new Error("Scramjet WASM HTTP " + response.status);
     const bytes = await response.arrayBuffer();
     if (bytes.byteLength < 100000) throw new Error("Scramjet WASM was incomplete");

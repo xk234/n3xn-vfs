@@ -87,6 +87,11 @@ export function isProbablyText(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input || 0);
   const sample = bytes.subarray(0, Math.min(bytes.length, 4096));
   if (!sample.length) return true;
+  if (sample.length >= 2 && ((sample[0] === 0xFF && sample[1] === 0xFE) || (sample[0] === 0xFE && sample[1] === 0xFF))) return true;
+  if (sample.length >= 3 && sample[0] === 0xEF && sample[1] === 0xBB && sample[2] === 0xBF) return true;
+  let evenZero = 0, oddZero = 0;
+  for (let i = 0; i < sample.length; i++) if (sample[i] === 0) (i % 2 ? oddZero++ : evenZero++);
+  if (sample.length > 8 && ((oddZero / sample.length > 0.2 && evenZero / sample.length < 0.05) || (evenZero / sample.length > 0.2 && oddZero / sample.length < 0.05))) return true;
   let controls = 0;
   for (const byte of sample) {
     if (byte === 0) return false;

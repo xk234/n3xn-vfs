@@ -20,7 +20,7 @@
       return value && Number.isFinite(value.x) && Number.isFinite(value.y) ? value : null;
     } catch (_) { return null; }
   };
-  const writePosition = (button, x, y) => {
+  const writePosition = (button, x, y, persist = true) => {
     const rect = button.getBoundingClientRect();
     const pos = {
       x: Math.round(clamp(x, 0, Math.max(0, innerWidth - rect.width))),
@@ -36,7 +36,7 @@
     button.style.setProperty("touch-action", "none", "important");
     button.style.setProperty("z-index", "2147483647", "important");
     button.style.setProperty("pointer-events", "auto", "important");
-    try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch (_) {}
+    if (persist) { try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch (_) {} }
   };
   const applySavedPosition = (button) => {
     const saved = readPosition();
@@ -82,7 +82,7 @@
     drag.moved = true;
     event.preventDefault();
     event.stopImmediatePropagation();
-    writePosition(drag.button, drag.left + dx, drag.top + dy);
+    writePosition(drag.button, drag.left + dx, drag.top + dy, false);
   }, true);
 
   const finishDrag = (event, cancelled) => {

@@ -171,7 +171,7 @@ const MONACO_CORE = [
   "vs/basic-languages/html/html.js",
   "vs/basic-languages/css/css.js",
   "vs/basic-languages/json/json.js"
-
+];
 
 const PYODIDE_CORE = [
   "pyodide.js",
@@ -955,35 +955,12 @@ async function localVendorProxy(req, url, prefix, cacheName, label) {
 }
 
 async function monacoProxy(req, url) {
-  const oldRel = url.pathname.slice(PREFIX.length).replace(/^npm\\/monaco-editor@0\\.52\\.0\\/min\\//, "");
-  const localUrl = new URL(MONACO_LOCAL_PREFIX + oldRel + url.search, self.location.origin);
+  let rel = url.pathname.slice(PREFIX.length);
+  const legacyPrefix = "npm/monaco-editor@0.52.0/min/";
+  if (rel.startsWith(legacyPrefix)) rel = rel.slice(legacyPrefix.length);
+  const localUrl = new URL(MONACO_LOCAL_PREFIX + rel + url.search, self.location.origin);
   const localRequest = new Request(localUrl.href, req);
   return localVendorProxy(localRequest, localUrl, MONACO_LOCAL_PREFIX, LOCAL_VENDOR_CACHE, "Monaco");
-}
-
-async function monacoCdn(req, url) {
-  const cache = await caches.open(MONACO);
-  const hit = await cache.match(req);
-  if (hit) return hit;
-  try {
-    const res = await fetch(req, { mode: "cors", credentials: "omit" });
-    if (!res.ok) return res;
-    const buf = await res.arrayBuffer();
-    const headers = new Headers(res.headers);
-    const out = new Response(buf.slice(0), { status: 200, headers });
-    await cache.put(req, out.clone());
-    const rel = url.pathname.replace(/^\//, "") + url.search;
-    await cache.put(self.location.origin + PREFIX + rel, new Response(buf, { status: 200, headers }));
-    return new Response(buf, { status: 200, headers });
-  } catch {
-    return (
-      (await cache.match(req)) ||
-      new Response("/* monaco cdn offline */", {
-        status: 503,
-        headers: { "Content-Type": "application/javascript" },
-      })
-    );
-  }
 }
 
 async function pyodideProxy(req, url) {

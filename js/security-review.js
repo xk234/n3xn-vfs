@@ -138,7 +138,6 @@ export async function reviewVfsFile(path, source, options = {}) {
     }
     const candidate = "/" + normalized.join("/");
     if (seen.has(candidate) || !TEXT_EXT.test(candidate) || !fs.exists(candidate)) continue;
-    const notice=options.notice?el("p","n3xn-security-notice",options.notice):null;
     try { files.push({ path: candidate, content: await readVfsText(candidate) }); } catch (_) {}
   }
   return reviewFiles(files, options);
@@ -157,7 +156,6 @@ function showReview(report,options={}){
     const risks=el("ul","n3xn-security-risks");
     [
       "IP collection, tracking, analytics, remote requests, and data exfiltration.",
-    footer.append(cancel,once,always);panel.append(header,intro);if(notice)panel.append(notice);panel.append(risks,summary,results,rememberRow,footer);overlay.append(panel);document.body.append(overlay);
       "Access to data the running app can reach, including its own decrypted workspace files and permissions you grant.",
       "Unsafe commands or code that may alter or delete data when the runtime exposes those capabilities.",
       "Credential, cookie, clipboard, location, camera, microphone, or notification access where browser permissions allow it.",
@@ -165,7 +163,7 @@ function showReview(report,options={}){
       "VFS encryption protects stored data at rest; it cannot make actively running code or a compromised shell completely safe."
     ].forEach(value=>risks.append(el("li","",value)));
     const high=report.findings.some(f=>f.severity==="high"),medium=report.findings.some(f=>f.severity==="medium");
-    if(options.notice)panel.append(el("p","n3xn-security-notice",options.notice));
+    const notice=options.notice?el("p","n3xn-security-notice",options.notice):null;
     const summary=el("div","n3xn-security-summary",report.findings.length?report.findings.length+" potential indicator(s) found across "+report.scannedFiles+" scanned file(s).":"No known indicators found in scanned text. This does NOT mean the code is safe.");
     summary.dataset.level=high?"high":medium?"medium":"info";
     const results=el("div","n3xn-security-findings");
@@ -184,7 +182,7 @@ function showReview(report,options={}){
     if(!report.complete)results.append(el("p","n3xn-security-limit","Scan was partial. Skipped: "+report.skipped.slice(0,12).join(", ")));
     const rememberRow=el("label","n3xn-security-remember"),remember=document.createElement("input");remember.type="checkbox";rememberRow.append(remember,el("span","","Don't show the general warning again"));
     const footer=el("footer","n3xn-security-actions"),cancel=el("button","n3xn-security-cancel","Cancel"),once=el("button","n3xn-security-continue","Continue once"),always=el("button","n3xn-security-remember-button","Continue & don't show again");
-    footer.append(cancel,once,always);panel.append(header,intro,risks,summary,results,rememberRow,footer);overlay.append(panel);document.body.append(overlay);
+    footer.append(cancel,once,always);panel.append(header,intro);if(notice)panel.append(notice);panel.append(risks,summary,results,rememberRow,footer);overlay.append(panel);document.body.append(overlay);
     const finish=accepted=>{if(accepted&&(remember.checked||accepted==="remember")){try{localStorage.setItem(DISMISS_KEY,"1");}catch(_){}}overlay.remove();resolve(!!accepted);};
     cancel.addEventListener("click",()=>finish(false));once.addEventListener("click",()=>finish(true));always.addEventListener("click",()=>finish("remember"));
     overlay.addEventListener("click",event=>{if(event.target===overlay)finish(false);});cancel.focus();

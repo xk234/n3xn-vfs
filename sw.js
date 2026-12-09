@@ -154,6 +154,7 @@ const SHELL_URLS = [
 ];
 
 const MONACO_CORE = [
+  "languages.json",
   "vs/loader.js",
   "vs/editor/editor.main.js",
   "vs/editor/editor.main.css",

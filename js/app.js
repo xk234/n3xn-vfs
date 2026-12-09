@@ -1022,7 +1022,7 @@ function bindToolButtons() {
   const htmlBtn = document.getElementById("btn-html-visual");
 
   if (mediaBtn) {
-    mediaBtn.onclick = (e) => {
+    mediaBtn.onclick = async (e) => {
       e.preventDefault();
       e.stopPropagation();
       try {
@@ -1042,7 +1042,7 @@ function bindToolButtons() {
   }
 
   if (htmlBtn) {
-    htmlBtn.onclick = (e) => {
+    htmlBtn.onclick = async (e) => {
       e.preventDefault();
       e.stopPropagation();
       try {

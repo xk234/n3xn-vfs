@@ -388,11 +388,12 @@ function createWorkspaceHandle(id, config) {
       const source = await readText(path(entry));
       if (!/^\s*(?:<!doctype|<html|<head)/i.test(source)) throw new Error("The configured entry file is not an HTML document.");
       const baseTag = '<base href="' + routeRoot.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '">';
-      const safeConfig = JSON.stringify(config).replace(/</g, "\\u003c");
+      const safeInlineJson = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+      const safeConfig = safeInlineJson(config);
       const bridgeScript = `<script data-n3xn-workspace-bridge="1">
 (() => {
-  const id = ${JSON.stringify(id)};
-  const base = ${JSON.stringify(routeRoot)};
+  const id = ${safeInlineJson(id)};
+  const base = ${safeInlineJson(routeRoot)};
   const config = ${safeConfig};
   const host = () => window.parent && window.parent !== window ? window.parent : (window.top && window.top.opener ? window.top.opener : window.opener);
   const rpc = (type, payload = {}, transfer = []) => new Promise((resolve, reject) => {

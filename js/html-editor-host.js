@@ -65,6 +65,7 @@ async function handle(child,action,args={}){
     }
     case "fs.remove": {
       const path=withinRoot(args.path);
+      if(path===cleanPath(activeRoot))throw new Error("The active project root cannot be deleted from HTML+.");
       await fs.removeRecursive(path);return {path,ok:true};
     }
     case "workspace.list": return workspaces.listWorkspaces();
@@ -96,7 +97,9 @@ async function handle(child,action,args={}){
     }
     case "paint.open": {
       let session=null;
-      session=await paint.openImageEditor({path:args.path||null,fileName:args.fileName||"drawing.png",saveDirectory:args.saveDirectory||cleanPath(activeRoot+"/assets"),onClose:()=>send(child,"N3XN_HTML_EDITOR_EVENT",{event:"paint.closed",detail:{path:session?.path||null}})});
+      const imagePath=args.path?withinRoot(args.path):null;
+      const saveDirectory=withinRoot(args.saveDirectory||cleanPath(activeRoot+"/assets"));
+      session=await paint.openImageEditor({path:imagePath,fileName:args.fileName||"drawing.png",saveDirectory,onClose:()=>send(child,"N3XN_HTML_EDITOR_EVENT",{event:"paint.closed",detail:{path:session?.path||null}})});
       return {opened:true,path:session?.path||null};
     }
     case "visual.open": htmlVisual.openHtmlVisual(withinRoot(args.path));return {opened:true};
@@ -126,7 +129,7 @@ export function installHtmlEditorHost(){
   window.n3xn.htmlEditor=Object.freeze({
     open:openHtmlEditor,
     close:()=>{overlay?.remove();overlay=null;frame=null;},
-    openProject:(root,entry)=>openHtmlEditor({root,path:entry||null}),
+    openProject:(root,entry)=>openHtmlEditor({root,path:entry?cleanPath(root+"/"+entry):null}),
     openFile:(path)=>openHtmlEditor({path}),
     openVisual:(path)=>htmlVisual.openHtmlVisual(path||"/index.html"),
     draw:(options={})=>paint.openImageEditor(options),

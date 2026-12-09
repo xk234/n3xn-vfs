@@ -3,6 +3,8 @@
  * AMD-safe load (won't break Monaco require.js)
  */
 
+import * as securityReview from "./security-review.js";
+
 let pyodide = null;
 let loading = null;
 let logFn = (msg, cls) => console.log(msg);
@@ -163,7 +165,9 @@ def _n3xn_ensure_canvas(w=400, h=240):
   }
 }
 
-export async function runPython(code, { showCanvas = false } = {}) {
+export async function runPython(code, { showCanvas = false, reviewPath = "inline-python.py" } = {}) {
+  const mayRun = await securityReview.reviewSource(String(code), reviewPath, { title: "Run Python: " + reviewPath });
+  if (!mayRun) { const error = new Error("Run cancelled after security review"); error.code = "N3XN_RUN_CANCELLED"; throw error; }
   if (showCanvas || /arcade-canvas|getContext\s*\(\s*['\"]2d['\"]\s*\)/.test(code)) {
     ensureCanvas();
     window.__n3xnShowPyCanvas = showGameCanvas;
@@ -189,7 +193,7 @@ export async function runPythonFile(path, readFileFn) {
   const isGame =
     path.toLowerCase().includes("game") ||
     /arcade-canvas|canvas\.getContext|requestAnimationFrame/.test(code);
-  return runPython(code, { showCanvas: isGame });
+  return runPython(code, { showCanvas: isGame, reviewPath: path });
 }
 
 export function isReady() {

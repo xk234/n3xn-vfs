@@ -50,7 +50,7 @@
       if (kind === "confirm" || kind === "prompt") {
         const cancel = document.createElement("button");
         cancel.textContent = "Cancel";
-        cancel.onclick = () => finish(false);
+        cancel.onclick = () => finish(kind === "prompt" ? null : false);
         footer.appendChild(cancel);
       }
       const ok = document.createElement("button");
@@ -63,7 +63,7 @@
       wrap.appendChild(footer);
       dialog.appendChild(wrap);
       document.body.appendChild(dialog);
-      dialog.addEventListener("cancel", event => { event.preventDefault(); finish(false); });
+      dialog.addEventListener("cancel", event => { event.preventDefault(); finish(kind === "prompt" ? null : false); });
       dialog.addEventListener("click", event => { if (event.target === dialog) finish(false); });
       try { dialog.showModal(); } catch (_) { dialog.setAttribute("open", ""); }
       if (field) { field.focus(); field.select(); } else ok.focus();

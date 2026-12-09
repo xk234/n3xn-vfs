@@ -373,8 +373,8 @@ export function getCurrentUser() {
   return currentUser;
 }
 
-export function getPassword() {
-  return currentPassword;
+export function isUnlocked() {
+  return !!currentPassword;
 }
 
 function openDB(username) {

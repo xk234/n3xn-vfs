@@ -926,6 +926,52 @@ async function fetchScramjetOffline(event) {
  * The SW never reads/decrypts OPFS itself. It asks the controlled shell page
  * to read a VFS file and returns the bytes as a normal same-origin response.
  */
+async function vfsBridgeResponse(event, url) {
+  const prefix = "/__n3xn__/vfs/";
+  let relative;
+  try { relative = url.pathname.slice(prefix.length).split("/").map(decodeURIComponent).join("/"); }
+  catch (_) { return new Response("Invalid VFS path", { status: 400 }); }
+  const parts = relative.split("/").filter(Boolean);
+  if (parts.some(part => part === "." || part === "..")) return new Response("Invalid VFS path", { status: 400 });
+  const path = "/" + parts.join("/");
+  if (event.request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
+    "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, HEAD, PUT, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Requested-With", "Access-Control-Max-Age": "600"
+  }});
+  const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const host = clients.find(client => {
+    try { const u = new URL(client.url); return u.origin === self.location.origin && (u.pathname === "/" || u.pathname === "/index.html"); }
+    catch (_) { return false; }
+  });
+  if (!host) return new Response("Open n3xn VFS and sign in before accessing vfs:// files", {
+    status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-VFS-Error": "host-unavailable" }
+  });
+  const method = event.request.method;
+  const body = ["PUT", "POST"].includes(method) ? await event.request.arrayBuffer() : null;
+  const channel = new MessageChannel();
+  const answer = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { channel.port1.close(); reject(new Error("VFS host did not respond within 12000ms")); }, 12000);
+    channel.port1.onmessage = message => { clearTimeout(timer); channel.port1.close(); resolve(message.data || {}); };
+  });
+  try {
+    const message = { type: "N3XN_VFS_BRIDGE", path, method, contentType: event.request.headers.get("Content-Type") || "", body };
+    host.postMessage(message, body ? [channel.port2, body] : [channel.port2]);
+    const result = await answer;
+    if (!result.ok) return new Response(result.error || "VFS request failed", {
+      status: result.status || 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-VFS-Error": result.code || "request-failed", "Cache-Control": "no-store" }
+    });
+    const headers = new Headers(result.headers || {});
+    headers.set("Content-Type", result.mime || "application/octet-stream");
+    headers.set("Access-Control-Allow-Origin", "*");
+    headers.set("Access-Control-Allow-Methods", "GET, HEAD, PUT, POST, DELETE, OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Requested-With");
+    headers.set("Access-Control-Expose-Headers", "Content-Type, X-N3XN-VFS-Path");
+    headers.set("X-N3XN-VFS-Path", path); headers.set("Cache-Control", "no-store"); headers.set("X-Content-Type-Options", "nosniff");
+    return new Response(method === "HEAD" ? null : (result.body || null), { status: result.status || 200, headers });
+  } catch (error) {
+    return new Response("VFS bridge failed: " + (error && error.message || error), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-VFS-Error": "bridge-failed" } });
+  }
+}
 async function workspaceVfsResponse(event, url) {
   const routeParts = url.pathname.split("/");
   if (routeParts[1] !== "__n3xn__" || routeParts[2] !== "workspace" || !routeParts[3]) return new Response("Bad workspace URL", { status: 400 });
@@ -977,6 +1023,12 @@ self.addEventListener("fetch", (event) => {
   // Scramjet must receive non-GET requests too (forms and application APIs).
   if (url.origin === self.location.origin && url.pathname.startsWith(SCRAMJET_PREFIX)) {
     event.respondWith(fetchScramjetOffline(event));
+    return;
+  }
+
+  // vfs:// browser URLs are backed by the logged-in n3xn filesystem host page.
+  if (url.origin === self.location.origin && url.pathname.startsWith("/__n3xn__/vfs/")) {
+    if (["GET", "HEAD", "PUT", "POST", "DELETE", "OPTIONS"].includes(req.method)) event.respondWith(vfsBridgeResponse(event, url));
     return;
   }
 

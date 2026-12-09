@@ -1,7 +1,7 @@
 /* JS Paint scoped offline cache. Isolated from the parent n3xn shell. */
-const CACHE = "xkpaint-shell-v2";
+const CACHE = "xkpaint-shell-v3";
 const BASE = new URL("./", self.registration.scope).pathname;
-const PRECACHE = ["./","./index.html","./manifest.webmanifest","./favicon.ico","./styles/normalize.css","./styles/layout.css","./styles/void-neon.css","./styles/void-tool-icons.css","./styles/upgrade-overrides.css","./styles/void-tabs.css","./styles/themes/modern-dark.css","./src/theme.js","./src/void-quality.js","./src/void-extras.js","./src/void-vfs.js","./src/void-tabs.js","./src/interaction-fix.js","./src/sw-register.js","./lib/jquery-3.4.1.min.js","./lib/os-gui/MenuBar.js"];
+const PRECACHE = ["./","./index.html","./manifest.webmanifest","./favicon.ico","./styles/normalize.css","./styles/layout.css","./styles/void-neon.css","./styles/void-tool-icons.css","./styles/upgrade-overrides.css","./styles/void-tabs.css","./styles/themes/modern-dark.css","./src/theme.js","./src/void-quality.js","./src/void-extras.js","./src/void-vfs.js","./src/void-tabs.js","./src/interaction-fix.js","./src/sw-register.js","./src/n3xn-eruda.js","./lib/jquery-3.4.1.min.js","./lib/os-gui/MenuBar.js"];
 self.addEventListener("install", (event) => event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE).catch((error) => console.warn("[xkpaint sw] partial precache", error))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (event) => event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("xkpaint-shell-") && key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (event) => {

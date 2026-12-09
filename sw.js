@@ -153,7 +153,8 @@ const SHELL_URLS = [
   "./js/performance.js",
   "./js/python.js",
   "./js/react-runner.js",
-  "./js/runner.js",\n  "./js/workspaces.js",
+  "./js/runner.js",
+  "./js/workspaces.js",
   "./js/storage-backends.js",
   "./js/terminal.js",
   "./js/vfs-picker.js",
@@ -719,12 +720,12 @@ self.addEventListener("fetch", (event) => {
 
   // N3XN multi-file workspace URLs are real same-origin paths, not blob documents.
   if (url.origin === self.location.origin && url.pathname.startsWith("/__n3xn__/workspace/")) {
-    if (req.method === "GET" || req.method === "HEAD") {
+    if (["GET", "HEAD", "PUT", "POST", "DELETE"].includes(req.method)) {
       event.respondWith(workspaceVfsResponse(event, url));
     } else if (req.method === "OPTIONS") {
       event.respondWith(new Response(null, { status: 204, headers: {
         "Access-Control-Allow-Origin": url.origin,
-        "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, HEAD, PUT, POST, DELETE, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization",
         "Access-Control-Max-Age": "600"
       }}));

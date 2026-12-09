@@ -62,7 +62,29 @@
   win.addEventListener("securitypolicyviolation",event=>push("csp",{directive:safe(event.violatedDirective,200),blockedURI:safe(event.blockedURI,1000),file:safe(event.sourceFile,1000)}));
   win.addEventListener("n3xn-eruda-error",event=>push("eruda-error",safe(event.detail,500)));
   win.addEventListener("n3xn-wisp-config",event=>{const endpoint=redactUrl(event.detail&&event.detail.endpoint||"");if(endpoint)push("wisp-config",{endpoint,kind:"wisp-websocket"});});
+  const capturedConsoleMethods=["log","info","warn","error","debug","trace"];
+  function attachConsoleCapture(){
+    for(const level of capturedConsoleMethods){
+      const current=win.console&&win.console[level];
+      if(typeof current!=="function"||current.__n3xnRuntimeCapture)continue;
+      const wrapped=function(...args){
+        try{consoleQueue.push({time:Date.now(),level,args:args.slice(0,12).map(serialize)});if(consoleQueue.length>250)consoleQueue.shift();}catch(_){}
+        return current.apply(this,args);
+      };
+      try{Object.defineProperty(wrapped,"__n3xnRuntimeCapture",{value:true});win.console[level]=wrapped;}catch(_){}
+    }
+  }
+  function resolveFunction(path){
+    const parts=String(path||"").split(".").filter(Boolean);
+    if(!parts.length||parts.some(part=>!/^[$A-Z_a-z][$0-9A-Z_a-z]*$/.test(part)))throw new Error("Use a valid dotted global function path.");
+    let owner=win;
+    for(const part of parts.slice(0,-1)){owner=owner&&owner[part];if(owner==null)throw new Error("Function path not found: "+path);}
+    const fn=owner&&owner[parts[parts.length-1]];
+    if(typeof fn!=="function")throw new Error("Global function not found: "+path);
+    return{owner,fn};
+  }
   function attachEruda(){
+    attachConsoleCapture();
     const eruda=win.eruda;if(!eruda||typeof eruda.get!=="function")return;
     try{
       const consoleTool=eruda.get("console");
@@ -120,6 +142,28 @@
       if(data.action==="snapshot")return{snapshot:snapshot(),capabilities:capabilities()};
       if(data.action==="mark")return{marked:mark(data.args&&data.args.name)};
       if(data.action==="capabilities")return capabilities();
+      if(data.action==="evaluate"){
+        const code=String(data.args&&data.args.code||"");
+        if(!code.trim())throw new Error("No JavaScript supplied.");
+        if(code.length>20000)throw new Error("Runtime command exceeds 20,000 characters.");
+        const result=win.eval(code);
+        return{value:serialize(result),type:typeof result};
+      }
+      if(data.action==="call"){
+        const target=resolveFunction(data.args&&data.args.path);
+        const args=Array.isArray(data.args&&data.args.args)?data.args.args:[];
+        if(args.length>50)throw new Error("A function call is limited to 50 arguments.");
+        const result=target.fn.apply(target.owner,args);
+        if(result&&typeof result.then==="function")return Promise.resolve(result).then(value=>({value:serialize(value),type:typeof value,async:true}));
+        return{value:serialize(result),type:typeof result,async:false};
+      }
+      if(data.action.startsWith("console.")){
+        const level=data.action.slice(8);
+        if(level==="clear"){win.console.clear&&win.console.clear();return{cleared:true};}
+        if(!capturedConsoleMethods.includes(level))throw new Error("Unsupported console method.");
+        win.console[level](...(Array.isArray(data.args&&data.args.values)?data.args.values:[data.args&&data.args.value]));
+        return{logged:true,level};
+      }
       if(data.action==="eruda.show"){if(win.eruda&&win.eruda.show)win.eruda.show();return{shown:!!win.eruda};}
       if(data.action==="eruda.hide"){if(win.eruda&&win.eruda.hide)win.eruda.hide();return{hidden:!!win.eruda};}
       throw new Error("Unsupported runtime command.");
@@ -128,6 +172,7 @@
   win.__n3xnRuntimeAgent={runtimeId,workspaceId,capabilities,snapshot,send,pause(){paused=true;},resume(){paused=false;send();}};
   const workspaceConfig=win.n3xn&&win.n3xn.workspace&&win.n3xn.workspace.config;const wispEndpoint=workspaceConfig&&workspaceConfig.network&&workspaceConfig.network.wisp&&workspaceConfig.network.wisp.endpoint;if(wispEndpoint)push("wisp-config",{endpoint:redactUrl(wispEndpoint),kind:"wisp-websocket",enabled:!!workspaceConfig.network.wisp.enabled});
   push("runtime-ready",{runtimeId,workspaceId:workspaceId||null,protocol:win.location.protocol,capabilities:capabilities()});
-  win.setInterval(send,1000);
-  win.setInterval(()=>{attachEruda();pollErudaNetwork();},500);
+  attachConsoleCapture();
+  win.setInterval(send,500);
+  win.setInterval(()=>{attachConsoleCapture();attachEruda();pollErudaNetwork();},500);
 })(window,document);

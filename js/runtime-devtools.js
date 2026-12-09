@@ -9,14 +9,16 @@
     try{
       if(!win.eruda||typeof win.eruda.init!=="function")throw new Error("Eruda bundle did not expose its API.");
       if(!win.__n3xnErudaInitialized){
-        win.eruda.init({tool:["console","network","resources","info"],useShadowDom:true,autoScale:true,defaults:{theme:"AMOLED",transparency:0.71,displaySize:46}});
+        win.eruda.init({tool:["console","elements","network","resources","sources","info","snippets"],useShadowDom:true,autoScale:true,defaults:{theme:"AMOLED",transparency:0.71,displaySize:46}});
         win.__n3xnErudaInitialized=true;
       }
       const consoleTool=win.eruda.get&&win.eruda.get("console");
       if(consoleTool&&consoleTool.config&&consoleTool.config.set){
         consoleTool.config.set("overrideConsole",true);
         consoleTool.config.set("catchGlobalErr",true);
-        consoleTool.config.set("maxLogNum",500);
+        consoleTool.config.set("maxLogNum","infinite");
+        consoleTool.config.set("asyncRender",true);
+        consoleTool.config.set("displayExtraInfo",true);
       }
       win.__n3xnErudaReady=true;
       win.dispatchEvent(new Event("n3xn-eruda-ready"));

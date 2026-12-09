@@ -1,7 +1,7 @@
 /**
- * n3xn VFS v4.0.57-beta
+ * n3xn VFS v4.0.58-beta
  */
-export const VERSION = "4.0.57-beta";
+export const VERSION = "4.0.58-beta";
 export const VERSION_LABEL = "v" + VERSION;
 export const CODENAME =
   "CRT phosphor · account themes · modular Theme Studio · OPFS primary filesystem · unified diagnostics · blob-safe CDN offline URLs · PenguinProxy XD/blob app shell · immersive PWA display modes · app shortcuts · live title/favicon sync · device-aware privacy tools · N3XN WorkSpaces virtual-origin runtime · live connection diagnostics";

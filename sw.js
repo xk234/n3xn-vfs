@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.38-beta — WorkSpaces VFS virtual-origin routing */
-const SHELL = "n3xn-shell-v4-0-38";
+/* n3xn VFS SW v4.0.39-beta — WorkSpaces VFS virtual-origin routing */
+const SHELL = "n3xn-shell-v4-0-39";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -112,6 +112,7 @@ const SHELL_URLS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./js/app.js",
+  "./js/modal.js",
   "./js/plugin-system.js",
   "./plugins/crt-visual.js",
   "./plugins/monaco-workbench.js",

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.62-beta — complete Monaco 0.52.2 package cache */
-const SHELL = "n3xn-shell-v4-0-62";
+/* n3xn VFS SW v4.0.63-beta — Eruda-enabled XK Paint diagnostics */
+const SHELL = "n3xn-shell-v4-0-63";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -206,6 +206,9 @@ const SHELL_URLS = [
   "./jspaint/index.html",
   "./jspaint/sw.js",
   "./jspaint/src/sw-register.js",
+  "./jspaint/src/n3xn-eruda.js",
+  "./eruda/eruda.js",
+  "./eruda/n3xn-eruda.css",
   "./jspaint/lib/os-gui/MenuBar.js",
   "./js/fs.js",
   "./js/opfs-storage.js",

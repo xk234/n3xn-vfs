@@ -1284,6 +1284,15 @@ self.addEventListener("message", (event) => {
       const port = event.ports && event.ports[0];
       if (!port) return;
       try {
+        if (!workspaceAuthToken && event.source) {
+          try {
+            const sourceUrl = new URL(event.source.url || "");
+            if (sourceUrl.origin === self.location.origin && ["/","/index.html"].includes(sourceUrl.pathname) && typeof data.token === "string" && data.token.length >= 32) {
+              workspaceAuthToken = data.token;
+              workspaceAuthClientId = event.source.id;
+            }
+          } catch (_) {}
+        }
         if (!workspaceAuthToken || data.token !== workspaceAuthToken || !event.source || event.source.id !== workspaceAuthClientId) {
           throw new Error("Workspace service-worker action is not authorized by the N3XN shell.");
         }

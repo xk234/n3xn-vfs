@@ -1,5 +1,5 @@
 {
-  "$schema": "../../schemas/n3xn-workspace-v1.schema.json",
+  "$schema": "../../../schemas/n3xn-workspace-v1.schema.json",
   "format": "n3xn-workspace",
   "version": 1,
   "app": {

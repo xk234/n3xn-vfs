@@ -567,10 +567,10 @@ function createWorkspaceHandle(id, config) {
       const charset = '<meta charset="utf-8">';
 const runtimeId = id + "@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
       const runtimeAgent = `<script src="${new URL("./runtime-agent.js", import.meta.url).href}" data-n3xn-runtime-agent="1" data-runtime-id="${encodeURIComponent(runtimeId)}" data-workspace-id="${encodeURIComponent(id)}"></script>`;
-      const devtoolsAgent = `<script src="${new URL("./runtime-devtools.js", import.meta.url).href}" data-n3xn-runtime-devtools="1"></script>`;;
+      const devtoolsAgent = `<script src="${new URL("./runtime-devtools.js", import.meta.url).href}" data-n3xn-runtime-devtools="1"></script>`;
             const html = /<head(?:\s[^>]*)?>/i.test(htmlSource)
         ? htmlSource.replace(/<head(?:\s[^>]*)?>/i, match => match + charset + baseTag + bridgeScript + devtoolsAgent + runtimeAgent)
-        : '<!doctype html><html><head>' + charset + baseTag + bridgeScript + runtimeScript + '</head><body>' + htmlSource + '</body></html>';
+        : '<!doctype html><html><head>' + charset + baseTag + bridgeScript + devtoolsAgent + runtimeAgent + '</head><body>' + htmlSource + '</body></html>';
       if (mode === "blob") {
         const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=UTF-8" }));
         opened.addEventListener("pagehide", () => URL.revokeObjectURL(blobUrl), { once: true });

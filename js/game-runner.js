@@ -28,8 +28,9 @@ function esm(path) {
 }
 
 /** Rewrite common CDN imports to absolute, current-origin offline proxy URLs. */
-export function rewriteCdnImports(src) {
+export function rewriteCdnImports(src, options = {}) {
   let s = String(src || "");
+  if (options.saveResourcesOffline === false) return s;
   if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) return s;
 
   const mappings = [
@@ -43,6 +44,17 @@ export function rewriteCdnImports(src) {
     const localBase = offlineCdnUrl(provider);
     if (!localBase) continue;
     s = s.split(remote).join(localBase);
+  }
+
+  // A <base href> controls every relative URL in the document. Rewrite it
+  // before the browser resolves offlineClient.js, images, audio, c2.js,
+  // data files and other sibling assets.
+  if (options.rewriteBaseUrls !== false) {
+    s = s.replace(/(<base\\b[^>]*?\\bhref\\s*=\\s*)(["'])(https?:\\/\\/cdn\\.jsdelivr\\.net\\/)([^"']*)(\\2)/ig,
+      (whole, prefix, quote, remote, rest) => {
+        const local = offlineCdnUrl("jsdelivr/" + rest.replace(/^\\/+/, ""));
+        return local ? prefix + quote + local + quote : whole;
+      });
   }
 
   // Normalize proxy URLs already present in source too. In particular, a

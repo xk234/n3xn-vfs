@@ -44,16 +44,20 @@ function status(message, state = "loading") {
 function normalizeInput(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
-  if (/^(https?|vfs|n3xn):\/\//i.test(raw)) return raw;
+  if (/^(https?|vfs|n3xn|file):\/\//i.test(raw)) return raw;
   if (raw.startsWith("~/")) return "vfs:///" + raw.slice(2);
   if (raw.startsWith("/")) return "vfs://" + raw;
   if (/^localhost(?::\d+)?(?:\/|$)/i.test(raw) || /^[\w.-]+\.[a-z]{2,}(?::\d+)?(?:\/|$)/i.test(raw)) return "https://" + raw;
   return "https://www.google.com/search?q=" + encodeURIComponent(raw);
 }
 function vfsUrl(value) {
-  if (!/^(vfs|n3xn):\/\//i.test(value)) return null;
+  const isFile = /^file:\/\//i.test(value);
+  if (!isFile && !/^(vfs|n3xn):\/\//i.test(value)) return null;
   const parsed = new URL(value);
-  let path = (parsed.host ? "/" + parsed.host : "") + parsed.pathname;
+  let path = isFile
+    ? decodeURIComponent(parsed.pathname || "/")
+    : (parsed.host ? "/" + parsed.host : "") + parsed.pathname;
+  if (isFile && parsed.host && parsed.host !== "localhost") path = "/" + parsed.host + path;
   path = decodeURIComponent(path || "/").replace(/\\/g, "/");
   const parts = path.split("/").filter(Boolean);
   if (parts.some((part) => part === "." || part === "..")) throw new Error("VFS paths cannot traverse outside the virtual root.");
@@ -115,7 +119,8 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
       tab.frame.frame.src = local;
     } else {
       tab.localUrl = false;
-      await proxy.setWisp(localStorage.getItem(WISP_KEY) || DEFAULT_WISP);
+      const preferredWisp = localStorage.getItem(WISP_KEY);
+      if (preferredWisp) await proxy.setWisp(preferredWisp);
       tab.frame.go(url);
     }
     tab.url = url;
@@ -192,6 +197,14 @@ async function boot() {
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
   const savedWisp = localStorage.getItem(WISP_KEY) || "";
   populateWispOptions(savedWisp);
+  const shuffleToggle = $("url-shuffle");
+  if (shuffleToggle) {
+    shuffleToggle.checked = proxy.isUrlShuffleEnabled();
+    shuffleToggle.addEventListener("change", () => {
+      proxy.setUrlShuffleEnabled(shuffleToggle.checked);
+      status(shuffleToggle.checked ? "Proxy URL shuffling enabled" : "Proxy URL shuffling disabled", "ready");
+    });
+  }
   $("wisp-select").addEventListener("change", () => { $("wisp-custom").hidden = $("wisp-select").value !== "custom"; });
   $("apply-wisp").addEventListener("click", async (event) => {
     event.preventDefault();

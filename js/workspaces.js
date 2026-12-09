@@ -26,7 +26,7 @@ const DEFAULT_CONFIG = {
   app: { id: "", name: "New N3XN App", version: "1.0.0", description: "", author: "" },
   project: { root: ".", entry: "index.html", type: "application", files: "folder" },
   runtime: {
-    document: "https",
+    document: "srcdoc",
     origin: { mode: "virtual", url: null, inherit: "workspace", opaque: false },
     launch: { target: "window", width: 1100, height: 760, resizable: true, fullscreen: false },
     iframe: { enabled: true, sandbox: [], allow: ["fullscreen", "autoplay", "clipboard-read", "clipboard-write"], referrerPolicy: "no-referrer" },
@@ -55,7 +55,7 @@ const DEFAULT_CONFIG = {
   security: {
     vfs: { encryption: "required", algorithm: "AES-GCM-256", exposeKeys: false, plaintextExport: false, directOpfsAccess: false },
     filesystem: { scope: "workspace-only", allowConfigWrite: false, allowWorkspaceDelete: false, denyPaths: ["n3xn.app.json", ".n3xn/**"] },
-    isolation: { level: "same-origin-path", warnOnTrustedMode: true }
+    isolation: { level: "sandboxed-opaque", warnOnTrustedMode: true }
   },
   storage: {
     persistent: true,

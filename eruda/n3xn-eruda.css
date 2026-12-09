@@ -1,0 +1,79 @@
+/* n3xn's isolated Eruda polish. Loaded inside Eruda's shadow root. */
+:host, .eruda-container {
+  color-scheme: dark;
+  --n3xn-eruda-accent: #ff334f;
+  --n3xn-eruda-blue: #6fa0ff;
+  --n3xn-eruda-bg: #05070c;
+  --n3xn-eruda-panel: #090d15;
+  --n3xn-eruda-border: rgba(146,155,168,.24);
+  --n3xn-eruda-text: #f2f4f8;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+::selection, *::selection {
+  color: #fff !important;
+  background: rgba(255,51,79,.42) !important;
+  text-shadow: none !important;
+}
+input::selection, textarea::selection, [contenteditable="true"]::selection {
+  background: rgba(255,51,79,.48) !important;
+}
+.eruda-container button:focus-visible,
+.eruda-container input:focus-visible,
+.eruda-container textarea:focus-visible,
+.eruda-container [tabindex]:focus-visible {
+  outline: 1px solid var(--n3xn-eruda-accent) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 2px rgba(255,51,79,.16) !important;
+}
+.eruda-container button {
+  transition: color .12s ease, background .12s ease, border-color .12s ease;
+}
+.eruda-container button:active {
+  filter: brightness(1.18);
+}
+.eruda-container ::-webkit-scrollbar { width: 7px; height: 7px; }
+.eruda-container ::-webkit-scrollbar-track { background: #030407; }
+.eruda-container ::-webkit-scrollbar-thumb {
+  background: #303846;
+  border: 1px solid #080b12;
+  border-radius: 8px;
+}
+.eruda-container ::-webkit-scrollbar-thumb:hover { background: #ff334f; }
+
+.n3xn-eruda-context-menu {
+  position: fixed;
+  z-index: 2147483647;
+  min-width: 208px;
+  max-width: min(280px, calc(100vw - 8px));
+  max-height: min(420px, calc(100vh - 8px));
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid rgba(255,51,79,.42);
+  border-radius: 7px;
+  background: rgba(5,7,12,.98);
+  color: #f2f4f8;
+  box-shadow: 0 12px 38px rgba(0,0,0,.72), 0 0 18px rgba(255,51,79,.12);
+  backdrop-filter: blur(16px);
+  font: 12px/1.35 ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+.n3xn-eruda-context-item {
+  display: block;
+  width: 100%;
+  min-height: 29px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.n3xn-eruda-context-item:hover,
+.n3xn-eruda-context-item:focus-visible {
+  outline: none;
+  border-color: rgba(255,51,79,.3);
+  background: rgba(255,51,79,.13);
+  color: #fff;
+}
+.n3xn-eruda-context-item:active { background: rgba(255,51,79,.24); }

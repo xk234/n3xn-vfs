@@ -10,6 +10,7 @@ import * as ed from "./editor.js";
 import * as runner from "./runner.js";
 import * as media from "./media-editor.js";
 import * as htmlVisual from "./html-visual.js";
+import * as htmlEditorHost from "./html-editor-host.js";
 import * as eruda from "./eruda.js";
 import * as modal from "./modal.js";
 import * as offlineProxy from "./offline-proxy.js";
@@ -24,6 +25,7 @@ try { loadSavedAppTheme(); workspaceBootLog("app.theme.ready"); } catch (error) 
 window.n3xnOfflineProxy = offlineProxy;
 try { installWorkspaceGlobal(); workspaceBootLog("workspace.global.installed",{api:!!window.n3xn?.workspaces}); } catch(error) { workspaceBootLog("workspace.global.install.failed",{name:error.name,message:error.message,stack:error.stack},"error"); }
 try { installWorkspaceVfsBridge(); workspaceBootLog("workspace.host-bridge.installed",{serviceWorker:!!navigator.serviceWorker,controller:!!navigator.serviceWorker?.controller}); } catch(error) { workspaceBootLog("workspace.host-bridge.install.failed",{name:error.name,message:error.message,stack:error.stack},"error"); }
+try { htmlEditorHost.installHtmlEditorHost(); workspaceBootLog("html-editor.host.installed",{api:!!window.n3xn?.htmlEditor}); } catch(error) { workspaceBootLog("html-editor.host.install.failed",{name:error.name,message:error.message,stack:error.stack},"error"); }
 
 // Same-tab WorkSpaces UI; avoids popup/opener/relay dependencies.
 installWorkspaceLauncher();
@@ -972,14 +974,10 @@ function bindToolButtons() {
       e.preventDefault();
       e.stopPropagation();
       try {
-        let p = window.__n3xnActivePath;
-        if (!p || !/\.html?$/i.test(p)) {
-          p = await modal.prompt("Enter the HTML file path in VFS:", p || "/index.html", { title: "Open HTML visual editor", maxLength: 1024 });
-        }
-        if (!p) return;
-        setStatus("Opening HTML visual editor…");
-        htmlVisual.openHtmlVisual(p);
-        setStatus("HTML visual editor open");
+        const p = window.__n3xnActivePath && /\.html?$/i.test(window.__n3xnActivePath) ? window.__n3xnActivePath : null;
+        setStatus("Opening HTML+ Studio…");
+        htmlEditorHost.openHtmlEditor({ path: p });
+        setStatus("HTML+ Studio open");
       } catch (err) {
         console.error(err);
         await modal.alert("HTML+ button error: " + err.message, { title: "HTML visual editor error" });
@@ -993,8 +991,8 @@ bindToolButtons();
 
 // Console helpers: openMediaEditor() / openHtmlVisual('/page.html')
 window.openMediaEditor = (p) => media.openMediaEditor(p || window.__n3xnActivePath || null);
-window.openHtmlVisual = (p) =>
-  htmlVisual.openHtmlVisual(p || window.__n3xnActivePath || "/index.html");
+window.openHtmlVisual = (p) => htmlEditorHost.openHtmlEditor({ path: p || window.__n3xnActivePath || null });
+window.openLegacyHtmlVisual = (p) => htmlVisual.openHtmlVisual(p || window.__n3xnActivePath || "/index.html");
 
 document.addEventListener("fullscreenchange", () => {
   requestAnimationFrame(() => {

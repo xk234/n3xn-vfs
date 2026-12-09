@@ -119,7 +119,9 @@ function wireSystemHooks(win, session) {
   hooks.showSaveFileDialog = async ({ formats = [], defaultFileName, defaultPath, defaultFileFormatID, getBlob, savedCallbackUnreliable } = {}) => {
     try {
       const suggested = guessName(pathFromHandle(defaultPath) || session.path, defaultFileName || session.fileName || "untitled.png");
-      const path = await chooseVfsSavePath(suggested, session.path || "/images/" + suggested);
+      const path = session.saveDirectory
+        ? await (async () => { const name = window.prompt("Save image as:", suggested); return name ? normalizePath(session.saveDirectory + "/" + String(name).trim().replace(/^\\/+/, "")) : null; })()
+        : await chooseVfsSavePath(suggested, session.path || "/images/" + suggested);
       if (!path) return;
       const format = formats.find((item) => item.formatID === defaultFileFormatID) || formats[0];
       if (typeof getBlob !== "function") throw new Error("JS Paint did not provide a blob encoder.");
@@ -147,7 +149,7 @@ function wireSystemHooks(win, session) {
 }
 export async function openImageEditor(opts = {}) {
   if (frameEl) closeImageEditor();
-  const session = { path: opts.path ? normalizePath(opts.path) : null, fileName: opts.fileName || guessName(opts.path, "untitled.png") };
+  const session = { path: opts.path ? normalizePath(opts.path) : null, fileName: opts.fileName || guessName(opts.path, "untitled.png"), saveDirectory: opts.saveDirectory ? normalizePath(opts.saveDirectory) : null };
   onCloseCb = opts.onClose || null;
   const host = ensureHost();
   const wrap = host.querySelector("#n3xn-jspaint-frame-wrap");

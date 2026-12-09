@@ -4,6 +4,7 @@
  * Image/Meme, GIF Animation, Video Studio, & Web Audio Workbench.
  */
 import * as fs from "./fs.js";
+import * as modal from "./modal.js";
 
 let panel = null;
 let currentMode = "svg"; // 'svg' (default) | 'image' | 'gif' | 'video' | 'audio'
@@ -412,11 +413,13 @@ function bindSvgEvents(container) {
     redraw();
   });
 
-  container.querySelector("#svg-add-text")?.addEventListener("click", () => {
-    const text = prompt("Enter vector text:", "n3xn DigiArt");
+  container.querySelector("#svg-add-text")?.addEventListener("click", async () => {
+    const text = await modal.prompt("Enter vector text:", "n3xn DigiArt", { title: "Add SVG text", maxLength: 2000 });
     if (!text) return;
     const { color } = getBrushSettings();
-    const svgCode = `<text x="100" y="200" font-family="sans-serif" font-size="48" fill="${color}">${text}</text>`;
+    const safeText = String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const safeColor = /^#[0-9a-f]{3,8}$/i.test(color) ? color : "#00f3ff";
+    const svgCode = `<text x="100" y="200" font-family="sans-serif" font-size="48" fill="${safeColor}">${safeText}</text>`;
     layers.push({ type: "text", text, x: 100, y: 200, color, size: 48, svgCode });
     saveHistory();
     renderInspector();
@@ -424,7 +427,7 @@ function bindSvgEvents(container) {
   });
 
   container.querySelector("#svg-paste-code")?.addEventListener("click", async () => {
-    const code = prompt("Paste raw SVG markup:");
+    const code = await modal.prompt("Paste raw SVG markup:", "", { title: "Paste SVG markup", multiline: true, maxLength: 200000 });
     if (!code) return;
     injectSvgMarkup(code);
   });
@@ -455,10 +458,10 @@ function bindSvgEvents(container) {
     renderInspector();
   });
 
-  container.querySelector("#svg-export-xml")?.addEventListener("click", () => {
+  container.querySelector("#svg-export-xml")?.addEventListener("click", async () => {
     const xml = generateCurrentSvgXml();
-    navigator.clipboard.writeText(xml);
-    alert("Clean SVG XML copied to clipboard!");
+    await navigator.clipboard.writeText(xml);
+    await modal.alert("Clean SVG XML copied to clipboard!", { title: "Copied" });
   });
 
   container.querySelector("#svg-save-vfs")?.addEventListener("click", saveSvgToVfs);
@@ -600,10 +603,10 @@ function applyVignette() {
   saveHistory();
 }
 
-function addBorder() {
-  const size = prompt("Border size in pixels:", "12");
+async function addBorder() {
+  const size = await modal.prompt("Border size in pixels:", "12", { title: "Add border", maxLength: 4 });
   if (!size) return;
-  const color = prompt("Border color hex:", "#00f3ff");
+  const color = await modal.prompt("Border color hex:", "#00f3ff", { title: "Border color", maxLength: 9 });
   ctx.lineWidth = Number(size);
   ctx.strokeStyle = color || "#00f3ff";
   ctx.strokeRect(0, 0, canvas.width, canvas.height);
@@ -757,8 +760,8 @@ function bindVideoEvents(container) {
   container.querySelector("#vid-save-vfs")?.addEventListener("click", saveVideoToVfs);
 }
 
-function startVideoRecorder() {
-  if (!videoEl.src) return alert("Load a video file first!");
+async function startVideoRecorder() {
+  if (!videoEl.src) { await modal.alert("Load a video file first!", { title: "No video loaded" }); return; }
   const stream = videoEl.captureStream ? videoEl.captureStream() : videoEl.mozCaptureStream();
   recordedChunks = [];
   videoStreamRecorder = new MediaRecorder(stream, { mimeType: "video/webm" });
@@ -920,8 +923,8 @@ function drawFftAnalyzer() {
   if (isAudioPlaying) requestAnimationFrame(drawFftAnalyzer);
 }
 
-function exportAudioWav() {
-  if (!audioBuffer) return alert("No audio loaded!");
+async function exportAudioWav() {
+  if (!audioBuffer) { await modal.alert("No audio loaded!", { title: "No audio loaded" }); return; }
   const wavBlob = audioBufferToWavBlob(audioBuffer);
   const url = URL.createObjectURL(wavBlob);
   const a = document.createElement("a");
@@ -1131,7 +1134,7 @@ async function loadAudioFromVfs(path) {
 }
 
 async function saveSvgToVfs() {
-  const path = prompt("VFS save target path:", sourcePath || "/digiart.svg");
+  const path = await modal.prompt("Choose a VFS save target path:", sourcePath || "/digiart.svg", { title: "Save SVG", maxLength: 1024 });
   if (!path) return;
   const xml = generateCurrentSvgXml();
   await fs.writeFile(path, xml);
@@ -1139,7 +1142,7 @@ async function saveSvgToVfs() {
 }
 
 async function saveImageToVfs() {
-  const path = prompt("VFS save target path:", sourcePath || "/art.png");
+  const path = await modal.prompt("Choose a VFS save target path:", sourcePath || "/art.png", { title: "Save image", maxLength: 1024 });
   if (!path) return;
   const dataUrl = canvas.toDataURL("image/png");
   const res = await fetch(dataUrl);
@@ -1149,8 +1152,9 @@ async function saveImageToVfs() {
 }
 
 async function saveVideoToVfs() {
-  const path = prompt("VFS save video target path:", sourcePath || "/clip.webm");
-  if (!path || recordedChunks.length === 0) return alert("Record a clip first!");
+  const path = await modal.prompt("Choose a VFS save target path:", sourcePath || "/clip.webm", { title: "Save video", maxLength: 1024 });
+  if (!path) return;
+  if (recordedChunks.length === 0) { await modal.alert("Record a clip first!", { title: "Nothing to save" }); return; }
   const blob = new Blob(recordedChunks, { type: "video/webm" });
   const arrayBuf = await blob.arrayBuffer();
   await fs.writeFile(path, new Uint8Array(arrayBuf));
@@ -1158,8 +1162,9 @@ async function saveVideoToVfs() {
 }
 
 async function saveAudioToVfs() {
-  const path = prompt("VFS save audio target path:", sourcePath || "/audio.wav");
-  if (!path || !audioBuffer) return alert("Load audio first!");
+  const path = await modal.prompt("Choose a VFS save target path:", sourcePath || "/audio.wav", { title: "Save audio", maxLength: 1024 });
+  if (!path) return;
+  if (!audioBuffer) { await modal.alert("Load audio first!", { title: "No audio loaded" }); return; }
   const wavBlob = audioBufferToWavBlob(audioBuffer);
   const arrayBuf = await wavBlob.arrayBuffer();
   await fs.writeFile(path, new Uint8Array(arrayBuf));

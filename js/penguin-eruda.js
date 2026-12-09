@@ -265,7 +265,7 @@ function installN3xnErudaEnhancements(win, doc) {
   }, true);
 
   doc.addEventListener("pointerdown", (event) => {
-    if (menu && !menu.contains(event.target)) closeMenu();
+    if (menu && !menu.contains(event.target) && !(event.composedPath?.() || []).includes(menu)) closeMenu();
   }, true);
   doc.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeMenu();

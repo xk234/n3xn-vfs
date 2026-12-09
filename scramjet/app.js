@@ -199,7 +199,7 @@ async function boot() {
     if (!/^wss?:\/\//i.test(value)) { status("Wisp must be a ws:// or wss:// URL", "failed"); return; }
     try {
       status("Testing Wisp tunnel end-to-end…");
-      const selected = value === "auto" ? await proxy.selectWorkingWisp() : await proxy.selectWorkingWisp(value);
+      const selected = value === "auto" ? await proxy.selectWorkingWisp() : await proxy.selectWorkingWisp(value, { strict: true });
       localStorage.setItem(WISP_KEY, selected);
       $("settings").close();
       status("Verified tunnel: " + selected, "ready");

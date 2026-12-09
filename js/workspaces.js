@@ -220,7 +220,10 @@ export async function readWorkspaceConfig(id) {
   const parsed = JSON.parse(await readText(path));
   const check = validateWorkspaceConfig(parsed);
   if (!check.valid) throw new Error("Invalid workspace config:\n" + check.errors.join("\n"));
-  return merge(DEFAULT_CONFIG, parsed);
+  const merged = merge(DEFAULT_CONFIG, parsed);
+  // v1 manifests created before opaque sandbox defaults remain explicit trusted compatibility projects.
+  if (!parsed.security) merged.security.isolation.level = "same-origin-path";
+  return merged;
 }
 export async function saveWorkspaceConfig(id, patch) {
   const current = await readWorkspaceConfig(id);

@@ -1,6 +1,3 @@
-import * as proxy from "../js/offline-proxy.js";
-import { createSettingsController } from "./modules/settings.js";
-
 const $ = (id) => document.getElementById(id);
 const DB_NAME = "dexx.settings";
 const DB_VERSION = 1;
@@ -168,20 +165,10 @@ async function initUpdateChecker() {
   }
 }
 
-async function boot() {
-  const status = (message, state = "ready") => {
-    setStatus("transport-status", message);
-    console[state === "failed" ? "warn" : "info"]("[Dexx settings]", message);
-  };
-  const settings = createSettingsController(proxy, status);
-  settings.init();
-  // The settings page must remain usable even when the proxy backend or Wisp
-  // pool is temporarily unavailable. Initialize transport only when the user
-  // explicitly asks to test/apply a Wisp.
-  status("Settings loaded · transport will initialize when you test a Wisp.", "ready");
+let settingsExtrasInitialized = false;
+export async function initSettingsExtras() {
+  if (settingsExtrasInitialized) return;
+  settingsExtrasInitialized = true;
+  setStatus("transport-status", "Settings loaded · transport initializes when you test a Wisp.");
   await Promise.all([initUserScript(), initUpdateChecker()]);
 }
-boot().catch(error => {
-  setStatus("transport-status", "Settings startup failed: " + (error.message || error));
-  console.error("[Dexx settings] startup failed:", error);
-});

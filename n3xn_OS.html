@@ -1349,8 +1349,8 @@ html.glass-on .browser-chrome .bw-bookmarks {
       desktopDim: 0.35,
       promptFullscreen: true,
       injectDevtoolsIntoFrames: true,
-      dexxWisp: '',
-      dexxShuffle: true,
+      dexxWisp: (() => { try { return localStorage.getItem('n3xn_dexx_os_wisp') || ''; } catch (_) { return ''; } })(),
+      dexxShuffle: (() => { try { return localStorage.getItem('n3xn_dexx_os_shuffle') !== '0'; } catch (_) { return true; } })(),
       globalBrightness: 1,
       globalContrast: 1,
       globalSaturate: 1,
@@ -1640,7 +1640,11 @@ html.glass-on .browser-chrome .bw-bookmarks {
             allow: tab.allow || state.settings.defaultAllow || DEFAULT_ALLOW,
             sandbox: state.settings.defaultSandbox || DEFAULT_SANDBOX,
             allowFullscreen: tab.allowFullscreen !== false && (tab.allowFullscreen || state.settings.allowFullscreen),
-            proxyTopLevel: true
+            proxyTopLevel: true,
+            attributes: {
+              'data-blocksi-src': state.settings.blocksiFakeSrc || BLOCKSI_FAKE_SRC,
+              'data-blocksi-processed': state.settings.blocksiProcessed || BLOCKSI_PROC
+            }
           });
           const iframe = proxyFrame.frame;
           iframe.setAttribute('referrerpolicy', 'no-referrer');

@@ -267,7 +267,7 @@ function syncTabMetadata(tab) {
     const icon = pageDoc?.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');
     if (icon) {
       try {
-        const href = new URL(icon.getAttribute("href") || icon.href, pageWindow.location.href).href;
+        const href = new URL(icon.getAttribute("href") || icon.href, tab.url || pageWindow.location.href).href;
         if (/^(https?:|data:|blob:)/i.test(href) && href !== tab.favicon) {
           tab.favicon = href;
           changed = true;

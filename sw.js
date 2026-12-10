@@ -164,10 +164,10 @@ function dexxRouteEvent(event) {
   const alias = url.pathname.startsWith(DEXX_ALIAS_PREFIX);
   if (!alias && !url.pathname.startsWith(DEXX_PREFIX)) return event;
   const payload = url.pathname.slice(alias ? DEXX_ALIAS_PREFIX.length : DEXX_PREFIX.length);
-  url.pathname = DEXX_PREFIX + payload;
-  if (!payload.startsWith("~n1") && !payload.startsWith("~n2.")) return event;
-  const decoded = unshuffleRoutePayload(payload);
-  url.pathname = DEXX_PREFIX + decoded;
+  let normalizedPayload = payload;
+  if (payload.startsWith("~n1") || payload.startsWith("~n2.")) normalizedPayload = unshuffleRoutePayload(payload);
+  url.pathname = DEXX_PREFIX + normalizedPayload;
+  if (!alias && normalizedPayload === payload) return event;
   const wrapRequest = original => new Proxy(original, {
     get(target, property) {
       if (property === "url") return url.href;
@@ -185,12 +185,6 @@ function dexxRouteEvent(event) {
     }
   });
 }
-const DEXX_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
-const DEXX_WASM_REMOTE = "https://raw.githubusercontent.com/xk234/PenguinProxy/432cc044eacb13b20d004cf7c5ca46ecff545f15/scramjet.wasm.wasm";
-let dexxWorker = null;
-let dexxWorkerError = null;
-let dexxWorkerReady = Promise.resolve(null);
-const DEXX_DB_STORES = ["config", "cookies", "redirectTrackers", "referrerPolicies", "publicSuffixList"];
 
 function openDexxDatabase() {
   return new Promise((resolve, reject) => {
@@ -1360,7 +1354,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_UI_ALIAS)) {
     const target = new URL(url.href);
     target.pathname = "/scramjet/" + url.pathname.slice(DEXX_UI_ALIAS.length);
-    event.respondWith(fetch(new Request(target, req)));
+    event.respondWith(fetch(target.href, { method: req.method, cache: req.cache }));
     return;
   }
 

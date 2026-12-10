@@ -247,7 +247,7 @@ function reportInit(phase, detail = null, level = "info") {
   if (typeof window !== "undefined") {
     window.__n3xnProxyStatus = { ...payload, ready: phase === "ready", error: initError };
   }
-  try { window.__n3xnRuntimeMonitor?.push("scramjet-init", payload, "scramjet"); } catch (_) {}
+  try { window.__n3xnRuntimeMonitor?.push("proxy-init", payload, "proxy"); } catch (_) {}
   try { (console[level] || console.info).call(console, "[Dexx Proxy]", phase, detail || ""); } catch (_) {}
 }
 
@@ -279,18 +279,18 @@ async function waitForScramjetWorkerBootstrap(serviceWorker) {
     const channel = new MessageChannel();
     const timer = setTimeout(() => {
       channel.port1.close();
-      reject(new Error("Timed out waiting for the root service worker's Scramjet bootstrap."));
+      reject(new Error("Timed out waiting for the root service worker's proxy bootstrap."));
     }, 12000);
     channel.port1.onmessage = (event) => {
       clearTimeout(timer);
       channel.port1.close();
       const result = event.data || {};
       if (result.ready) resolve(result);
-      else reject(new Error(result.error || "Scramjet service-worker initialization failed."));
+      else reject(new Error(result.error || "Dexx Proxy service-worker initialization failed."));
     };
     try { serviceWorker.postMessage({ type: "N3XN_SCRAMJET_BOOTSTRAP" }, [channel.port2]); }
     catch (error) { clearTimeout(timer); channel.port1.close(); reject(error); }
-  }), "Scramjet worker bootstrap", 13000);
+  }), "Dexx Proxy worker bootstrap", 13000);
 }
 
 function loadScramjetBundle() {
@@ -304,7 +304,7 @@ function loadScramjetBundle() {
       : reject(new Error("Dexx Proxy bundle did not expose its controller loader"));
     script.onerror = () => reject(new Error("Could not load " + script.src));
     document.head.appendChild(script);
-  }), "Scramjet controller bundle", 20000);
+  }), "Dexx Proxy engine bundle", 20000);
 }
 
 async function configureTransport(wisp) {
@@ -336,7 +336,7 @@ export async function initialize({ wisp } = {}) {
       const serviceWorker = await waitForServiceWorkerControl();
       globalThis.__N3XN_URL_SHUFFLE_ENABLED = routeShuffleEnabled;
       try { serviceWorker.postMessage({ type: "N3XN_URL_SHUFFLE", enabled: routeShuffleEnabled }); } catch (_) {}
-      stage = "checking-scramjet-worker-database";
+      stage = "checking-proxy-worker-database";
       reportInit(stage);
       await waitForScramjetWorkerBootstrap(serviceWorker);
       stage = "loading-controller-bundle";
@@ -344,7 +344,7 @@ export async function initialize({ wisp } = {}) {
       await loadScramjetBundle();
 
       const { ScramjetController } = window.$n3xnProxyLoadController();
-      if (typeof ScramjetController !== "function") throw new Error("ScramjetController is unavailable");
+      if (typeof ScramjetController !== "function") throw new Error("Dexx Proxy controller is unavailable");
       stage = "initializing-controller";
       reportInit(stage, "Using the n3xn root service worker and /scramjet/proxy/ route");
       controller = new ScramjetController({
@@ -365,7 +365,7 @@ export async function initialize({ wisp } = {}) {
         }
       });
       window.__n3xnProxyController = controller;
-      await timeout(controller.init(), "Scramjet controller initialization", 25000);
+      await timeout(controller.init(), "Dexx Proxy engine initialization", 25000);
 
       stage = "loading-bare-mux";
       reportInit(stage);
@@ -458,7 +458,7 @@ export async function createFrame(container, url = "", options = {}) {
   if (!container || typeof container.appendChild !== "function") throw new TypeError("createFrame requires a DOM container");
   const frame = instance.createFrame();
   const iframe = getFrameElement(frame);
-  if (!iframe) throw new Error("Scramjet createFrame() did not return an iframe");
+  if (!iframe) throw new Error("Dexx Proxy could not create an iframe");
   iframe.title = options.title || "n3xn proxied application";
   iframe.referrerPolicy = "no-referrer";
   iframe.style.width = "100%";
@@ -492,7 +492,7 @@ export function evaluate(frame, source) {
     if (!win || !win.document) throw new Error("Frame is not ready or is not same-origin");
     return win.eval(String(source));
   } catch (error) {
-    throw new Error("Scramjet evaluate failed: " + (error?.message || error));
+    throw new Error("Dexx Proxy evaluate failed: " + (error?.message || error));
   }
 }
 export function registerInitScript(source, id = "n3xn-app-init") {
@@ -513,7 +513,7 @@ export function getStatus() {
     prefix: PREFIX,
     controllerAssets: new URL(".", BASE).href,
     wasm: WASM_URL,
-    offlineCache: "n3xn-scramjet-offline-v1",
+    offlineCache: "n3xn-dexx-proxy-offline-v1",
     wispPool: BUILTIN_WISPS.length,
     wispHealth: { ...wispHealth }
   };

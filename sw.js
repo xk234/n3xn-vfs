@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.89-beta — SW-level Eruda + forced top-level cloak injection */
-const SHELL = "n3xn-shell-v4-0-89";
+/* n3xn VFS SW v4.0.90-beta — structured update messages + stable Dexx startup */
+const SHELL = "n3xn-shell-v4-0-90";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v11";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v12";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -598,7 +598,6 @@ const MONACO_CORE = [
   "min/vs/language/json/jsonWorker.js",
   "min/vs/language/typescript/tsMode.js",
   "min/vs/language/typescript/tsWorker.js",
-  "min/vs/basic-languages/monaco.contribution.js",
   "min/vs/basic-languages/javascript/javascript.js",
   "min/vs/basic-languages/typescript/typescript.js",
   "min/vs/basic-languages/html/html.js",
@@ -2086,7 +2085,7 @@ self.addEventListener("message", (event) => {
 });
 // original:
 self.addEventListener("message", (event) => {
-  if (event.data === "SKIP_WAITING") self.skipWaiting();
+  if (event.data === "SKIP_WAITING" || event.data?.type === "SKIP_WAITING") self.skipWaiting();
   const data = event.data;
   if (!data || typeof data !== "object") return;
   if (data.type === "N3XN_PROXY_WISP_ACTIVE") {

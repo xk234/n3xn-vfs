@@ -70,14 +70,16 @@
   };
 })(typeof window !== "undefined" ? window : null);
 
-const N3XN_MONACO_CDN_BASE = "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/";
+const N3XN_MONACO_CDN_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/";
 
 function getN3xnMonacoBases(_win) {
   // Use pinned, real package roots. The Pages /monaco/ path may be an SPA
   // fallback until the complete Monaco distribution is uploaded.
   return [
-    "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/",
-    "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/"
+    // jsDelivr serves the full worker tree reliably; cdnjs may return a
+    // challenge HTML document for workerMain.js, which OXC then parses as JS.
+    "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/",
+    "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/"
   ];
 }
 function loadN3xnMonaco(win, doc) {
@@ -444,78 +446,79 @@ function installPenguinEruda(doc, openPanel = false) {
       // Preserve Eruda's textarea as the collapsed Execute-area trigger and
       // as the value source consumed by its original Execute/Cancel handlers.
       const originalInputStyle = input.getAttribute("style");
+      let editor = null;
+      let editorLoading = false;
+      let base = N3XN_MONACO_CDN_BASE;
+      const showEditorError = (error) => {
+        editorLoading = false;
+        console.warn("[Penguin] Eruda Console Monaco unavailable:", error);
+        host.textContent = "Monaco unavailable: " + (error?.message || error) + ". Original Eruda editor remains available.";
+        host.style.color = "#fca5a5";
+      };
+      const startEditor = () => {
+        try {
+          if (!win.require || !win.require.config) throw new Error("Monaco AMD loader is unavailable");
+          base = win.__n3xnMonacoBase || base;
+          win.require(["vs/editor/editor.main"], () => {
+            try {
+              if (!host.isConnected) { editorLoading = false; return; }
+              editor = win.monaco.editor.create(host, {
+                value: input.value || "",
+                language: "javascript",
+                theme: definePenguinMonacoTheme(win),
+                automaticLayout: true,
+                minimap: { enabled: false },
+                fontSize: 13,
+                scrollBeyondLastLine: false,
+                wordWrap: "on",
+                lineNumbers: "on",
+                tabSize: 2
+              });
+              editor.onDidChangeModelContent(() => {
+                input.value = editor.getValue();
+                input.dispatchEvent(new win.Event("input", { bubbles: true }));
+              });
+              host.addEventListener("pointerdown", () => {
+                input.focus();
+                editor.focus();
+              });
+              const execute = inputContainer.querySelector(".execute");
+              if (execute) {
+                editor.addCommand(win.monaco.KeyMod.CtrlCmd | win.monaco.KeyCode.Enter, () => execute.click());
+              }
+              editorLoading = false;
+              syncVisibility();
+            } catch (error) { showEditorError(error); }
+          }, showEditorError);
+        } catch (error) { showEditorError(error); }
+      };
+      const ensureEditor = () => {
+        // Do not download Monaco or create its workers on every proxied page.
+        // The original Eruda textarea remains available until the user opens it.
+        if (editor || editorLoading) return;
+        editorLoading = true;
+        loadN3xnMonaco(win, doc).then(loadedBase => {
+          base = loadedBase;
+          startEditor();
+        }).catch(showEditorError);
+      };
       const syncVisibility = () => {
         const expanded = inputContainer.classList.contains("active");
         host.style.display = expanded ? "block" : "none";
         if (expanded) {
           input.style.opacity = "0";
           input.style.pointerEvents = "none";
+          ensureEditor();
+          if (editor) win.requestAnimationFrame(() => editor.layout());
         } else if (originalInputStyle == null) {
           input.removeAttribute("style");
         } else {
           input.setAttribute("style", originalInputStyle);
         }
-        if (expanded && editor) win.requestAnimationFrame(() => editor.layout());
       };
       const observer = new win.MutationObserver(syncVisibility);
       observer.observe(inputContainer, { attributes: true, attributeFilter: ["class"] });
-
-      let editor = null;
-      let base = N3XN_MONACO_CDN_BASE;
-      const startEditor = () => {
-        try {
-          if (!win.require || !win.require.config) throw new Error("Monaco AMD loader is unavailable");
-          base = win.__n3xnMonacoBase || base;
-          win.require(["vs/editor/editor.main"], () => {
-            if (!host.isConnected) return;
-            editor = win.monaco.editor.create(host, {
-              value: input.value || "",
-              language: "javascript",
-              theme: definePenguinMonacoTheme(win),
-              automaticLayout: true,
-              minimap: { enabled: false },
-              fontSize: 13,
-              scrollBeyondLastLine: false,
-              wordWrap: "on",
-              lineNumbers: "on",
-              tabSize: 2
-            });
-            editor.onDidChangeModelContent(() => {
-              input.value = editor.getValue();
-              input.dispatchEvent(new win.Event("input", { bubbles: true }));
-            });
-            host.addEventListener("pointerdown", () => {
-              // Eruda expands its native Execute area on textarea focus.
-              input.focus();
-              editor.focus();
-            });
-            const execute = inputContainer.querySelector(".execute");
-            if (execute) {
-              editor.addCommand(win.monaco.KeyMod.CtrlCmd | win.monaco.KeyCode.Enter, () => {
-                execute.click();
-              });
-            }
-            syncVisibility();
-          }, error => {
-            console.warn("[Penguin] Monaco editor failed to initialize:", error);
-            host.textContent = "Monaco failed to load. Eruda's original editor is still available.";
-            host.style.color = "#fca5a5";
-          });
-        } catch (error) {
-          console.warn("[Penguin] Monaco editor setup failed:", error);
-          host.textContent = "Monaco unavailable: " + (error.message || error);
-          host.style.color = "#fca5a5";
-        }
-      };
-
-      loadN3xnMonaco(win, doc).then(loadedBase => {
-        base = loadedBase;
-        startEditor();
-      }).catch(error => {
-        console.warn("[Penguin] Eruda Console Monaco unavailable:", error);
-        host.textContent = "Monaco unavailable: " + (error.message || error) + ". Original Eruda editor remains available.";
-        host.style.color = "#fca5a5";
-      });
+      syncVisibility();
       return true;
     };
 

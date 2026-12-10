@@ -124,6 +124,21 @@ export function createSettingsController(proxy, status) {
 
   function init() {
     populateWispOptions(readSavedWisp());
+    const routeSelect = $("proxy-route-prefix");
+    const applyRoute = $("apply-route-prefix");
+    if (routeSelect && applyRoute) {
+      routeSelect.value = proxy.getRoutePrefix();
+      applyRoute.addEventListener("click", () => {
+        const selected = routeSelect.value;
+        try {
+          proxy.setRoutePrefix(selected);
+          status("Proxy route set to " + selected + " · reloading to apply", "ready");
+          location.reload();
+        } catch (error) {
+          status(error.message || String(error), "failed");
+        }
+      });
+    }
     renderShuffleButton();
     setupMonacoWarm();
 

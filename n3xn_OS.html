@@ -4031,5 +4031,14 @@ html.glass-on .browser-chrome .bw-bookmarks {
   else boot();
 })();
 </script>
+<script type="module">
+  // Same cloak shell as the VFS entry, always enabled for this standalone OS.
+  // Its nested-frame guard prevents the inner document from wrapping again.
+  import { activatePenguinStyleCloakShell } from "./n3xn-cloak-privacy-tools/cloak-shell.js";
+  if (window.top === window) {
+    const result = activatePenguinStyleCloakShell({ force: true });
+    if (!result.activated) console.warn("[n3xn OS] cloak shell not activated:", result.reason);
+  }
+</script>
 </body>
 </html>

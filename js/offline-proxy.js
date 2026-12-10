@@ -519,6 +519,9 @@ export async function createFrame(container, url = "", options = {}) {
   iframe.style.height = "100%";
   iframe.style.border = "0";
   iframe.setAttribute("allow", options.allow || "fullscreen; autoplay; clipboard-read; clipboard-write; gamepad");
+  if (options.sandbox) iframe.setAttribute("sandbox", String(options.sandbox));
+  if (options.allowFullscreen) iframe.setAttribute("allowfullscreen", "");
+  if (options.proxyTopLevel) iframe.dataset.n3xnProxyTopLevel = "1";
   attachFrameHooks(frame);
   container.appendChild(iframe);
   if (url) {

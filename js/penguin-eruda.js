@@ -124,7 +124,17 @@ function loadN3xnMonaco(win, doc) {
           const workerMain = new URL("vs/base/worker/workerMain.js", workerBase).href;
           const worker = "self.MonacoEnvironment={baseUrl:" + JSON.stringify(workerBase) +
             "};importScripts(" + JSON.stringify(workerMain) + ");";
-          return "data:text/javascript;charset=utf-8," + encodeURIComponent(worker);
+          // Reuse one tiny blob bootstrap URL for all Monaco worker instances
+          // in this document instead of rebuilding/percent-encoding a data URL.
+          if (!win.__n3xnMonacoWorkerBootstrapUrl) {
+            try {
+              win.__n3xnMonacoWorkerBootstrapUrl = win.URL.createObjectURL(
+                new win.Blob([worker], { type: "text/javascript" })
+              );
+            } catch (_) {}
+          }
+          return win.__n3xnMonacoWorkerBootstrapUrl ||
+            ("data:text/javascript;charset=utf-8," + encodeURIComponent(worker));
         }};
         win.require.config({paths:{vs:base + "vs"}});
         return base;

@@ -1409,11 +1409,11 @@ function dexxTargetUrlFromRoute(requestUrl) {
   }
 }
 
-function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isTopLevelDocument = true) {
-  if (!response || response.status === 204 || response.status === 304 || !isTopLevelDocument) return Promise.resolve(response);
+function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest = true) {
+  if (!response || response.status === 204 || response.status === 304 || !isDocumentRequest) return Promise.resolve(response);
   const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
   if (!contentType.includes("text/html")) return Promise.resolve(response);
-  return response.clone().text().then(html => {
+  return response.clone().text().then(async html => {
     if (!html) return response;
     // Cached HTML may already contain marker scripts from an earlier attempt
     // that were blocked by CSP or failed during startup. Never treat marker

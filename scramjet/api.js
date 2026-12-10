@@ -1,5 +1,5 @@
 /**
- * Public app-facing Scramjet API.
+ * Public app-facing Dexx Proxy API.
  * Import this from n3xn apps instead of depending on browser-shell internals.
  */
 import * as runtime from "../js/offline-proxy.js";

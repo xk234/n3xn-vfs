@@ -2139,7 +2139,8 @@ self.addEventListener("message", (event) => {
     event.waitUntil((async () => {
       try {
         await warmMonaco();
-        await warmMonacoPackage();
+        const result = await warmMonacoPackage();
+        try { event.source?.postMessage?.({ type: "N3XN_MONACO_PROGRESS", ...result }); } catch (_) {}
       } catch (error) {
         console.error("[n3xn Monaco] Full package warm failed:", error);
         try { event.source?.postMessage?.({ type: "N3XN_MONACO_PROGRESS", version: MONACO_VERSION, phase: "error", error: error?.message || String(error) }); } catch (_) {}

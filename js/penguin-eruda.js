@@ -1027,35 +1027,40 @@ function installPenguinEruda(doc, openPanel = false) {
     };
 
     loadErudaBundle().then((source) => {
-      // Give each target document its own persistent Blob URL so later
-      // frame loads and Eruda interactions never encounter a revoked resource.
-      const blobOwner = getN3xnShellWindow(win);
-      const bundleUrl = blobOwner.URL.createObjectURL(new blobOwner.Blob([source], { type: "text/javascript" }));
-      (win.__n3xnErudaBlobUrls ||= []).push(bundleUrl);
+      // Execute the fetched bundle as a nonce-authorized inline classic script.
+      // A Blob URL created in the outer shell is rewritten by Scramjet into a
+      // /dexx/blob: route, where the root SW correctly returns HTML rather than
+      // JavaScript. Inline execution avoids that URL-rewrite path entirely.
       const script = doc.createElement("script");
-      script.async = true;
-      const bootNonce = doc.querySelector('script[data-n3xn-runtime-devtools][nonce],script[data-n3xn-runtime-devtools][data-nonce]');
+      script.async = false;
+      script.dataset.n3xnErudaInlineBundle = "1";
+      const bootNonce = doc.querySelector(
+        'script[data-n3xn-proxy-eruda][nonce],script[data-n3xn-runtime-devtools][nonce],' +
+        'script[data-n3xn-proxy-eruda][data-nonce],script[data-n3xn-runtime-devtools][data-nonce]'
+      );
       const inheritedNonce = bootNonce?.nonce || bootNonce?.getAttribute("data-nonce") ||
         doc.querySelector("script[nonce]")?.nonce;
       if (inheritedNonce) script.nonce = inheritedNonce;
-      script.src = bundleUrl;
-      script.onload = () => {
-        win.__penguinErudaLoading = false;
-        if (!initializeErudaHidden()) {
-          console.warn("[Penguin Pop Out] Eruda loaded, but did not initialize in the page frame.");
-        }
-      };
-      script.onerror = () => {
-        win.__penguinErudaLoading = false;
-        if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.restoreToNative();
-        console.warn("[Penguin Pop Out] Eruda blob script could not execute in the page frame.");
-      };
+      script.textContent = source;
       const parent = doc.head || doc.documentElement;
       if (!parent) {
         win.__penguinErudaLoading = false;
         return;
       }
       parent.appendChild(script);
+      script.remove();
+      win.__penguinErudaLoading = false;
+      if (win.eruda) {
+        if (!initializeErudaHidden()) {
+          console.warn("[Penguin Pop Out] Eruda bundle executed, but initialization did not complete.");
+        } else {
+          console.info("[Penguin Pop Out] Eruda initialized in the proxied page.");
+        }
+      } else {
+        win.__penguinErudaLoading = false;
+        if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.restoreToNative();
+        console.warn("[Penguin Pop Out] Eruda bundle ran without exposing window.eruda; the page CSP may have blocked inline execution.");
+      }
     }).catch((error) => {
       // Opaque srcdoc sandboxes have origin "null", so a CORS fetch may be
       // rejected even though a classic script resource is permitted.

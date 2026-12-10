@@ -10,7 +10,15 @@ const BASE = new URL("../scramjet/", import.meta.url);
 // Each browser UI owns a matching visible proxy route. The shared root SW
 // normalizes both prefixes only at the engine boundary.
 const UI_PREFIX = location.pathname.startsWith("/dexx/") ? "/dexx/" : "/scramjet/";
-const PREFIX = UI_PREFIX + "proxy/";
+const ROUTE_PREFIX_STORAGE_KEY = "n3xn_dexx_route_prefix";
+function readRoutePrefix() {
+  try {
+    const saved = localStorage.getItem(ROUTE_PREFIX_STORAGE_KEY);
+    if (saved === "/dexx/" || saved === "/scramjet/") return saved;
+  } catch (_) {}
+  return UI_PREFIX;
+}
+let PREFIX = readRoutePrefix();
 const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
 const WASM_PATH = new URL("../scramjet.wasm.wasm", BASE).pathname;
 const WISP_KEY = "n3xn_dexx_wisp";
@@ -69,6 +77,15 @@ function dexxCodecDecode(value) {
     out += base.charAt(((idx - i) % base.length + base.length) % base.length);
   }
   try { return decodeURIComponent(out); } catch (_) { return out; }
+}
+
+export function getRoutePrefix() { return PREFIX; }
+export function setRoutePrefix(prefix) {
+  const value = String(prefix || "");
+  if (value !== "/dexx/" && value !== "/scramjet/") throw new TypeError("Proxy route must be /dexx/ or /scramjet/");
+  PREFIX = value;
+  try { localStorage.setItem(ROUTE_PREFIX_STORAGE_KEY, value); } catch (_) {}
+  return PREFIX;
 }
 
 export function isUrlShuffleEnabled() { return routeShuffleEnabled; }
@@ -570,7 +587,7 @@ export function getController() { return controller; }
 export function getBareMuxConnection() { return bareMuxConnection; }
 
 const api = {
-  initialize, setWisp, selectWorkingWisp, getWispPool, isUrlShuffleEnabled, setUrlShuffleEnabled, vfsUrl, createFrame, openUrl, injectScript, injectStyle,
+  initialize, setWisp, selectWorkingWisp, getWispPool, getRoutePrefix, setRoutePrefix, isUrlShuffleEnabled, setUrlShuffleEnabled, vfsUrl, createFrame, openUrl, injectScript, injectStyle,
   evaluate, registerInitScript, onFrameLoad, getStatus, getController,
   getBareMuxConnection
 };

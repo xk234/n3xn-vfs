@@ -20,6 +20,7 @@
 
   const bootstrapScript = document.currentScript;
   const proxyRoute = bootstrapScript?.dataset?.n3xnProxyUrl || "";
+  const initialTargetUrl = bootstrapScript?.dataset?.n3xnTargetUrl || "";
   let targetUrl = proxyRoute;
   if (!targetUrl) {
     try { targetUrl = window.frameElement?.getAttribute("src") || ""; } catch (_) {}
@@ -34,7 +35,7 @@
   const nonce = bootstrapScript?.nonce || "";
   const nonceAttr = nonce ? ' nonce="' + escapeAttr(nonce) + '"' : "";
   const shell = `<!doctype html>
-<html lang="en" data-n3xn-proxy-shell="1">
+<html lang="en" data-n3xn-proxy-shell="1" data-n3xn-target-url="${escapeAttr(initialTargetUrl)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -71,7 +72,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
         observer=new MutationObserver(sync);
         observer.observe(doc.documentElement,{subtree:true,childList:true,attributes:true,characterData:true});
       }
-      try{window.parent.postMessage({type:"n3xn-proxy-page-chrome",title,iconUrl:icon.href,url:page.contentWindow.location.href},"*");}catch(_){}
+      try{window.parent.postMessage({type:"n3xn-proxy-page-chrome",title,iconUrl:icon.href,url:page.contentWindow.location.href||initialTargetUrl},"*");}catch(_){}
     }catch(_){}
   }
   page.addEventListener("load",sync);

@@ -209,13 +209,20 @@ export function getWispPool() { return BUILTIN_WISPS.slice(); }
 export async function selectWorkingWisp(preferred = null, { exclude = [], strict = false } = {}) {
   const now = Date.now();
   const candidates = strict ? [preferred] : [preferred, ...BUILTIN_WISPS];
-  const all = [...new Set(candidates.filter(Boolean))].filter(url => {
+  let all = [...new Set(candidates.filter(Boolean))].filter(url => {
     if (exclude.includes(url)) return false;
     const cooldown = wispCooldowns.get(url) || 0;
     const failedAt = wispHealth[url]?.failedAt || 0;
     return cooldown <= now && (!failedAt || now - failedAt > WISP_FAILURE_COOLDOWN);
   });
-  if (!all.length) throw new Error("No Wisp candidates are currently available");
+  // A transient batch of failed probes must not permanently lock the whole
+  // pool. If every endpoint is cooling down, retry the configured candidates
+  // instead of reporting that no candidates exist without testing them.
+  if (!all.length) {
+    all = [...new Set(candidates.filter(Boolean))].filter(url => !exclude.includes(url));
+    if (all.length) console.info("[Dexx Proxy] All Wisp candidates were cooling down; retrying the pool.");
+  }
+  if (!all.length) throw new Error("No Wisp candidates are configured");
   reportInit("probing-wisp-pool", "Checking " + all.length + " Wisp endpoints");
   const handshakes = await Promise.all(all.map(async url => ({
     url, latency: await probeWispHandshake(url)

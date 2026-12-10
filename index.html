@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>n3xn Virtual FileSystem v4.0.79-beta</title>
+  <title>n3xn Virtual FileSystem v4.0.80-beta</title>
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -108,7 +108,7 @@
         <a href="./" class="btn small ghost" id="btn-home" title="Return to n3xn Home">⌂ Home</a>
         <a href="/mc/index.html" class="btn small primary" id="btn-mc-open" title="Minecraft 1.8 EaglerCraft">Minecraft</a>
         <button type="button" class="btn small primary" id="btn-workspaces" title="Create or launch a N3XN application workspace">WorkSpaces</button>
-        <a href="/scramjet/" class="btn small ghost" id="btn-dexx-proxy-open" title="n3xn (Beta): Dexx Proxy">Dexx Proxy</a>
+        <a href="/dexx/" class="btn small ghost" id="btn-dexx-proxy-open" title="Dexx is a newer, very beta Scramjet-powered browser">Dexx · VERY BETA</a>
         <a href="/python/" class="btn small ghost" id="btn-python-open" title="Python WebAssembly Studio">Python</a>
         <a href="/dreamland/" class="btn small ghost" id="btn-dreamland-open" title="Dreamland Studio">Dreamland</a>
         <a href="/settings/" class="btn small ghost" id="btn-settings" title="Settings">Settings</a>
@@ -208,6 +208,14 @@
               <div class="welcome-mark">n3xn</div>
               <h2>Welcome to your workspace</h2>
               <p class="welcome-subtitle">Your browser-based development environment</p>
+              <section class="welcome-browser-promo" aria-label="Experimental browser feature" style="max-width:640px;margin:18px auto 0;padding:16px 18px;border:1px solid rgba(255,92,112,.38);border-radius:12px;background:linear-gradient(120deg,rgba(255,64,91,.10),rgba(84,167,255,.07));text-align:left">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+                  <strong style="letter-spacing:.08em">DEXX BROWSER</strong>
+                  <span style="font:10px ui-monospace,monospace;color:#ff8b9b;border:1px solid rgba(255,92,112,.45);border-radius:20px;padding:3px 7px">VERY BETA · SCRAMJET</span>
+                </div>
+                <p style="font-size:12px;line-height:1.55;opacity:.82;margin:0 0 10px">A newer experimental browser engine with Wisp transport, URL rewriting, local VFS routes, and session restoration. Site compatibility is still being worked on; it is separate from the stable VFS workspace.</p>
+                <a href="/dexx/" class="btn small primary" style="display:inline-flex;text-decoration:none">Try Dexx Browser ↗</a>
+              </section>
               <div class="welcome-actions">
                 <button type="button" id="welcome-new-file" class="btn primary">＋ New File</button>
                 <button type="button" id="welcome-import" class="btn">Import Files</button>

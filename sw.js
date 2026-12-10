@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.93-beta — absolute cloak assets and cached Eruda loader */
-const SHELL = "n3xn-shell-v4-0-93";
+/* n3xn VFS SW v4.0.94-beta — bypass Scramjet for decoded same-origin targets */
+const SHELL = "n3xn-shell-v4-0-94";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v15";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v16";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -1392,6 +1392,34 @@ async function fetchDexxOffline(event) {
     const hit = await cache.match(event.request);
     if (hit) return event.request.method === "HEAD" ? hit : await injectN3xnRuntimeIntoDexxHtml(hit, requestUrl.href);
   }
+
+  // A shuffled Dexx route can point back to this Pages origin (for example,
+  // shell assets and same-origin app resources). Sending those through
+  // worker.fetch makes Scramjet reject them as a leaked real-origin reference.
+  // Decode the target and let the browser fetch the real same-origin path
+  // directly; that path no longer matches isDexxProxyPath, so this cannot loop.
+  const decodedTarget = dexxTargetUrlFromRoute(requestUrl.href);
+  if (decodedTarget) {
+    try {
+      const targetUrl = new URL(decodedTarget);
+      if (targetUrl.origin === self.location.origin && !isDexxProxyPath(targetUrl)) {
+        const method = event.request.method;
+        const init = {
+          method,
+          headers: event.request.headers,
+          credentials: "same-origin",
+          redirect: "follow",
+          cache: event.request.cache
+        };
+        if (method !== "GET" && method !== "HEAD") init.body = await event.request.clone().arrayBuffer();
+        console.info("[n3xn sw] Dexx same-origin target bypass:", targetUrl.pathname);
+        return await fetch(new Request(targetUrl.href, init));
+      }
+    } catch (error) {
+      console.warn("[n3xn sw] Same-origin target decode/bypass failed; falling back to Dexx:", error);
+    }
+  }
+
   try {
     const worker = dexxWorker || await dexxWorkerReady;
     if (!worker) return new Response("Dexx Proxy worker unavailable: " + (dexxWorkerError?.message || "initialization failed"), {

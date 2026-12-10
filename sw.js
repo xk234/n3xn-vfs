@@ -1652,27 +1652,38 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // The only settings URL is /dexx/settings. Serve the actual static HTML
-  // file without redirecting through /scramjet/ or through the proxy engine.
-  if (url.origin === self.location.origin && /^\/dexx\/settings\/?$/i.test(url.pathname)) {
-    if (url.pathname !== "/dexx/settings") {
-      event.respondWith(Response.redirect(new URL("/dexx/settings" + url.search, self.location.origin), 308));
+  // Serve settings HTML directly for both the canonical path and old bookmarks.
+  // Do not return Response.redirect() from a navigation fetch handler: Chrome
+  // rejects redirected responses when the navigation request uses redirect=manual.
+  if (url.origin === self.location.origin && /^\/(?:dexx|scramjet)\/settings\/?$/i.test(url.pathname)) {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      event.respondWith(new Response("Method not allowed", { status: 405, headers: { "Allow": "GET, HEAD" } }));
       return;
     }
-    const target = new URL("/dexx/settings.html" + url.search, self.location.origin);
-    event.respondWith(fetch(target.href, {
-      method: req.method,
-      cache: req.cache === "only-if-cached" ? "force-cache" : req.cache,
-      mode: "same-origin",
-      credentials: "same-origin",
-      redirect: "follow"
-    }));
-    return;
-  }
-  // Old /scramjet/settings links (including mixed-case bookmarks) now land
-  // on the single canonical settings URL instead of opening a dead route.
-  if (url.origin === self.location.origin && /^\/scramjet\/settings\/?$/i.test(url.pathname)) {
-    event.respondWith(Response.redirect(new URL("/dexx/settings" + url.search, self.location.origin), 308));
+    const target = new URL("/dexx/settings.html", self.location.origin);
+    event.respondWith((async () => {
+      try {
+        const settingsRequest = new Request(target.href, {
+          method: req.method,
+          headers: req.headers,
+          mode: "same-origin",
+          credentials: "same-origin",
+          cache: "no-store",
+          redirect: "follow"
+        });
+        const response = await fetch(settingsRequest);
+        if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+          throw new Error("The static /dexx/settings.html asset redirected instead of returning HTML.");
+        }
+        return response;
+      } catch (error) {
+        console.error("[n3xn sw] Dexx settings fetch failed:", error);
+        return new Response("Dexx settings could not be loaded: " + (error?.message || error), {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-N3XN-Dexx-Settings-Error": "static-fetch-failed" }
+        });
+      }
+    })());
     return;
   }
 

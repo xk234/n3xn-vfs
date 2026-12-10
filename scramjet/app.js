@@ -3,10 +3,16 @@ import { createSettingsController, readSavedWisp } from "./modules/settings.js";
 import { toggleEruda } from "../js/eruda.js";
 
 const $ = (id) => document.getElementById(id);
+const STORAGE_KEY = "n3xn_dexx_browser_state_v1";
+const MAX_TABS = 20;
+const MAX_HISTORY = 300;
 const tabs = [];
 let activeId = null;
 let nextId = 1;
-let initialized = false;
+let bookmarks = [];
+let closedTabs = [];
+let saveTimer = null;
+
 function status(message, state = "loading") {
   $("status-text").textContent = message;
   const pill = $("engine-status");
@@ -27,14 +33,51 @@ function vfsUrl(value) {
   const isFile = /^file:\/\//i.test(value);
   if (!isFile && !/^(vfs|n3xn):\/\//i.test(value)) return null;
   const parsed = new URL(value);
-  let path = isFile
-    ? (parsed.pathname || "/")
-    : (parsed.host ? "/" + parsed.host : "") + parsed.pathname;
+  let path = isFile ? (parsed.pathname || "/") : (parsed.host ? "/" + parsed.host : "") + parsed.pathname;
   if (isFile && parsed.host && parsed.host !== "localhost") path = "/" + parsed.host + path;
   path = decodeURIComponent(path || "/").replace(/\\/g, "/");
   const parts = path.split("/").filter(Boolean);
   if (parts.some((part) => part === "." || part === "..")) throw new Error("VFS paths cannot traverse outside the virtual root.");
   return location.origin + "/__n3xn__/vfs/" + parts.map(encodeURIComponent).join("/") + parsed.search + parsed.hash;
+}
+function safeStoredUrl(value) {
+  const url = String(value || "");
+  return !url || /^(https?:|vfs:|n3xn:|file:)/i.test(url) ? url : "";
+}
+function readBrowserState() {
+  try {
+    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (!value || value.version !== 1) return null;
+    return {
+      activeId: Number(value.activeId) || null,
+      tabs: Array.isArray(value.tabs) ? value.tabs.slice(0, MAX_TABS).map((tab) => ({
+        id: Number(tab.id) || 0,
+        url: safeStoredUrl(tab.url),
+        title: String(tab.title || "").slice(0, 300),
+        history: Array.isArray(tab.history) ? tab.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [],
+        historyIndex: Number.isInteger(tab.historyIndex) ? tab.historyIndex : -1
+      })).filter((tab) => tab.id > 0) : [],
+      bookmarks: Array.isArray(value.bookmarks) ? value.bookmarks.slice(0, 200).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160) })) : [],
+      closedTabs: Array.isArray(value.closedTabs) ? value.closedTabs.slice(0, 10).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160), history: Array.isArray(item.history) ? item.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [], historyIndex: Number(item.historyIndex) || -1 })) : []
+    };
+  } catch (_) { return null; }
+}
+function persistState() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        version: 1, activeId, bookmarks, closedTabs: closedTabs.slice(0, 10),
+        tabs: tabs.slice(0, MAX_TABS).map((tab) => ({
+          id: tab.id, url: tab.url, title: tab.title,
+          history: tab.history.slice(-80), historyIndex: tab.historyIndex
+        }))
+      }));
+    } catch (error) {
+      console.warn("[Dexx] Could not save browser session:", error);
+      status("Session storage is full; current tabs remain open", "failed");
+    }
+  }, 120);
 }
 function activeTab() { return tabs.find((tab) => tab.id === activeId) || null; }
 function faviconForTab(tab) {
@@ -56,23 +99,15 @@ function renderTabs() {
     const faviconUrl = faviconForTab(tab);
     if (faviconUrl) {
       const favicon = document.createElement("img");
-      favicon.className = "tab-favicon";
-      favicon.alt = "";
-      favicon.loading = "lazy";
-      favicon.src = faviconUrl;
+      favicon.className = "tab-favicon"; favicon.alt = ""; favicon.loading = "lazy"; favicon.src = faviconUrl;
       favicon.onerror = () => { favicon.replaceWith(makeTabPlaceholder()); };
       el.append(favicon);
-    } else {
-      el.append(makeTabPlaceholder());
-    }
+    } else el.append(makeTabPlaceholder());
     const label = document.createElement("span");
-    label.className = "tab-title";
-    label.textContent = tab.title || tab.url || "New tab";
-    label.title = tab.url || "New tab";
+    label.className = "tab-title"; label.textContent = tab.title || tab.url || "New tab"; label.title = tab.url || "New tab";
     el.append(label);
     const close = document.createElement("button");
-    close.className = "tab-close";
-    close.type = "button"; close.textContent = "×"; close.title = "Close tab";
+    close.className = "tab-close"; close.type = "button"; close.textContent = "×"; close.title = "Close tab";
     close.setAttribute("aria-label", "Close " + (tab.title || "tab"));
     close.addEventListener("click", (event) => { event.stopPropagation(); closeTab(tab.id); });
     el.append(close);
@@ -82,10 +117,45 @@ function renderTabs() {
 }
 function makeTabPlaceholder() {
   const icon = document.createElement("span");
-  icon.className = "tab-favicon-placeholder";
-  icon.textContent = "◉";
-  icon.setAttribute("aria-hidden", "true");
+  icon.className = "tab-favicon-placeholder"; icon.textContent = "◉"; icon.setAttribute("aria-hidden", "true");
   return icon;
+}
+function renderBookmarks() {
+  const host = $("bookmarks");
+  if (!host) return;
+  host.replaceChildren();
+  host.hidden = !bookmarks.length;
+  for (const item of bookmarks) {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "bookmark-chip"; button.textContent = item.title || item.url;
+    button.title = item.url;
+    button.addEventListener("click", () => navigate(activeTab(), item.url));
+    button.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      if (!confirm("Remove this bookmark?")) return;
+      bookmarks = bookmarks.filter((bookmark) => bookmark.url !== item.url);
+      renderBookmarks(); updateBookmarkButton(); persistState();
+    });
+    host.append(button);
+  }
+}
+function updateBookmarkButton() {
+  const tab = activeTab();
+  const button = $("bookmark");
+  if (!button) return;
+  const saved = !!tab && bookmarks.some((item) => item.url === tab.url);
+  button.textContent = saved ? "★" : "☆";
+  button.setAttribute("aria-pressed", String(saved));
+  button.title = saved ? "Remove bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)";
+}
+function toggleBookmark() {
+  const tab = activeTab();
+  if (!tab?.url) return;
+  const index = bookmarks.findIndex((item) => item.url === tab.url);
+  if (index >= 0) bookmarks.splice(index, 1);
+  else bookmarks.unshift({ url: tab.url, title: tab.title || tab.url });
+  renderBookmarks(); updateBookmarkButton(); persistState();
+  status(index >= 0 ? "Bookmark removed" : "Page bookmarked", "ready");
 }
 function updateControls() {
   const tab = activeTab();
@@ -93,26 +163,38 @@ function updateControls() {
   $("back").disabled = !tab || tab.historyIndex <= 0;
   $("forward").disabled = !tab || tab.historyIndex >= tab.history.length - 1;
   $("active-wisp").textContent = "Wisp: " + (proxy.getStatus().wisp || "—");
+  updateBookmarkButton();
 }
 function switchTab(id) {
   activeId = id;
   const active = tabs.find((tab) => tab.id === id) || null;
   for (const tab of tabs) tab.frame.frame.hidden = tab.id !== id || !tab.url;
-  // An empty tab is the browser's new-tab/home screen, not a blank iframe.
   $("welcome").hidden = !!active?.url;
-  renderTabs(); updateControls();
+  renderTabs(); updateControls(); persistState();
 }
-async function newTab(url = "") {
-  const id = nextId++;
+async function newTab(url = "", options = {}) {
+  if (tabs.length >= MAX_TABS) {
+    status("Tab limit reached (" + MAX_TABS + ")", "failed");
+    return null;
+  }
+  const id = Number(options.id) || nextId++;
+  nextId = Math.max(nextId, id + 1);
   const frame = await proxy.createFrame($("viewport"), "", { title: "n3xn browser tab" });
   frame.frame.classList.add("browser-frame");
   frame.frame.hidden = true;
-  // The root SW injects Eruda into every proxied HTML response. This load
-  // hook is a same-origin safety net for cached/edge cases where HTML
-  // rewriting is skipped; it never reaches outside the current tab.
+  const tab = {
+    id, frame, url: "", title: options.title || "New tab",
+    history: Array.isArray(options.history) ? options.history.slice(-80) : [],
+    historyIndex: Number.isInteger(options.historyIndex) ? options.historyIndex : -1,
+    localUrl: false
+  };
   frame.frame.addEventListener("load", () => {
     try {
       const doc = frame.frame.contentDocument;
+      if (doc?.title && tab.url) {
+        tab.title = doc.title.slice(0, 300);
+        renderTabs(); updateControls(); persistState();
+      }
       if (!doc || !doc.documentElement || doc.querySelector('script[data-n3xn-runtime-devtools="1"]')) return;
       const script = doc.createElement("script");
       script.src = new URL("/js/penguin-eruda.js", location.origin).href;
@@ -123,14 +205,22 @@ async function newTab(url = "") {
       (doc.head || doc.documentElement).appendChild(script);
       console.info("[Dexx Proxy] Eruda bootstrap attached to tab", id);
     } catch (error) {
-      console.debug("[Dexx Proxy] tab Eruda fallback unavailable", id, error);
+      console.debug("[Dexx Proxy] tab metadata/devtools access unavailable", id, error);
     }
   });
-  const tab = { id, frame, url: "", title: "New tab", history: [], historyIndex: -1, localUrl: false };
   tabs.push(tab);
   switchTab(id);
-  if (url) await navigate(tab, url);
+  if (url) await navigate(tab, url, { history: !options.restore });
+  else persistState();
   return tab;
+}
+function addVisit(url, title) {
+  if (!url || !/^https?:\/\//i.test(url)) return;
+  try {
+    const visits = JSON.parse(localStorage.getItem(STORAGE_KEY + ":visits") || "[]");
+    const next = [{ url, title: title || url, at: Date.now() }, ...visits.filter((item) => item.url !== url)].slice(0, MAX_HISTORY);
+    localStorage.setItem(STORAGE_KEY + ":visits", JSON.stringify(next));
+  } catch (_) {}
 }
 async function navigate(tab, input, { replace = false, history = true } = {}) {
   if (!tab) return;
@@ -148,8 +238,7 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
       if (preferredWisp) await proxy.setWisp(preferredWisp);
       tab.frame.go(url);
     }
-    tab.url = url;
-    tab.title = url;
+    tab.url = url; tab.title = url;
     if (history) {
       if (replace && tab.historyIndex >= 0) tab.history[tab.historyIndex] = url;
       else {
@@ -159,7 +248,9 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
       }
     }
     switchTab(tab.id);
+    addVisit(url, tab.title);
     status("Loading " + url, "ready");
+    persistState();
   } catch (error) {
     status(error.message || String(error), "failed");
     console.error("[Dexx Proxy Browser] navigation failed:", error);
@@ -169,10 +260,20 @@ function closeTab(id) {
   const index = tabs.findIndex((tab) => tab.id === id);
   if (index < 0) return;
   const [tab] = tabs.splice(index, 1);
+  closedTabs.unshift({ url: tab.url, title: tab.title, history: tab.history.slice(-80), historyIndex: tab.historyIndex });
+  closedTabs = closedTabs.slice(0, 10);
   try { tab.frame.frame.remove(); } catch (_) {}
-  if (!tabs.length) { activeId = null; $("welcome").hidden = false; newTab().catch(console.error); }
-  else if (activeId === id) switchTab(tabs[Math.max(0, index - 1)].id);
-  renderTabs(); updateControls();
+  if (!tabs.length) {
+    activeId = null; $("welcome").hidden = false;
+    newTab().catch(console.error);
+  } else if (activeId === id) switchTab(tabs[Math.max(0, index - 1)].id);
+  renderTabs(); updateControls(); persistState();
+}
+function reopenClosedTab() {
+  const saved = closedTabs.shift();
+  if (!saved) return;
+  newTab(saved.url, { ...saved, restore: true }).catch(console.error);
+  persistState();
 }
 function goHistory(direction) {
   const tab = activeTab();
@@ -181,13 +282,13 @@ function goHistory(direction) {
   if (index < 0 || index >= tab.history.length) return;
   tab.historyIndex = index;
   navigate(tab, tab.history[index], { history: false });
-  updateControls();
+  updateControls(); persistState();
 }
 function reload() {
   const tab = activeTab();
   if (!tab) return;
-  if (tab.localUrl) tab.frame.frame.contentWindow?.location.reload();
-  else tab.frame.frame.contentWindow?.location.reload();
+  try { tab.frame.frame.contentWindow?.location.reload(); }
+  catch (_) { tab.frame.go(tab.url); }
 }
 function showHome() {
   const tab = activeTab();
@@ -195,7 +296,37 @@ function showHome() {
   tab.url = ""; tab.title = "New tab"; tab.history = []; tab.historyIndex = -1;
   tab.frame.frame.src = "about:blank";
   $("welcome").hidden = false;
-  updateControls(); renderTabs(); status("New tab", "ready");
+  updateControls(); renderTabs(); status("New tab", "ready"); persistState();
+}
+function setupKeyboardShortcuts() {
+  document.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && key === "l") { event.preventDefault(); $("address").focus(); $("address").select(); }
+    else if (mod && key === "t") { event.preventDefault(); newTab().catch(console.error); }
+    else if (mod && key === "w") { event.preventDefault(); if (activeTab()) closeTab(activeId); }
+    else if (mod && key === "r") { event.preventDefault(); reload(); }
+    else if (mod && key === "d") { event.preventDefault(); toggleBookmark(); }
+    else if (mod && event.shiftKey && key === "t") { event.preventDefault(); reopenClosedTab(); }
+    else if (event.altKey && event.key === "ArrowLeft") { event.preventDefault(); goHistory(-1); }
+    else if (event.altKey && event.key === "ArrowRight") { event.preventDefault(); goHistory(1); }
+  });
+}
+async function restoreSession() {
+  const saved = readBrowserState();
+  if (!saved?.tabs.length) {
+    await newTab();
+    return;
+  }
+  bookmarks = saved.bookmarks;
+  closedTabs = saved.closedTabs;
+  renderBookmarks();
+  for (const record of saved.tabs) {
+    await newTab(record.url, { ...record, restore: true });
+  }
+  activeId = saved.activeId && tabs.some((tab) => tab.id === saved.activeId) ? saved.activeId : tabs[0]?.id;
+  switchTab(activeId);
+  status("Restored " + tabs.length + " tab" + (tabs.length === 1 ? "" : "s"), "ready");
 }
 async function boot() {
   const settings = createSettingsController(proxy, status);
@@ -210,15 +341,22 @@ async function boot() {
   $("forward").addEventListener("click", () => goHistory(1));
   $("reload").addEventListener("click", reload);
   $("home").addEventListener("click", showHome);
+  $("bookmark").addEventListener("click", toggleBookmark);
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
+  setupKeyboardShortcuts();
+  window.addEventListener("beforeunload", persistState);
   try {
     status("Initializing Dexx Proxy…");
     const preferredWisp = readSavedWisp();
     await proxy.initialize(preferredWisp ? { wisp: preferredWisp } : {});
-    initialized = true;
     status("Dexx Proxy ready", "ready");
-    await newTab();
-    window.n3xnProxyBrowser = { tabs, navigate: (url) => navigate(activeTab(), url), newTab, getStatus: proxy.getStatus };
+    await restoreSession();
+    window.n3xnProxyBrowser = {
+      tabs, navigate: (url) => navigate(activeTab(), url), newTab,
+      openUrlInNewTab: (url) => newTab(url),
+      getStatus: proxy.getStatus,
+      getBookmarks: () => bookmarks.slice()
+    };
     window.n3xn = window.n3xn || {};
     window.n3xn.proxyBrowser = window.n3xnProxyBrowser;
   } catch (error) {

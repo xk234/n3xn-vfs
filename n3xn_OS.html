@@ -1633,7 +1633,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
         try {
           const dexx = await import('./js/offline-proxy.js');
           dexx.setRoutePrefix('/dexx/', { persist: false });
-          await dexx.initialize(state.settings.dexxWisp ? { wisp: state.settings.dexxWisp } : {});
+          await dexx.initialize(state.settings.dexxWisp ? { wisp: state.settings.dexxWisp } : { autoWisp: true });
           dexx.setUrlShuffleEnabled(state.settings.dexxShuffle !== false);
           const proxyFrame = await dexx.createFrame(wrap, tab.url, {
             title: 'n3xn OS browser tab',
@@ -3643,7 +3643,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
           dexx.setRoutePrefix('/dexx/', { persist: false });
           dexx.setUrlShuffleEnabled(state.settings.dexxShuffle);
           if (state.settings.dexxWisp) await dexx.setWisp(state.settings.dexxWisp);
-          else await dexx.initialize();
+          else await dexx.initialize({ autoWisp: true });
         }).catch((error) => console.warn('[n3xn OS] Dexx settings apply failed:', error));
       } catch (error) { console.warn('[n3xn OS] Could not save Dexx settings:', error); }
       state.settings.desktopBg = document.getElementById('set-desktop-bg').value.trim();

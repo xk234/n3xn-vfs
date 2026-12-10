@@ -54,6 +54,7 @@ function readBrowserState() {
         id: Number(tab.id) || 0,
         url: safeStoredUrl(tab.url),
         title: String(tab.title || "").slice(0, 300),
+        favicon: String(tab.favicon || "").slice(0, 1200),
         history: Array.isArray(tab.history) ? tab.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [],
         historyIndex: Number.isInteger(tab.historyIndex) ? tab.historyIndex : -1
       })).filter((tab) => tab.id > 0) : [],
@@ -67,7 +68,7 @@ function flushState() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       version: 1, activeId, bookmarks, closedTabs: closedTabs.slice(0, 10),
       tabs: tabs.slice(0, MAX_TABS).map((tab) => ({
-        id: tab.id, url: tab.url, title: tab.title,
+        id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon || "",
         history: tab.history.slice(-80), historyIndex: tab.historyIndex
       }))
     }));
@@ -82,6 +83,7 @@ function persistState() {
 }
 function activeTab() { return tabs.find((tab) => tab.id === activeId) || null; }
 function faviconForTab(tab) {
+  if (tab.favicon) return tab.favicon;
   try {
     const url = new URL(tab.url || "");
     if (!/^https?:$/.test(url.protocol)) return "";
@@ -182,39 +184,56 @@ async function newTab(url = "", options = {}) {
   nextId = Math.max(nextId, id + 1);
   const frame = await proxy.createFrame($("viewport"), "", { title: "n3xn browser tab" });
   frame.frame.classList.add("browser-frame");
+  frame.frame.dataset.n3xnProxyTopLevel = "1";
   frame.frame.hidden = true;
   const tab = {
-    id, frame, url: "", title: options.title || "New tab",
+    id, frame, url: "", title: options.title || "New tab", favicon: options.favicon || "",
     history: Array.isArray(options.history) ? options.history.slice(-80) : [],
     historyIndex: Number.isInteger(options.historyIndex) ? options.historyIndex : -1,
     localUrl: false
   };
-  frame.frame.addEventListener("load", () => {
-    try {
-      const doc = frame.frame.contentDocument;
-      if (doc?.title && tab.url) {
-        tab.title = doc.title.slice(0, 300);
-        addVisit(tab.url, tab.title);
-        renderTabs(); updateControls(); persistState();
-      }
-      if (!doc || !doc.documentElement || doc.querySelector('script[data-n3xn-runtime-devtools="1"]')) return;
-      const script = doc.createElement("script");
-      script.src = new URL("/js/penguin-eruda.js", location.origin).href;
-      script.dataset.n3xnRuntimeDevtools = "1";
-      script.dataset.n3xnAssetBase = location.origin + "/";
-      const nonce = doc.querySelector("script[nonce]")?.nonce;
-      if (nonce) script.nonce = nonce;
-      (doc.head || doc.documentElement).appendChild(script);
-      console.info("[Dexx Proxy] Eruda bootstrap attached to tab", id);
-    } catch (error) {
-      console.debug("[Dexx Proxy] tab metadata/devtools access unavailable", id, error);
-    }
-  });
+  const syncMetadata = () => syncTabMetadata(tab);
+  frame.frame.addEventListener("load", syncMetadata);
+  tab._metadataTimer = window.setInterval(syncMetadata, 900);
   tabs.push(tab);
   switchTab(id);
   if (url) await navigate(tab, url, { history: !options.restore });
   else persistState();
   return tab;
+}
+function syncTabMetadata(tab) {
+  if (!tab?.frame?.frame) return;
+  try {
+    const frameWindow = tab.frame.frame.contentWindow;
+    const frameDoc = frameWindow?.document;
+    if (!frameDoc) return;
+    const inner = frameDoc.querySelector("#n3xn-proxy-page");
+    const pageWindow = inner?.contentWindow || frameWindow;
+    const pageDoc = inner?.contentDocument || frameDoc;
+    let actualUrl = "";
+    try { actualUrl = pageWindow.location.href; } catch (_) {}
+    if (actualUrl && /^https?:/i.test(actualUrl)) {
+      try {
+        const parsed = new URL(actualUrl);
+        if (parsed.origin !== location.origin) tab.url = parsed.href;
+      } catch (_) {}
+    }
+    const title = String(pageDoc?.title || frameDoc.title || "").trim().slice(0, 300);
+    if (title && title !== tab.title) tab.title = title;
+    const icon = pageDoc?.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');
+    if (icon) {
+      try {
+        const href = new URL(icon.getAttribute("href") || icon.href, pageWindow.location.href).href;
+        if (/^(https?:|data:|blob:)/i.test(href)) tab.favicon = href;
+      } catch (_) {}
+    }
+    if (tab.historyIndex >= 0 && tab.url) tab.history[tab.historyIndex] = tab.url;
+    if (tab.id === activeId) updateControls();
+    renderTabs();
+    persistState();
+  } catch (error) {
+    // Cross-origin pages expose only their route URL; keep the last reliable metadata.
+  }
 }
 function addVisit(url, title) {
   if (!url || !/^https?:\/\//i.test(url)) return;
@@ -262,6 +281,7 @@ function closeTab(id) {
   const index = tabs.findIndex((tab) => tab.id === id);
   if (index < 0) return;
   const [tab] = tabs.splice(index, 1);
+  if (tab._metadataTimer) clearInterval(tab._metadataTimer);
   closedTabs.unshift({ url: tab.url, title: tab.title, history: tab.history.slice(-80), historyIndex: tab.historyIndex });
   closedTabs = closedTabs.slice(0, 10);
   try { tab.frame.frame.remove(); } catch (_) {}

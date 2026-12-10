@@ -1648,7 +1648,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
             onLoad: ({ iframe }) => {
               wrap.classList.remove('loading');
               tryUpdateTabMeta(tab, iframe);
-              tryInjectDevtoolsIntoFrame(iframe, tab);
+              tryInjectErudaIntoFrame(iframe, tab);
               injectAntiBlocksiIntoFrame(iframe);
               if (win._el) renderBrowserUI(win, win._el);
             },
@@ -1783,7 +1783,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
     scheduleSave();
   }
 
-  function tryInjectDevtoolsIntoFrame(iframe, surface) {
+  function tryInjectErudaIntoFrame(iframe, surface) {
     if (!state.settings.injectDevtoolsIntoFrames) return;
     if (surface && surface._dtInjected) return;
     try {
@@ -2495,7 +2495,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
           iframe.setAttribute('data-blocksi-src', state.settings.blocksiFakeSrc || BLOCKSI_FAKE_SRC);
           iframe.setAttribute('data-blocksi-processed', state.settings.blocksiProcessed || BLOCKSI_PROC);
           iframe.addEventListener('load', () => {
-            tryInjectDevtoolsIntoFrame(iframe, win);
+            tryInjectErudaIntoFrame(iframe, win);
             injectAntiBlocksiIntoFrame(iframe);
           });
           win._iframe = iframe;
@@ -3970,7 +3970,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
     return page;
   }
 
-  function injectDevTools() {
+  function injectErudaRuntime() {
     installConsoleCaptureOn(window);
     if (!document.querySelector('script[data-n3xn-runtime-devtools="1"]')) {
       const script = document.createElement('script');
@@ -4023,7 +4023,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
     renderShelf();
     // Open Browser app like Chrome on ChromeOS login
     openApp(state.apps.find((a) => a.id === 'app-browser') || { id: 'app-browser', kind: 'browser', name: 'Browser', icon: '🌐' });
-    injectDevTools();
+    injectErudaRuntime();
     startAntiBlocksi();
 
     requestAnimationFrame(() => {

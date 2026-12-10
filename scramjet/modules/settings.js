@@ -106,6 +106,7 @@ export function createSettingsController(proxy, status) {
     });
 
     $("active-wisp")?.addEventListener("click", () => $("settings")?.showModal());
+    $("settings-open")?.addEventListener("click", () => $("settings")?.showModal());
   }
 
   return { init, readSavedWisp, renderShuffleButton };

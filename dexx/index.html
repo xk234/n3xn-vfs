@@ -101,7 +101,7 @@
     // Use the same cloak shell as n3xn, forced on for the Dexx app window.
     // Its nested HTTPS document sees window.top !== window and will not recurse.
     if (!cloakShellResult.activated) {
-      import("./app.js?v=dexx-browser-6").catch(error => {
+      import("./app.js?v=dexx-browser-7").catch(error => {
         console.error("[Dexx Proxy] Browser UI startup failed:", error);
         const status = document.getElementById("status-text");
         if (status) status.textContent = "Browser UI failed: " + (error.message || error);

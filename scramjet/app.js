@@ -59,7 +59,7 @@ function readBrowserState() {
         historyIndex: Number.isInteger(tab.historyIndex) ? tab.historyIndex : -1
       })).filter((tab) => tab.id > 0) : [],
       bookmarks: Array.isArray(value.bookmarks) ? value.bookmarks.slice(0, 200).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160) })) : [],
-      closedTabs: Array.isArray(value.closedTabs) ? value.closedTabs.slice(0, 10).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160), history: Array.isArray(item.history) ? item.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [], historyIndex: Number(item.historyIndex) || -1 })) : []
+      closedTabs: Array.isArray(value.closedTabs) ? value.closedTabs.slice(0, 10).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160), favicon: String(item.favicon || "").slice(0, 1200), history: Array.isArray(item.history) ? item.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [], historyIndex: Number(item.historyIndex) || -1 })) : []
     };
   } catch (_) { return null; }
 }
@@ -294,7 +294,7 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
       if (preferredWisp) await proxy.setWisp(preferredWisp);
       tab.frame.go(url);
     }
-    tab.url = url; tab.title = url;
+    tab.url = url; tab.title = url; tab.favicon = "";
     if (history) {
       if (replace && tab.historyIndex >= 0) tab.history[tab.historyIndex] = url;
       else {
@@ -317,7 +317,7 @@ function closeTab(id) {
   if (index < 0) return;
   const [tab] = tabs.splice(index, 1);
   if (tab._metadataTimer) clearInterval(tab._metadataTimer);
-  closedTabs.unshift({ url: tab.url, title: tab.title, history: tab.history.slice(-80), historyIndex: tab.historyIndex });
+  closedTabs.unshift({ url: tab.url, title: tab.title, favicon: tab.favicon || "", history: tab.history.slice(-80), historyIndex: tab.historyIndex });
   closedTabs = closedTabs.slice(0, 10);
   try { tab.frame.frame.remove(); } catch (_) {}
   if (!tabs.length) {

@@ -378,8 +378,7 @@ async function configureTransport(wisp) {
 export async function initialize({ wisp, autoWisp = false } = {}) {
   const desiredWisp = autoWisp ? null : (wisp || (() => { try { return localStorage.getItem(WISP_KEY) || localStorage.getItem(LEGACY_WISP_KEY) || DEFAULT_WISP; } catch (_) { return DEFAULT_WISP; } })());
   if (controller && bareMuxConnection) {
-    if (autoWisp) await selectWorkingWisp(null);
-    else if (activeWisp !== desiredWisp) await configureTransport(desiredWisp);
+    if (!autoWisp && activeWisp !== desiredWisp) await configureTransport(desiredWisp);
     return controller;
   }
   if (initPromise) return initPromise;

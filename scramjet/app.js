@@ -237,17 +237,17 @@ function syncTabMetadata(tab) {
     let changed = false;
     let actualUrl = "";
     try { actualUrl = pageWindow.location.href; } catch (_) {}
-    if (actualUrl && /^https?:/i.test(actualUrl)) {
-      try {
-        const parsed = new URL(actualUrl);
-        const isProxyRoute = parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);
-        const isVfsBridge = parsed.origin === location.origin && parsed.pathname.startsWith("/__n3xn__/vfs/");
-        if (!isProxyRoute && !isVfsBridge && parsed.href !== tab.url) {
-          tab.url = parsed.href;
-          changed = true;
-        }
-      } catch (_) {}
-    }
+    try {
+      const parsed = actualUrl ? new URL(actualUrl) : null;
+      const isProxyRoute = parsed && parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);
+      const isVfsBridge = parsed && parsed.origin === location.origin && parsed.pathname.startsWith("/__n3xn__/vfs/");
+      const targetHint = frameDoc.documentElement?.dataset?.n3xnTargetUrl || "";
+      const candidate = (isProxyRoute || isVfsBridge || !actualUrl) ? targetHint : actualUrl;
+      if (candidate && /^https?:/i.test(candidate) && candidate !== tab.url) {
+        tab.url = new URL(candidate, location.href).href;
+        changed = true;
+      }
+    } catch (_) {}
     const title = String(pageDoc?.title || frameDoc.title || "").trim().slice(0, 300);
     if (title && title !== tab.title) { tab.title = title; changed = true; }
     const icon = pageDoc?.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');

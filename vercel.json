@@ -157,6 +157,14 @@
     {
       "source": "/dexx/settings",
       "destination": "/scramjet/settings.html"
+    },
+    {
+      "source": "/scramjet/settings",
+      "destination": "/scramjet/settings.html"
+    },
+    {
+      "source": "/scramjet/settings/",
+      "destination": "/scramjet/settings.html"
     }
   ]
 }

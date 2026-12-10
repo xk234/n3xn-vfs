@@ -12,9 +12,11 @@ const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
 const WASM_PATH = new URL("../scramjet.wasm.wasm", BASE).pathname;
 const WISP_KEY = "n3xn_dexx_wisp";
 const URL_SHUFFLE_STORAGE_KEY = "n3xn_dexx_url_shuffle";
+const LEGACY_URL_SHUFFLE_STORAGE_KEY = "n3xn_scramjet_url_shuffle";
+const LEGACY_WISP_KEY = "n3xn_scramjet_wisp";
 const ROUTE_SHUFFLE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 let routeShuffleEnabled = (() => {
-  try { return localStorage.getItem(URL_SHUFFLE_STORAGE_KEY) !== "0"; }
+  try { const saved = localStorage.getItem(URL_SHUFFLE_STORAGE_KEY) ?? localStorage.getItem(LEGACY_URL_SHUFFLE_STORAGE_KEY); return saved !== "0"; }
   catch (_) { return true; }
 })();
 
@@ -343,7 +345,7 @@ async function configureTransport(wisp) {
 }
 
 export async function initialize({ wisp } = {}) {
-  const desiredWisp = wisp || (() => { try { return localStorage.getItem(WISP_KEY) || DEFAULT_WISP; } catch (_) { return DEFAULT_WISP; } })();
+  const desiredWisp = wisp || (() => { try { return localStorage.getItem(WISP_KEY) || localStorage.getItem(LEGACY_WISP_KEY) || DEFAULT_WISP; } catch (_) { return DEFAULT_WISP; } })();
   if (controller && bareMuxConnection) {
     if (activeWisp !== desiredWisp) await configureTransport(desiredWisp);
     return controller;
@@ -534,7 +536,7 @@ export function getStatus() {
     prefix: PREFIX,
     controllerAssets: new URL(".", BASE).href,
     wasm: WASM_URL,
-    offlineCache: "n3xn-dexx-proxy-offline-v1",
+    offlineCache: "n3xn-dexx-proxy-offline-v4",
     wispPool: BUILTIN_WISPS.length,
     wispHealth: { ...wispHealth }
   };

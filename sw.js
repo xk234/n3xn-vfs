@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.83-beta — selectable direct Dexx/Scramjet routes */
-const SHELL = "n3xn-shell-v4-0-83";
+/* n3xn VFS SW v4.0.84-beta — shared Dexx/Scramjet shell and tab runtime */
+const SHELL = "n3xn-shell-v4-0-84";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v7";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v8";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -1317,37 +1317,33 @@ function injectN3xnErudaIntoDexxHtml(response, requestUrl) {
   if (!contentType.includes("text/html")) return Promise.resolve(response);
   return response.clone().text().then(html => {
     if (!html) return response;
-    const hasDevtools = /data-n3xn-runtime-devtools=["']1["']/.test(html);
     const hasAgent = /data-n3xn-runtime-agent=["']1["']/.test(html);
     const hasCloak = /data-n3xn-proxy-cloak=["']1["']/.test(html);
-    if (hasDevtools && hasAgent && hasCloak) return response;
-    let out = String(html).replace(/^\uFEFF/, "");
+    if (hasAgent && hasCloak) return response;
+    let out = String(html).replace(/^\\uFEFF/, "");
     if (typeof out.toWellFormed === "function") out = out.toWellFormed();
-    if (!/<html(?:\s[^>]*)?>/i.test(out)) {
+    if (!/<html(?:\\s[^>]*)?>/i.test(out)) {
       out = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>" + out + "</body></html>";
-    } else if (!/<head(?:\s[^>]*)?>/i.test(out)) {
-      out = out.replace(/<html(?:\s[^>]*)?>/i, match => match + "<head><meta charset=\"utf-8\"></head>");
+    } else if (!/<head(?:\\s[^>]*)?>/i.test(out)) {
+      out = out.replace(/<html(?:\\s[^>]*)?>/i, match => match + "<head><meta charset=\"utf-8\"></head>");
     }
     const runtimeId = "dexx@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
-    const devtoolsUrl = new URL("/js/penguin-eruda.js", self.location.origin).href;
     const agentUrl = new URL("/js/runtime-agent.js", self.location.origin).href;
     const cloakUrl = new URL("/js/proxy-page-shell.js", self.location.origin).href;
-    const nonceMatch = out.match(/<script\b[^>]*\bnonce\s*=\s*["']([^"']+)["']/i);
+    const nonceMatch = out.match(/<script\\b[^>]*\\bnonce\\s*=\\s*["']([^"']+)["']/i);
     const nonceAttr = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' : "";
-    const assetBase = self.location.origin + "/";
     let tags = "";
-    if (!hasDevtools) tags += '<script src="' + devtoolsUrl + '" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="' + assetBase + '"' + nonceAttr + '></script>\n';
-    if (!hasAgent) tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
-    if (!hasCloak) tags += '<script type="module" src="' + cloakUrl + '" data-n3xn-proxy-cloak="1"' + nonceAttr + '></script>\n';
-    if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
-    else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
+    if (!hasAgent) tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\\n';
+    if (!hasCloak) tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1"' + nonceAttr + '></script>\\n';
+    if (/<\\/head>/i.test(out)) out = out.replace(/<\\/head>/i, tags + "</head>");
+    else out = out.replace(/<head(?:\\s[^>]*)?>/i, match => match + tags);
     const headers = new Headers(response.headers);
     for (const name of ["Content-Length", "Content-Encoding", "Content-MD5", "ETag", "Content-Range", "Accept-Ranges"]) headers.delete(name);
-    headers.set("X-N3XN-Eruda-Injected", hasDevtools ? "1" : "1");
-    headers.set("X-N3XN-Proxy-Cloak", "eligible-top-level-only");
+    headers.set("X-N3XN-Proxy-Runtime", "1");
+    headers.set("X-N3XN-Proxy-Cloak", "marked-tab-root");
     return new Response(out, { status: response.status, statusText: response.statusText, headers });
   }).catch(error => {
-    console.warn("[n3xn sw] HTML shell injection skipped:", requestUrl, error);
+    console.warn("[n3xn sw] HTML runtime injection skipped:", requestUrl, error);
     return response;
   });
 }

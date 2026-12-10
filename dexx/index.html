@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080b12">
   <title>n3xn (Beta): Dexx Proxy</title>
-  <link rel="stylesheet" href="./app.css?v=dexx-browser-4">
+  <base href="/dexx/">
+  <link rel="stylesheet" href="./app.css?v=dexx-browser-7">
+  <script>globalThis.__N3XN_FORCE_PROXY_CLOAK = true;</script>
   <script src="../js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="/"></script>
   <script src="../js/eruda-controls.js" data-n3xn-eruda-controls="1"></script>
 </head>
@@ -15,7 +17,7 @@
     <div class="top-actions">
       <span id="engine-status" class="status"><i></i> Starting backend</span>
       <button id="devtools" class="tool-button" title="Open n3xn Eruda">⌘ DevTools</button>
-      <a id="settings-open" class="tool-button" href="/dexx/settings" title="Open full Dexx settings">⚙ Settings</a>
+      <button id="settings-open" class="tool-button" type="button" title="Open Dexx settings">⚙ Settings</button>
       <a class="tool-button" href="../" title="Return to n3xn VFS">VFS ↗</a>
     </div>
   </header>
@@ -55,7 +57,7 @@
       <p class="beta-note">VERY BETA · Not a replacement for your regular browser. Some sites, downloads, sign-ins, and media may fail.</p>
     </section>
   </main>
-  <footer class="statusbar"><span id="status-text">Preparing Dexx Proxy…</span><a id="active-wisp" class="tool-button" href="/dexx/settings" title="Open Dexx settings">Wisp: —</a></footer>
+  <footer class="statusbar"><span id="status-text">Preparing Dexx Proxy…</span><button id="active-wisp" class="tool-button" type="button" title="Open Dexx settings">Wisp: —</button></footer>
   <script type="module">
     import { cloakShellResult } from "../n3xn-cloak-privacy-tools/cloak-shell.js";
     import "./api.js";

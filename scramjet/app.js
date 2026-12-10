@@ -1,5 +1,5 @@
 import * as proxy from "../js/offline-proxy.js";
-import { createSettingsController } from "./modules/settings.js";
+import { createSettingsController, readSavedWisp } from "./modules/settings.js";
 import { toggleEruda } from "../js/eruda.js";
 
 const $ = (id) => document.getElementById(id);
@@ -144,7 +144,7 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
       tab.frame.frame.src = local;
     } else {
       tab.localUrl = false;
-      const preferredWisp = settings.readSavedWisp();
+      const preferredWisp = readSavedWisp();
       if (preferredWisp) await proxy.setWisp(preferredWisp);
       tab.frame.go(url);
     }
@@ -213,7 +213,7 @@ async function boot() {
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
   try {
     status("Initializing Dexx Proxy…");
-    const preferredWisp = settings.readSavedWisp();
+    const preferredWisp = readSavedWisp();
     await proxy.initialize(preferredWisp ? { wisp: preferredWisp } : {});
     initialized = true;
     status("Dexx Proxy ready", "ready");

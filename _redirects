@@ -1,7 +1,7 @@
 # Dexx UI and engine files are real static files under /dexx/.
 # /scramjet/ is reserved by the root service worker for proxy routes only.
 /dexx  /dexx/  301
-/dexx/settings  /dexx/settings.html  200
+/dexx/settings  /dexx/index.html  200
 
 # Same-origin proxy for release assets (status 200 = reverse proxy on CF Pages)
 /github-assets/:tag/:file  https://github.com/kbsigmaboy67AtSchool/minecraft/releases/download/:tag/:file  200

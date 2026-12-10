@@ -849,6 +849,7 @@ async function warmMonacoPackage() {
     }
     await send(result);
     console.info("[n3xn Monaco] Full package cache result:", result);
+    if (result.phase !== "complete") monacoPackageWarmPromise = null;
     return result;
   })().catch(error => {
     monacoPackageWarmPromise = null;
@@ -2041,10 +2042,6 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
   const data = event.data;
   if (!data || typeof data !== "object") return;
-  if (data.type === "N3XN_URL_SHUFFLE") {
-    self["dexx.25"] = data.enabled !== false;
-    return;
-  }
   if (data.type === "N3XN_PROXY_WISP_ACTIVE") {
     if (typeof data.wisp === "string" && /^wss?:\/\//i.test(data.wisp)) dexxActiveWisp = data.wisp;
     return;

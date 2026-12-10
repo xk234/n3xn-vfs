@@ -109,6 +109,10 @@ function loadN3xnMonaco(win, doc) {
         blobUrl = win.URL.createObjectURL(new win.Blob([source], {type:"text/javascript"}));
         await new Promise((resolve,reject) => {
           const script = doc.createElement("script");
+          // Reuse the proxied document's nonce so strict-dynamic CSP policies
+          // can authorize the Monaco AMD loader bootstrap.
+          const nonceSource = doc.querySelector("script[nonce]");
+          if (nonceSource?.nonce) script.nonce = nonceSource.nonce;
           script.async = true; script.src = blobUrl;
           script.onload = resolve;
           script.onerror = () => reject(new Error("Monaco loader execution failed"));

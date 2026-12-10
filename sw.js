@@ -214,7 +214,57 @@ function deleteDexxDatabase() {
   });
 }
 
+function idbRequestValue(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("IndexedDB request failed"));
+  });
+}
+function idbTransactionDone(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = transaction.onabort = () => reject(transaction.error || new Error("IndexedDB transaction failed"));
+  });
+}
+async function migrateLegacyDexxData() {
+  if (typeof indexedDB.databases !== "function") return false;
+  const databases = await indexedDB.databases();
+  if (!databases.some(item => item.name === "$scramjet")) return false;
+  const legacy = await new Promise((resolve, reject) => {
+    const request = indexedDB.open("$scramjet");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open legacy proxy database"));
+    request.onblocked = () => reject(new Error("Legacy proxy database is still in use"));
+  });
+  const current = await openDexxDatabase();
+  try {
+    for (const name of DEXX_DB_STORES) {
+      if (name === "config" || !legacy.objectStoreNames.contains(name) || !current.objectStoreNames.contains(name)) continue;
+      const source = legacy.transaction(name, "readonly").objectStore(name);
+      const [keys, values] = await Promise.all([
+        idbRequestValue(source.getAllKeys()),
+        idbRequestValue(source.getAll())
+      ]);
+      if (!keys.length) continue;
+      const tx = current.transaction(name, "readwrite");
+      const target = tx.objectStore(name);
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i], value = values[i];
+        const lookup = target.get(key);
+        lookup.onsuccess = () => { if (lookup.result === undefined) target.put(value, key); };
+      }
+      await idbTransactionDone(tx);
+    }
+    return true;
+  } finally {
+    legacy.close();
+    current.close();
+  }
+}
+
 async function ensureDexxDatabase() {
+  try { await migrateLegacyDexxData(); }
+  catch (error) { console.warn("[n3xn sw] Legacy proxy data migration skipped:", error); }
   let db = await openDexxDatabase();
   let missing = DEXX_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
   if (missing.length) {

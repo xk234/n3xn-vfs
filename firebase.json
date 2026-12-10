@@ -1,0 +1,205 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "**/firebase-debug.log",
+      "**/firebase-debug.*.log"
+    ],
+    "redirects": [
+      {
+        "source": "/dexx",
+        "destination": "/dexx/",
+        "type": 301
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/dexx/",
+        "destination": "/scramjet/index.html"
+      },
+      {
+        "source": "/dexx/index.html",
+        "destination": "/scramjet/index.html"
+      },
+      {
+        "source": "/dexx/app.css",
+        "destination": "/scramjet/app.css"
+      },
+      {
+        "source": "/dexx/app.js",
+        "destination": "/scramjet/app.js"
+      },
+      {
+        "source": "/dexx/api.js",
+        "destination": "/scramjet/api.js"
+      },
+      {
+        "source": "/dexx/modules/:module*",
+        "destination": "/scramjet/modules/:module"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-transform"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          }
+        ]
+      },
+      {
+        "source": "**/*.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-transform"
+          }
+        ]
+      },
+      {
+        "source": "css/**",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "text/css; charset=utf-8"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-transform"
+          }
+        ]
+      },
+      {
+        "source": "js/**",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/javascript; charset=utf-8"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-transform"
+          }
+        ]
+      },
+      {
+        "source": "**/*.js",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/javascript; charset=utf-8"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-transform"
+          }
+        ]
+      },
+      {
+        "source": "sw.js",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/javascript; charset=utf-8"
+          },
+          {
+            "key": "Service-Worker-Allowed",
+            "value": "/"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-transform"
+          }
+        ]
+      },
+      {
+        "source": "manifest.webmanifest",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/manifest+json; charset=utf-8"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-transform"
+          }
+        ]
+      },
+      {
+        "source": "__monaco__/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, no-transform"
+          }
+        ]
+      },
+      {
+        "source": "__pyodide__/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, no-transform"
+          }
+        ]
+      },
+      {
+        "source": "__cdn__/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, no-transform"
+          }
+        ]
+      },
+      {
+        "source": "icons/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400, no-transform"
+          }
+        ]
+      },
+      {
+        "source": "devtools.js",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/javascript; charset=utf-8"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-transform"
+          }
+        ]
+      },
+      {
+        "source": "devtools.css",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "text/css; charset=utf-8"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-transform"
+          }
+        ]
+      }
+    ],
+    "trailingSlash": false
+  }
+}

@@ -5,16 +5,16 @@ The Dexx Proxy runtime lives under `/scramjet/` and uses a pinned rewriting core
 ## Runtime layout
 
 - `index.html`, `app.js`, `app.css`: n3xn browser shell.
-- `scramjet.all.js`, `scramjet.sync.js`, `scramjet.sync.js.map`: uploaded PenguinProxy Scramjet build.
+- `scramjet.all.js`, `scramjet.sync.js`, `scramjet.sync.js.map`: pinned Dexx engine bundle.
 - `bareworker.js`: uploaded PenguinProxy Bare-Mux worker.
 - `../scramjet.wasm.wasm`: uploaded WASM binary retained at the repository root; the runtime points to this exact asset.
 - `penguinproxy-sw.reference.js`: the uploaded PenguinProxy SW retained as reference, **not registered**.
 - `penguinproxy-script.reference.js`: the linked PenguinProxy browser/transport source retained as reference; n3xn uses its transport setup ideas with a separate UI.
-- `../sw.js`: n3xn's root service worker, which initializes Scramjet, owns proxy fetches, caches public responses, and keeps VFS/WorkSpaces routes available.
+- `../sw.js`: n3xn's root service worker, which initializes the Dexx engine, owns proxy fetches, caches public responses, and keeps VFS/WorkSpaces routes available.
 
 ## Start the browser
 
-Open `/scramjet/`. The browser waits for the root service worker's Scramjet bootstrap, initializes the local controller bundle, starts Bare-Mux, and selects the saved Wisp endpoint. Wisp is configurable from the status area.
+Open `/scramjet/`. The browser waits for the root service worker's Dexx bootstrap, initializes the local controller bundle, starts Bare-Mux, and selects the saved Wisp endpoint. Wisp is configurable from the status area.
 
 ## App API
 
@@ -34,14 +34,14 @@ The module `/js/offline-proxy.js` exposes `window.n3xn.proxy` and `window.n3xnOf
 Example:
 
 ```js
-import * as proxy from "/scramjet/api.js";
+import * as dexx from "/scramjet/api.js";
 
 const dexx = window["$n3xn-proxy"];
-await sj.initialize();
-const frame = await sj.createFrame(document.querySelector("#app"), "https://example.com");
-sj.injectScript(frame, "window.myAppHook = true;", { id: "my-app-hook" });
-sj.injectStyle(frame, "body { outline: 2px solid #54a7ff; }");
-const localProject = sj.vfsUrl("/Workspaces/demo/index.html");
+await dexx.initialize();
+const frame = await dexx.createFrame(document.querySelector("#app"), "https://example.com");
+dexx.injectScript(frame, "window.myAppHook = true;", { id: "my-app-hook" });
+dexx.injectStyle(frame, "body { outline: 2px solid #54a7ff; }");
+const localProject = dexx.vfsUrl("/Workspaces/demo/index.html");
 ```
 
 Injected code runs in the proxied frame's document. Cross-origin or not-yet-loaded frames are rejected rather than silently pretending injection succeeded. Site CSP may still restrict inline injection.
@@ -68,7 +68,7 @@ The root worker uses `/scramjet/proxy/` as Dexx Proxy's encoded request prefix. 
 
 - `file:///Workspaces/project/index.html` is accepted as an alias for the n3xn VFS virtual origin. It does **not** grant access to arbitrary files on the Chromebook; keep the signed-in VFS host open.
 - Dexx Proxy paths can be shuffled with the browser setting. The codec is reversible and is decoded by the rewriting engine during its native URL pipeline. It is cosmetic URL obfuscation, not encryption or access control.
-- The route codec leaves ordinary Scramjet requests unchanged when the setting is disabled and continues to decode already-shuffled routes.
+- The route codec leaves ordinary Dexx requests unchanged when the setting is disabled and continues to decode already-shuffled routes.
 
 The root service worker records the currently active Wisp endpoint and passes it into request failover, so a failed relay can be excluded explicitly rather than relying on an implicit page-side value.
 

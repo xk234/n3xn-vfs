@@ -26,7 +26,10 @@ const LEGACY_URL_SHUFFLE_STORAGE_KEY = "n3xn_scramjet_url_shuffle";
 const LEGACY_WISP_KEY = "n3xn_scramjet_wisp";
 const ROUTE_SHUFFLE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 let routeShuffleEnabled = (() => {
-  try { const saved = localStorage.getItem(URL_SHUFFLE_STORAGE_KEY) ?? localStorage.getItem(LEGACY_URL_SHUFFLE_STORAGE_KEY); return saved !== "0"; }
+  try {
+    const saved = localStorage.getItem(URL_SHUFFLE_STORAGE_KEY) ?? localStorage.getItem(LEGACY_URL_SHUFFLE_STORAGE_KEY);
+    return !["0", "false", "off", "disabled"].includes(String(saved || "").toLowerCase());
+  }
   catch (_) { return true; }
 })();
 
@@ -91,8 +94,21 @@ export function isUrlShuffleEnabled() { return routeShuffleEnabled; }
 export function setUrlShuffleEnabled(enabled) {
   routeShuffleEnabled = !!enabled;
   globalThis["dexx.25"] = routeShuffleEnabled;
-  try { navigator.serviceWorker?.controller?.postMessage({ type: "N3XN_URL_SHUFFLE", enabled: routeShuffleEnabled }); } catch (_) {}
-  try { localStorage.setItem(URL_SHUFFLE_STORAGE_KEY, routeShuffleEnabled ? "1" : "0"); } catch (_) {}
+  const message = { type: "N3XN_URL_SHUFFLE", enabled: routeShuffleEnabled };
+  try {
+    const controller = navigator.serviceWorker?.controller;
+    controller?.postMessage(message);
+    // Also update the active registration in case this settings page is
+    // controlled by a newly activated worker during a controller swap.
+    navigator.serviceWorker?.ready?.then(registration => {
+      const target = navigator.serviceWorker.controller || registration.active;
+      target?.postMessage(message);
+    }).catch(() => {});
+  } catch (_) {}
+  try {
+    localStorage.setItem(URL_SHUFFLE_STORAGE_KEY, routeShuffleEnabled ? "1" : "0");
+    localStorage.removeItem(LEGACY_URL_SHUFFLE_STORAGE_KEY);
+  } catch (_) {}
   return routeShuffleEnabled;
 }
 function localUrlToVfsUrl(value) {

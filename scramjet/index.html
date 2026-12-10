@@ -65,6 +65,13 @@
         <option value="custom">Custom…</option>
       </select>
       <input id="wisp-custom" type="url" placeholder="wss://your-wisp.example/" hidden>
+      <label for="proxy-route-prefix">Proxy URL route</label>
+      <select id="proxy-route-prefix">
+        <option value="/dexx/">/dexx/ — Dexx route</option>
+        <option value="/scramjet/">/scramjet/ — Scramjet route</option>
+      </select>
+      <p>Choose which visible path is used for proxied URLs. The Dexx home page at <code>/dexx/</code> still opens this browser; encoded target URLs use the selected route. Existing Scramjet shell assets remain available.</p>
+      <div class="setting-action"><button id="apply-route-prefix" type="button" class="primary">Apply proxy route</button></div>
       <div class="setting-action"><button id="security-shuffle-toggle" type="button" class="primary" aria-pressed="true">Disable Security Shuffling</button></div>
       <p>Security Shuffling changes the visible Dexx Proxy route using a reversible local codec. It is URL obfuscation, not encryption or a substitute for browser security. <code>file:///</code> paths are treated as virtual n3xn VFS paths, not direct access to the Chromebook disk.</p>
       <div class="setting-action"><button id="monaco-warm-all" type="button" class="primary">Cache all Monaco assets offline</button></div>

@@ -1,5 +1,6 @@
-# Dexx UI alias. Keep the visible /dexx/ URL while serving shared shell assets.
-# Do not catch /dexx/proxy/* here: the root service worker owns that distinct endpoint.
+# Dexx shell alias. /dexx/ serves the shared /scramjet/ browser UI without changing the visible URL.
+# Encoded targets at /dexx/<target> or /scramjet/<target> are handled by the root service worker.
+# Legacy /dexx/proxy/* and /scramjet/proxy/* routes remain supported.
 /dexx  /dexx/  301
 /dexx/  /scramjet/  200
 /dexx/index.html  /scramjet/index.html  200

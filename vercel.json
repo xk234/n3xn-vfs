@@ -124,7 +124,7 @@
     },
     {
       "source": "/dexx/settings",
-      "destination": "/dexx/settings.html"
+      "destination": "/dexx/index.html"
     }
   ]
 }

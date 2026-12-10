@@ -5,7 +5,7 @@
   "installCommand": null,
   "outputDirectory": ".",
   "cleanUrls": false,
-  "trailingSlash": true,
+  "trailingSlash": false,
   "headers": [
     {
       "source": "/(.*)",
@@ -124,10 +124,6 @@
     },
     {
       "source": "/dexx/settings",
-      "destination": "/dexx/settings.html"
-    },
-    {
-      "source": "/dexx/settings/",
       "destination": "/dexx/settings.html"
     }
   ]

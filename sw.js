@@ -1636,6 +1636,17 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
+  // Proxy requests are intercepted only when the path contains a recognized
+  // encoded target (or uses an explicit legacy /proxy/ route).
+  if (url.origin === self.location.origin && isDexxProxyPath(url)) {
+    event.respondWith(fetchDexxOffline(event));
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname === "/dexx") {
+    event.respondWith(Response.redirect(new URL("/dexx/", self.location.origin), 308));
+    return;
+  }
+
   // /scramjet/ is reserved for encoded proxy routes only. Browser UI and
   // all static engine assets now live as ordinary files under /dexx/.
   if (url.origin === self.location.origin &&

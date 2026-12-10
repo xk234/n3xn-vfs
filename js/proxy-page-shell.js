@@ -70,7 +70,7 @@
   const nonce = bootstrapScript?.nonce || "";
   const nonceAttr = nonce ? ' nonce="' + escapeAttr(nonce) + '"' : "";
   const shell = `<!doctype html>
-<html lang="en" data-n3xn-proxy-shell="1" data-n3xn-target-url="${escapeAttr(initialTargetUrl)}">
+<html lang="en" data-n3xn-proxy-shell="1" data-n3xn-proxy-cloak-active="1" data-n3xn-target-url="${escapeAttr(initialTargetUrl)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -92,6 +92,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
     document.open();
     document.write(shell);
     document.close();
+    console.info("[n3xn proxy cloak] active", { target: initialTargetUrl || targetUrl, mode: forceTopLevel ? "direct-top-level" : "marked-proxy-tab" });
   } catch (error) {
     console.warn("[n3xn proxy cloak] Could not install the page shell:", error);
   }

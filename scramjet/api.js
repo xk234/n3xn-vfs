@@ -43,8 +43,15 @@ export async function createApp({ container, url = "", title = "n3xn app", allow
   return frame;
 }
 
-export const Scramjet = Object.freeze({
+export const N3xnProxy = Object.freeze({
   initialize, setWisp, isUrlShuffleEnabled, setUrlShuffleEnabled, createFrame, openUrl, injectScript, injectStyle, evaluate,
   registerInitScript, onFrameLoad, getStatus, getController, getBareMuxConnection,
   createApp, vfsUrl
 });
+
+if (typeof window !== "undefined") {
+  window.n3xn = window.n3xn || {};
+  window.n3xn.proxy = N3xnProxy;
+  window["$n3xn-proxy"] = N3xnProxy;
+  try { delete window.n3xn.scramjet; } catch (_) {}
+}

@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.77-beta — Dexx Proxy, per-tab Eruda bootstrap */
-const SHELL = "n3xn-shell-v4-0-77";
+const SHELL = "n3xn-shell-v4-0-78";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -16,12 +16,18 @@ const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONA
 const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco-editor@" + MONACO_VERSION + "/flat";
 const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_manifest_" + MONACO_VERSION + ".json";
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v4";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v5";
 const DEXX_PREFIX = new URL("./scramjet/proxy/", self.location.href).pathname;
 const DEXX_ALIAS_PREFIX = "/dexx/proxy/";
 const DEXX_UI_ALIAS = "/dexx/";
 const DEXX_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const DEXX_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
+const DEXX_WASM_REMOTE = "https://cdn.jsdelivr.net/gh/xk234/n3xn-vfs@beta/scramjet.wasm.wasm";
+const DEXX_DB_STORES = ["config", "cookies", "redirectTrackers", "referrerPolicies", "publicSuffixList"];
 let dexxActiveWisp = null;
+let dexxWorker = null;
+let dexxWorkerReady = Promise.resolve(null);
+let dexxWorkerError = null;
 
 function n3xnCodecRandom(seed) {
   let state = seed >>> 0;
@@ -1404,7 +1410,15 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_UI_ALIAS)) {
     const target = new URL(url.href);
     target.pathname = "/scramjet/" + url.pathname.slice(DEXX_UI_ALIAS.length);
-    event.respondWith(fetch(target.href, { method: req.method, cache: req.cache }));
+    event.respondWith(fetch(target.href, {
+      method: req.method,
+      // "only-if-cached" is only legal with mode:"same-origin". Use
+      // force-cache here to preserve cache-first behavior without a TypeError.
+      cache: req.cache === "only-if-cached" ? "force-cache" : req.cache,
+      mode: "same-origin",
+      credentials: "same-origin",
+      redirect: "follow"
+    }));
     return;
   }
 

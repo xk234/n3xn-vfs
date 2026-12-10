@@ -84,8 +84,9 @@
     </form>
   </dialog>
   <script type="module">
-    import { cloakShellResult } from "../n3xn-cloak-privacy-tools/cloak-shell.js";
+    import { activatePenguinStyleCloakShell } from "../n3xn-cloak-privacy-tools/cloak-shell.js";
     import "./api.js";
+    const cloakShellResult = activatePenguinStyleCloakShell({ force: true });
     if (!cloakShellResult.activated) {
       import("./app.js?v=dexx-browser-1").catch(error => {
         console.error("[Dexx Proxy] Browser UI startup failed:", error);

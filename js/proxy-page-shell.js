@@ -18,7 +18,8 @@
   // "force" means force the cloak for a real top-level document only.
   // It must never promote an embedded third-party iframe into its own shell.
   const forceTopLevel = bootstrapScript?.dataset?.n3xnProxyForce === "1" && window.top === window;
-  let isTabRoot = forceTopLevel || window.top === window;
+  // Top-level pages are not cloaked by default. Cloaking is opt-in per frame.
+  let isTabRoot = forceTopLevel;
   try {
     isTabRoot = isTabRoot || !!window.frameElement?.hasAttribute("data-n3xn-proxy-top-level");
   } catch (_) {}

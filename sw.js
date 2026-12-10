@@ -178,7 +178,7 @@ function isDexxProxyPath(url) {
   // Direct route mode shares /scramjet/ with the browser shell. Only claim
   // recognizable encoded target URLs; leave index.html, app.js, CSS, etc. alone.
   return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~n[12]/i.test(payload) ||
-    /^(?:https?|wss?|file|vfs|n3xn)%3a/i.test(payload);
+    /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a):?\/\//i.test(payload);
 }
 
 function dexxRouteEvent(event, worker) {
@@ -1330,8 +1330,8 @@ function dexxTargetUrlFromRoute(requestUrl) {
   }
 }
 
-function injectN3xnRuntimeIntoDexxHtml(response, requestUrl) {
-  if (!response || response.status === 204 || response.status === 304) return Promise.resolve(response);
+function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isTopLevelDocument = true) {
+  if (!response || response.status === 204 || response.status === 304 || !isTopLevelDocument) return Promise.resolve(response);
   const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
   if (!contentType.includes("text/html")) return Promise.resolve(response);
   return response.clone().text().then(html => {
@@ -1390,7 +1390,7 @@ async function fetchDexxOffline(event) {
   const privateRequest = event.request.headers.has("Authorization") || /[?&](?:token|access_token|auth|signature|sig|key)=/i.test(requestUrl.search);
   if (isGet && !privateRequest) {
     const hit = await cache.match(event.request);
-    if (hit) return event.request.method === "HEAD" ? hit : await injectN3xnRuntimeIntoDexxHtml(hit, requestUrl.href);
+    if (hit) return event.request.method === "HEAD" ? hit : await injectN3xnRuntimeIntoDexxHtml(hit, requestUrl.href, event.request.destination === "document");
   }
 
   // A shuffled Dexx route can point back to this Pages origin (for example,
@@ -1418,7 +1418,7 @@ async function fetchDexxOffline(event) {
         // top-level document runtime. The route URL (not targetUrl) is passed
         // so the cloak shell can preserve the decoded destination.
         if (method === "HEAD") return sameOriginResponse;
-        return await injectN3xnRuntimeIntoDexxHtml(sameOriginResponse, requestUrl.href);
+        return await injectN3xnRuntimeIntoDexxHtml(sameOriginResponse, requestUrl.href, event.request.destination === "document");
       }
     } catch (error) {
       console.warn("[n3xn sw] Same-origin target decode/bypass failed; falling back to Dexx:", error);
@@ -1438,7 +1438,7 @@ async function fetchDexxOffline(event) {
     const routedEvent = dexxRouteEvent(event, worker);
     if (!worker.route(routedEvent)) return new Response("Not a Dexx Proxy route", { status: 404 });
     let response = await worker.fetch(routedEvent);
-    if (event.request.method !== "HEAD") response = await injectN3xnRuntimeIntoDexxHtml(response, requestUrl.href);
+    if (event.request.method !== "HEAD") response = await injectN3xnRuntimeIntoDexxHtml(response, requestUrl.href, event.request.destination === "document");
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
     const cacheControl = response.headers.get("Cache-Control") || "";
     const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm)/i.test(contentType);

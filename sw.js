@@ -19,12 +19,11 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v17";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v18";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
 const DEXX_PREFIXES = [...DEXX_LEGACY_PREFIXES, DEXX_PREFIX, SCRAMJET_PREFIX];
-const DEXX_UI_ALIAS = "/dexx/";
 const DEXX_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const DEXX_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
 const DEXX_WASM_REMOTE = "https://cdn.jsdelivr.net/gh/xk234/n3xn-vfs@beta/scramjet.wasm.wasm";
@@ -421,9 +420,9 @@ try {
   self["dexx.18"] = self["dexx.18"] || {};
   self["dexx.18"].files = {
     wasm: DEXX_WASM_LOCAL,
-    sync: new URL("./scramjet/scramjet.sync.js", self.location.href).href
+    sync: new URL("./dexx/scramjet.sync.js", self.location.href).href
   };
-  importScripts("./scramjet/scramjet.all.js");
+  importScripts("./dexx/scramjet.all.js");
   const { DexxServiceWorker } = self.$dexx_03();
   dexxWorkerReady = ensureDexxDatabase().then(database => {
     // DexxServiceWorker's bundled constructor takes no options; it loads
@@ -541,20 +540,20 @@ const SHELL_URLS = [
   "./js/proxy-page-shell.js",
   "./js/proxy-page-shell-controller.js",
   "./js/runtime-agent.js",
-  "./scramjet/index.html",
-  "./scramjet/README.md",
-  "./scramjet/app.css",
-  "./scramjet/app.js",
-  "./scramjet/modules/settings.js",
-  "./scramjet/settings.html",
-  "./scramjet/settings-page.js",
-  "./scramjet/api.js",
-  "./scramjet/penguinproxy-sw.reference.js",
-  "./scramjet/penguinproxy-script.reference.js",
-  "./scramjet/scramjet.all.js",
-  "./scramjet/scramjet.sync.js",
-  "./scramjet/scramjet.sync.js.map",
-  "./scramjet/bareworker.js",
+  "./dexx/index.html",
+  "./dexx/README.md",
+  "./dexx/app.css",
+  "./dexx/app.js",
+  "./dexx/modules/settings.js",
+  "./dexx/settings.html",
+  "./dexx/settings-page.js",
+  "./dexx/api.js",
+  "./dexx/penguinproxy-sw.reference.js",
+  "./dexx/penguinproxy-script.reference.js",
+  "./dexx/scramjet.all.js",
+  "./dexx/scramjet.sync.js",
+  "./dexx/scramjet.sync.js.map",
+  "./dexx/bareworker.js",
   "./scramjet.wasm.wasm",
   "./js/themes-catalog.js",
   "./js/settings-app.js",
@@ -1638,47 +1637,14 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Settings are ordinary static HTML, not Scramjet routes. Let the hosting
-  // platform serve the real scramjet/settings.html file; do not rewrite them
-  // through the proxy worker or an SW-internal fetch().
+  // /scramjet/ is reserved for encoded proxy routes only. Browser UI and
+  // all static engine assets now live as ordinary files under /dexx/.
   if (url.origin === self.location.origin &&
-      /^\/(?:dexx|scramjet)\/settings(?:\.html)?\/?$/i.test(url.pathname)) {
-    return;
-  }
-
-  if (url.origin === self.location.origin && isDexxProxyPath(url)) {
-    event.respondWith(fetchDexxOffline(event));
-    return;
-  }
-  if (url.origin === self.location.origin && url.pathname === "/dexx") {
-    event.respondWith(Response.redirect(new URL("/dexx/", self.location.origin), 308));
-    return;
-  }
-  if (url.origin === self.location.origin && /^\/scramjet\/settings\/?$/i.test(url.pathname)) {
-    const target = new URL("/scramjet/settings.html" + url.search, self.location.origin);
-    event.respondWith(fetch(target.href, {
-      method: req.method,
-      cache: req.cache === "only-if-cached" ? "force-cache" : req.cache,
-      mode: "same-origin",
-      credentials: "same-origin",
-      redirect: "follow"
-    }));
-    return;
-  }
-  if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_UI_ALIAS)) {
-    const target = new URL(url.href);
-    const dexxUiPath = url.pathname.slice(DEXX_UI_ALIAS.length).replace(/^\/+/, "");
-    target.pathname = /^settings(?:\.html)?\/?$/i.test(dexxUiPath)
-      ? "/scramjet/settings.html"
-      : "/scramjet/" + dexxUiPath;
-    event.respondWith(fetch(target.href, {
-      method: req.method,
-      // "only-if-cached" is only legal with mode:"same-origin". Use
-      // force-cache here to preserve cache-first behavior without a TypeError.
-      cache: req.cache === "only-if-cached" ? "force-cache" : req.cache,
-      mode: "same-origin",
-      credentials: "same-origin",
-      redirect: "follow"
+      (url.pathname === "/scramjet" || url.pathname.startsWith(SCRAMJET_PREFIX)) &&
+      !isDexxProxyPath(url)) {
+    event.respondWith(new Response("The /scramjet/ namespace is reserved for proxy routes. Use /dexx/ for Dexx files.", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
     }));
     return;
   }

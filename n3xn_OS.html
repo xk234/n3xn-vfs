@@ -1,0 +1,4035 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="description" content="n3xn Virtual Operating System — ChromeOS-style browser OS with Seraph theme, IndexedDB persistence, cloaking, apps, and n3xn DevTools" />
+<title>n3xn</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121820'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-size='28' font-family='system-ui' fill='%238ab4f8'%3En3%3C/text%3E%3C/svg%3E" />
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   n3xn Virtual OS — Seraph Gamehub CSS theme + ChromeOS layout
+   Single static HTML. Everything persists via IndexedDB.
+   ═══════════════════════════════════════════════════════════════ */
+
+@import url('https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Inconsolata:wght@400;600&display=swap');
+
+:root {
+  --background-image: none;
+  --font-family: 'Ubuntu', system-ui, -apple-system, sans-serif;
+  --text-color: #fff;
+  --background-color: #0a0a0c;
+  --border-color1: #000000;
+  --border-color2: #3c4043;
+  --hover-color: #1a1818;
+  --text-glow: #000000;
+  --shelf-h: 48px;
+  --tab-h: 36px;
+  --accent: #8ab4f8;
+  --shelf-bg: rgba(18, 18, 22, 0.92);
+  --surface: #16161a;
+  --surface2: #1e1e24;
+  --danger: #f28b82;
+  --success: #81c995;
+  --muted: #9aa0a6;
+  --radius: 12px;
+  --shadow: 0 8px 32px rgba(0,0,0,.45);
+  --glass-blur: 16px;
+  --glass-opacity: 0.72;
+  --desktop-fit: cover;
+  --desktop-pos: center;
+  --desktop-brightness: 1;
+  --desktop-blur: 0px;
+  --desktop-dim: 0.35;
+}
+
+html.glass-on #tabstrip,
+html.glass-on #toolbar,
+html.glass-on #bookmarks-bar,
+html.glass-on #shelf,
+html.glass-on .app-window .win-titlebar,
+html.glass-on .modal,
+html.glass-on .ctx-menu,
+html.glass-on .launcher-panel,
+html.glass-on .tab.active {
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+}
+
+html.glass-on #tabstrip {
+  background: color-mix(in srgb, var(--surface) calc(var(--glass-opacity) * 100%), transparent);
+}
+html.glass-on #toolbar,
+html.glass-on #bookmarks-bar {
+  background: color-mix(in srgb, var(--surface2) calc(var(--glass-opacity) * 100%), transparent);
+}
+html.glass-on #shelf {
+  background: color-mix(in srgb, var(--shelf-bg) calc(var(--glass-opacity) * 100%), transparent);
+}
+html.glass-on .app-window {
+  background: color-mix(in srgb, var(--surface) calc(var(--glass-opacity) * 100%), transparent);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+html.glass-on .modal,
+html.glass-on .ctx-menu,
+html.glass-on .launcher-panel {
+  background: color-mix(in srgb, var(--surface) calc(var(--glass-opacity) * 100%), transparent);
+}
+
+#desktop-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--background-color);
+}
+#desktop-bg img,
+#desktop-bg video {
+  width: 100%;
+  height: 100%;
+  object-fit: var(--desktop-fit);
+  object-position: var(--desktop-pos);
+  filter: brightness(var(--desktop-brightness)) blur(var(--desktop-blur));
+  transform: scale(1.02);
+}
+#desktop-bg .dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, var(--desktop-dim));
+}
+#os {
+  position: relative;
+  z-index: 1;
+}
+
+.chrome-menu-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  letter-spacing: 1px;
+  flex-shrink: 0;
+  transition: background .12s, color .12s;
+}
+.chrome-menu-btn:hover {
+  background: var(--hover-color);
+  color: var(--text-color);
+}
+.tab .chrome-menu-btn {
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+  opacity: 0;
+}
+.tab:hover .chrome-menu-btn,
+.tab.active .chrome-menu-btn { opacity: 0.85; }
+
+.frame-wrap iframe,
+.app-window .win-body iframe {
+  filter: brightness(var(--surface-brightness, 1)) contrast(var(--surface-contrast, 1)) saturate(var(--surface-saturate, 1));
+}
+
+.fs-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 1000000;
+  background: rgba(0,0,0,.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.fs-prompt .card {
+  background: var(--surface);
+  border: 1px solid var(--border-color2);
+  border-radius: 16px;
+  padding: 24px;
+  max-width: 400px;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+.fs-prompt h2 { margin-bottom: 8px; font-size: 18px; }
+.fs-prompt p { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+.fs-prompt .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+:root.theme-azurite {
+  --text-color: #c8d9e9;
+  --border-color1: #2d6cc4;
+  --border-color2: #111633;
+  --background-color: #1a1f3a;
+  --hover-color: #373e7d;
+  --text-glow: #4e5bd0;
+  --accent: #6b9fff;
+  --shelf-bg: rgba(26, 31, 58, 0.94);
+  --surface: #22284a;
+  --surface2: #2a3158;
+}
+:root.theme-retro {
+  --font-family: 'Ubuntu', sans-serif;
+  --text-color: #ffffff;
+  --border-color1: #2fce56;
+  --border-color2: #375945;
+  --background-color: #0f2a1c;
+  --hover-color: #258a79;
+  --text-glow: #4ed089;
+  --accent: #2fce56;
+  --shelf-bg: rgba(15, 42, 28, 0.94);
+  --surface: #163528;
+  --surface2: #1c4232;
+}
+:root.theme-cosmic {
+  --font-family: 'Inconsolata', 'Ubuntu', monospace;
+  --text-color: #ffffff;
+  --border-color1: #1e1d1f;
+  --border-color2: #322c2c;
+  --background-color: #0c0c0e;
+  --hover-color: #181a1a;
+  --text-glow: #d6c9c9;
+  --accent: #c9b8ff;
+  --shelf-bg: rgba(12, 12, 14, 0.95);
+  --surface: #141416;
+  --surface2: #1c1c20;
+}
+:root.theme-molten {
+  --text-color: #f58484;
+  --border-color1: #e70e0e;
+  --border-color2: #742e2e;
+  --background-color: #1a0a0a;
+  --hover-color: #9b2121;
+  --text-glow: #dc1010;
+  --accent: #ff6b6b;
+  --shelf-bg: rgba(26, 10, 10, 0.94);
+  --surface: #2a1212;
+  --surface2: #3a1818;
+}
+:root.theme-amethyst {
+  --text-color: #c284f5;
+  --border-color1: #6c0ee7;
+  --border-color2: #4c1587;
+  --background-color: #140a1f;
+  --hover-color: #5f24ae;
+  --text-glow: #662589;
+  --accent: #b388ff;
+  --shelf-bg: rgba(20, 10, 31, 0.94);
+  --surface: #1e1230;
+  --surface2: #2a1840;
+}
+:root.theme-ethereal {
+  --text-color: #84f5ac;
+  --border-color1: #00fb82;
+  --border-color2: #bbe9c3;
+  --background-color: #0a1a14;
+  --hover-color: #219b48;
+  --text-glow: #6c957b;
+  --accent: #00fb82;
+  --shelf-bg: rgba(10, 26, 20, 0.94);
+  --surface: #122820;
+  --surface2: #183028;
+}
+:root.theme-subzero {
+  --text-color: #ffffff;
+  --border-color1: rgb(13, 12, 80);
+  --border-color2: rgb(0, 0, 153);
+  --background-color: #02041a;
+  --hover-color: rgb(10, 15, 112);
+  --text-glow: rgb(34, 13, 110);
+  --accent: #6b8cff;
+  --shelf-bg: rgba(2, 4, 26, 0.94);
+  --surface: #0a0e2e;
+  --surface2: #101640;
+}
+:root.theme-metro {
+  --text-color: rgb(228, 215, 171);
+  --border-color1: rgb(183, 133, 91);
+  --border-color2: rgb(169, 98, 39);
+  --background-color: #1a1008;
+  --hover-color: rgb(159, 85, 24);
+  --text-glow: rgb(110, 84, 13);
+  --accent: #e0a86a;
+  --shelf-bg: rgba(26, 16, 8, 0.94);
+  --surface: #2a1c10;
+  --surface2: #3a2818;
+}
+:root.theme-ghostly {
+  --text-color: rgb(237, 234, 223);
+  --border-color1: rgb(3, 3, 3);
+  --border-color2: rgb(49, 48, 48);
+  --background-color: #121212;
+  --hover-color: rgb(40, 37, 37);
+  --text-glow: rgb(167, 165, 165);
+  --accent: #c0c0c0;
+  --shelf-bg: rgba(18, 18, 18, 0.95);
+  --surface: #1c1c1c;
+  --surface2: #262626;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  font-family: var(--font-family);
+  background: var(--background-color);
+  color: var(--text-color);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font-family: inherit; color: inherit; }
+button { cursor: pointer; border: none; background: none; }
+a { color: var(--accent); }
+
+/* ── Shell (ChromeOS desktop — browser is an app, not the shell) ── */
+#os {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  pointer-events: none;
+}
+#os #shelf { pointer-events: auto; }
+#desktop {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  pointer-events: auto;
+}
+
+/* Tab strip (Chrome-like) */
+#tabstrip {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: var(--tab-h);
+  min-height: var(--tab-h);
+  padding: 4px 8px 0 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-color2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex-shrink: 0;
+  scrollbar-width: none;
+}
+#tabstrip::-webkit-scrollbar { display: none; }
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  min-width: 80px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  user-select: none;
+  position: relative;
+  transition: background .12s, color .12s;
+}
+.tab:hover { background: var(--hover-color); color: var(--text-color); }
+.tab.active {
+  background: var(--surface2);
+  color: var(--text-color);
+  box-shadow: inset 0 1px 0 var(--border-color2);
+}
+.tab .fav {
+  width: 14px; height: 14px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  object-fit: contain;
+  background: transparent;
+}
+.tab .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+.tab .close {
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 11px;
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+.tab .close:hover { opacity: 1; background: rgba(255,255,255,.12); }
+#new-tab-btn {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  display: grid; place-items: center;
+  color: var(--muted);
+  font-size: 18px;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+#new-tab-btn:hover { background: var(--hover-color); color: var(--text-color); }
+
+/* Omnibox / toolbar */
+#toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 10px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border-color2);
+  flex-shrink: 0;
+}
+.tb-btn {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  color: var(--muted);
+  font-size: 16px;
+  transition: background .12s, color .12s;
+}
+.tb-btn:hover:not(:disabled) { background: var(--hover-color); color: var(--text-color); }
+.tb-btn:disabled { opacity: .35; cursor: default; }
+#omnibox-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  background: var(--background-color);
+  border: 1px solid var(--border-color2);
+  border-radius: 16px;
+  padding: 0 12px;
+  gap: 8px;
+  transition: border-color .15s, box-shadow .15s;
+}
+#omnibox-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+#omnibox {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-color);
+  font-size: 13px;
+  min-width: 0;
+}
+#omnibox::placeholder { color: var(--muted); }
+.omni-icon { color: var(--muted); font-size: 14px; flex-shrink: 0; }
+
+/* Content area — tabs keep iframes alive (display:none, not remove) */
+#content {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: transparent;
+  min-height: 0;
+}
+.frame-wrap {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: color-mix(in srgb, var(--background-color) 88%, transparent);
+}
+html.glass-on .frame-wrap {
+  background: color-mix(in srgb, var(--background-color) 55%, transparent);
+}
+html.glass-on .home-page {
+  background: transparent;
+}
+.frame-wrap.active { display: block; }
+.frame-wrap iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.frame-wrap .frame-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--background-color);
+  color: var(--muted);
+  font-size: 14px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s;
+}
+.frame-wrap.loading .frame-loading { opacity: 1; }
+
+/* New-tab / home page inside content */
+.home-page {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--background-color);
+  color: var(--text-color);
+  padding: 24px 32px 80px;
+}
+.home-page h1 {
+  font-size: 42px;
+  text-align: center;
+  margin: 24px 0 8px;
+  text-shadow: 0 0 20px var(--text-glow), 0 0 40px var(--text-glow);
+}
+.home-page .sub {
+  text-align: center;
+  color: var(--muted);
+  margin-bottom: 28px;
+  font-size: 14px;
+}
+.search-big {
+  max-width: 560px;
+  margin: 0 auto 36px;
+  display: flex;
+  height: 44px;
+  background: var(--surface);
+  border: 2px solid var(--border-color2);
+  border-radius: 22px;
+  overflow: hidden;
+  transition: border-color .15s;
+}
+.search-big:focus-within { border-color: var(--accent); }
+.search-big input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0 18px;
+  font-size: 15px;
+  color: var(--text-color);
+}
+.search-big button {
+  padding: 0 20px;
+  background: var(--hover-color);
+  color: var(--text-color);
+  font-weight: 500;
+  border-left: 1px solid var(--border-color2);
+}
+.search-big button:hover { background: color-mix(in srgb, var(--accent) 30%, var(--hover-color)); }
+
+.section-title {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+  margin: 20px 0 12px;
+  font-weight: 600;
+}
+.apps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 12px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+.app-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 8px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  transition: background .12s, border-color .12s, transform .12s;
+  cursor: pointer;
+  user-select: none;
+}
+.app-tile:hover {
+  background: var(--hover-color);
+  border-color: var(--border-color2);
+  transform: translateY(-2px);
+}
+.app-tile .icon {
+  width: 48px; height: 48px;
+  border-radius: 12px;
+  display: grid; place-items: center;
+  font-size: 24px;
+  background: var(--surface2);
+  border: 1px solid var(--border-color2);
+  overflow: hidden;
+}
+.app-tile .icon img { width: 100%; height: 100%; object-fit: cover; }
+.app-tile .name {
+  font-size: 12px;
+  text-align: center;
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ChromeOS-style shelf */
+#shelf {
+  height: var(--shelf-h);
+  min-height: var(--shelf-h);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px;
+  background: var(--shelf-bg);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--border-color2);
+  flex-shrink: 0;
+  z-index: 100;
+}
+.shelf-btn {
+  width: 40px; height: 40px;
+  border-radius: 10px;
+  display: grid; place-items: center;
+  color: var(--text-color);
+  font-size: 18px;
+  transition: background .12s;
+  position: relative;
+}
+.shelf-btn:hover { background: var(--hover-color); }
+.shelf-btn.active::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px; height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+#shelf-clock {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  line-height: 1.3;
+}
+#shelf-apps {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  max-width: 50vw;
+  scrollbar-width: none;
+}
+#shelf-apps::-webkit-scrollbar { display: none; }
+
+/* Context menus */
+.ctx-menu {
+  position: fixed;
+  z-index: 100000;
+  min-width: 180px;
+  background: var(--surface2);
+  border: 1px solid var(--border-color2);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  display: none;
+  font-size: 13px;
+}
+.ctx-menu.open { display: block; }
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: var(--text-color);
+  cursor: pointer;
+  user-select: none;
+}
+.ctx-item:hover { background: var(--hover-color); }
+.ctx-item.danger { color: var(--danger); }
+.ctx-sep { height: 1px; background: var(--border-color2); margin: 4px 6px; }
+
+/* Modals / panels */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.55);
+  z-index: 50000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border-color2);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  width: min(520px, 100%);
+  max-height: min(80vh, 640px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modal.wide { width: min(720px, 100%); }
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-color2);
+  font-weight: 600;
+  font-size: 15px;
+}
+.modal-body {
+  padding: 16px 18px;
+  overflow: auto;
+  flex: 1;
+}
+.modal-foot {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border-color2);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid var(--border-color2);
+  background: var(--surface2);
+  color: var(--text-color);
+  transition: background .12s;
+}
+.btn:hover { background: var(--hover-color); }
+.btn.primary {
+  background: color-mix(in srgb, var(--accent) 25%, var(--surface2));
+  border-color: var(--accent);
+  color: var(--text-color);
+}
+.btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--border-color2)); }
+.field {
+  margin-bottom: 14px;
+}
+.field label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.field input, .field select, .field textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color2);
+  background: var(--background-color);
+  color: var(--text-color);
+  font-size: 13px;
+  outline: none;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  border-color: var(--accent);
+}
+.field textarea { min-height: 80px; resize: vertical; }
+.chk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin: 8px 0;
+  cursor: pointer;
+}
+.chk input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+/* Launcher (app drawer) */
+#launcher {
+  position: fixed;
+  inset: 0;
+  z-index: 40000;
+  background: rgba(0,0,0,.5);
+  backdrop-filter: blur(8px);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: calc(var(--shelf-h) + 12px);
+}
+#launcher.open { display: flex; }
+.launcher-panel {
+  width: min(720px, 94vw);
+  max-height: 70vh;
+  background: var(--shelf-bg);
+  border: 1px solid var(--border-color2);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  padding: 20px;
+  overflow: auto;
+}
+.launcher-search {
+  width: 100%;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color2);
+  background: var(--background-color);
+  padding: 0 14px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  outline: none;
+  color: var(--text-color);
+}
+.launcher-search:focus { border-color: var(--accent); }
+
+/* Settings */
+.settings-grid {
+  display: grid;
+  gap: 16px;
+}
+.theme-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatch {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.swatch.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
+
+/* Toast */
+#toasts {
+  position: fixed;
+  bottom: calc(var(--shelf-h) + 16px);
+  right: 16px;
+  z-index: 90000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  background: var(--surface2);
+  border: 1px solid var(--border-color2);
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 13px;
+  box-shadow: var(--shadow);
+  animation: toastIn .25s ease;
+  max-width: 320px;
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Bookmarks bar (optional) */
+#bookmarks-bar {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-color2);
+  overflow-x: auto;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+#bookmarks-bar.visible { display: flex; }
+.bm-chip {
+  padding: 3px 10px;
+  border-radius: 12px;
+  white-space: nowrap;
+  color: var(--muted);
+  cursor: pointer;
+}
+.bm-chip:hover { background: var(--hover-color); color: var(--text-color); }
+
+/* Windowed apps (independent of browser tabs) */
+#app-windows {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20000;
+}
+.app-window {
+  position: absolute;
+  pointer-events: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-color2);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 280px;
+  min-height: 180px;
+}
+.app-window .win-titlebar {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border-color2);
+  cursor: move;
+  user-select: none;
+  flex-shrink: 0;
+}
+.app-window .win-titlebar .win-icon { width: 16px; height: 16px; border-radius: 3px; }
+.app-window .win-titlebar .win-name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-window .win-ctrls { display: flex; gap: 4px; }
+.app-window .win-ctrls button {
+  width: 24px; height: 24px;
+  border-radius: 6px;
+  display: grid; place-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.app-window .win-ctrls button:hover { background: var(--hover-color); color: var(--text-color); }
+.app-window .win-ctrls .win-close:hover { background: var(--danger); color: #fff; }
+.app-window .win-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: #111;
+  display: flex;
+  flex-direction: column;
+}
+.app-window .win-body iframe {
+  width: 100%; height: 100%; border: 0; flex: 1;
+}
+.app-window .win-body .home-page {
+  flex: 1;
+  overflow: auto;
+}
+/* Full Chrome-like browser chrome inside the Browser app window */
+.browser-chrome {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--surface);
+}
+.browser-chrome .bw-tabstrip {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: var(--tab-h);
+  min-height: var(--tab-h);
+  padding: 4px 8px 0 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-color2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.browser-chrome .bw-tabstrip::-webkit-scrollbar { display: none; }
+.browser-chrome .bw-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 10px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border-color2);
+  flex-shrink: 0;
+}
+.browser-chrome .bw-omni-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  background: var(--background-color);
+  border: 1px solid var(--border-color2);
+  border-radius: 16px;
+  padding: 0 12px;
+  gap: 8px;
+  min-width: 0;
+}
+.browser-chrome .bw-omni-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.browser-chrome .bw-omni {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-color);
+  font-size: 13px;
+  min-width: 0;
+}
+.browser-chrome .bw-content {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: color-mix(in srgb, var(--background-color) 88%, transparent);
+  overflow: hidden;
+}
+.browser-chrome .bw-bookmarks {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-color2);
+  overflow-x: auto;
+  font-size: 12px;
+}
+.browser-chrome .bw-bookmarks.visible { display: flex; }
+html.glass-on .browser-chrome .bw-tabstrip,
+html.glass-on .browser-chrome .bw-toolbar,
+html.glass-on .browser-chrome .bw-bookmarks {
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  background: color-mix(in srgb, var(--surface) calc(var(--glass-opacity) * 100%), transparent);
+}
+.app-window.browser-app {
+  min-width: 480px;
+  min-height: 320px;
+}
+.app-window.browser-app .win-body {
+  background: transparent;
+  overflow: hidden;
+}
+.app-window.browser-app.maximized {
+  /* leave room for shelf like ChromeOS maximized windows */
+  bottom: var(--shelf-h) !important;
+  height: auto !important;
+}
+.app-window.maximized {
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  border-radius: 0;
+}
+.app-window.minimized { display: none; }
+.resize-handle {
+  position: absolute;
+  right: 0; bottom: 0;
+  width: 14px; height: 14px;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, var(--border-color2) 50%);
+}
+
+/* Boot splash */
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: #0a0a0c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  transition: opacity .4s;
+}
+#boot.done { opacity: 0; pointer-events: none; }
+#boot .logo {
+  font-size: 48px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  color: #8ab4f8;
+  text-shadow: 0 0 30px rgba(138,180,248,.4);
+}
+#boot .spin {
+  width: 28px; height: 28px;
+  border: 3px solid #3c4043;
+  border-top-color: #8ab4f8;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Utility */
+.hidden { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+</style>
+</head>
+<body>
+<div id="desktop-bg"><div class="dim"></div></div>
+<div id="boot">
+  <div class="logo">n3xn</div>
+  <div class="spin"></div>
+  <div style="color:#9aa0a6;font-size:13px">Virtual Operating System</div>
+</div>
+
+<div id="os">
+  <!-- ChromeOS-style desktop: wallpaper only. Browser is an app window. -->
+  <div id="desktop"></div>
+  <div id="shelf">
+    <button class="shelf-btn" id="btn-launcher" title="Launcher">▦</button>
+    <div id="shelf-apps"></div>
+    <div id="shelf-clock"></div>
+    <button class="shelf-btn" id="btn-settings" title="Settings">⚙</button>
+  </div>
+</div>
+
+<div id="app-windows"></div>
+<div id="launcher"><div class="launcher-panel">
+  <input class="launcher-search" id="launcher-search" placeholder="Search apps…" />
+  <div class="apps-grid" id="launcher-grid"></div>
+</div></div>
+
+<div class="modal-backdrop" id="modal-settings">
+  <div class="modal wide">
+    <div class="modal-head"><span>Settings</span><button class="tb-btn" data-close>✕</button></div>
+    <div class="modal-body settings-grid">
+      <div class="field">
+        <label>Theme (Seraph)</label>
+        <div class="theme-swatches" id="theme-swatches"></div>
+      </div>
+      <div class="field">
+        <label>Search engine</label>
+        <select id="set-search">
+          <option value="https://duckduckgo.com/?q=%s">DuckDuckGo</option>
+          <option value="https://www.google.com/search?q=%s">Google</option>
+          <option value="https://www.bing.com/search?q=%s">Bing</option>
+          <option value="https://search.brave.com/search?q=%s">Brave</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Default homepage / new-tab URL (leave blank for n3xn home)</label>
+        <input id="set-homepage" type="text" placeholder="about:home" />
+      </div>
+      <label class="chk"><input type="checkbox" id="set-bmbar" /> Show bookmarks bar</label>
+      <label class="chk"><input type="checkbox" id="set-cloak-default" /> Open new tabs cloaked (about:blank identity)</label>
+      <label class="chk"><input type="checkbox" id="set-invisible-default" /> Invisible tab (ZWS title + transparent favicon)</label>
+      <label class="chk"><input type="checkbox" id="set-anti-blocksi" checked /> Anti-Blocksi (stomp attrs + remove blocked overlay)</label>
+      <label class="chk"><input type="checkbox" id="set-hide-urls" /> Permanently hide URLs (omnibox, titles, menus)</label>
+      <div class="field">
+        <label>Cloak tab title (AB-cloaked windows)</label>
+        <input id="set-cloak-title" type="text" placeholder="Google" />
+      </div>
+      <div class="field">
+        <label>Cloak favicon URL</label>
+        <input id="set-cloak-favicon" type="text" placeholder="https://www.google.com/favicon.ico" />
+      </div>
+      <div class="field">
+        <label>Blocksi fake data-blocksi-src</label>
+        <input id="set-blocksi-src" type="text" placeholder="https://www.google.com" />
+      </div>
+      <div class="field">
+        <label>Default iframe allow attributes</label>
+        <input id="set-allow" type="text" placeholder="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" />
+      </div>
+      <label class="chk"><input type="checkbox" id="set-allowfs" checked /> allowfullscreen on iframes</label>
+      <label class="chk"><input type="checkbox" id="set-glass" checked /> Glassmorphism UI</label>
+      <label class="chk"><input type="checkbox" id="set-prompt-fs" checked /> Prompt for OS fullscreen on load</label>
+      <label class="chk"><input type="checkbox" id="set-inject-dt" checked /> Inject DevTools into same-origin iframes (unblocker)</label>
+      <div class="field">
+        <label>Desktop background URL (image / GIF)</label>
+        <input id="set-desktop-bg" type="text" placeholder="https://…/wallpaper.gif or leave blank" />
+      </div>
+      <div class="field">
+        <label>Background fit</label>
+        <select id="set-desktop-fit">
+          <option value="cover">Cover</option>
+          <option value="contain">Contain</option>
+          <option value="fill">Fill</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Background position</label>
+        <select id="set-desktop-pos">
+          <option value="center">Center</option>
+          <option value="top">Top</option>
+          <option value="bottom">Bottom</option>
+          <option value="left">Left</option>
+          <option value="right">Right</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Background brightness <span id="lbl-db">1</span></label>
+        <input id="set-desktop-brightness" type="range" min="0.3" max="1.5" step="0.05" value="1" />
+      </div>
+      <div class="field">
+        <label>Background blur (px) <span id="lbl-dbl">0</span></label>
+        <input id="set-desktop-blur" type="range" min="0" max="24" step="1" value="0" />
+      </div>
+      <div class="field">
+        <label>Background dim <span id="lbl-dd">0.35</span></label>
+        <input id="set-desktop-dim" type="range" min="0" max="0.85" step="0.05" value="0.35" />
+      </div>
+      <div class="field">
+        <label>Glass blur (px) <span id="lbl-gb">16</span></label>
+        <input id="set-glass-blur" type="range" min="0" max="40" step="1" value="16" />
+      </div>
+      <div class="field">
+        <label>Glass opacity <span id="lbl-go">0.72</span></label>
+        <input id="set-glass-opacity" type="range" min="0.3" max="1" step="0.02" value="0.72" />
+      </div>
+      <div class="field">
+        <label>Data</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="btn-export">Export backup</button>
+          <button class="btn" id="btn-import">Import backup</button>
+          <button class="btn danger" id="btn-clear-data">Clear all data</button>
+        </div>
+        <input type="file" id="import-file" accept="application/json" class="hidden" />
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-close>Done</button></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-tab-edit">
+  <div class="modal">
+    <div class="modal-head"><span>Edit tab</span><button class="tb-btn" data-close>✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>Custom title</label><input id="edit-title" type="text" placeholder="Leave blank for page title" /></div>
+      <div class="field"><label>Custom favicon URL</label><input id="edit-favicon" type="text" placeholder="https://… or data:…" /></div>
+      <div class="field"><label>URL</label><input id="edit-url" type="text" /></div>
+      <div class="field"><label>iframe allow=</label><input id="edit-allow" type="text" /></div>
+      <label class="chk"><input type="checkbox" id="edit-allowfs" /> allowfullscreen</label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Cancel</button>
+      <button class="btn primary" id="edit-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-install-app">
+  <div class="modal">
+    <div class="modal-head"><span>Install as app</span><button class="tb-btn" data-close>✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>App name</label><input id="inst-name" type="text" /></div>
+      <div class="field"><label>URL</label><input id="inst-url" type="text" /></div>
+      <div class="field"><label>Icon URL (optional)</label><input id="inst-icon" type="text" placeholder="emoji or image URL" /></div>
+      <label class="chk"><input type="checkbox" id="inst-cloak" checked /> Hide URL / cloak identity</label>
+      <label class="chk"><input type="checkbox" id="inst-shelf" checked /> Pin to shelf</label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Cancel</button>
+      <button class="btn primary" id="inst-save">Install</button>
+    </div>
+  </div>
+</div>
+
+<div class="ctx-menu" id="ctx-menu"></div>
+<div id="toasts"></div>
+
+<div class="modal-backdrop" id="modal-generic-edit">
+  <div class="modal">
+    <div class="modal-head"><span id="gen-edit-title">Edit</span><button class="tb-btn" data-close>✕</button></div>
+    <div class="modal-body" id="gen-edit-body"></div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Cancel</button>
+      <button class="btn primary" id="gen-edit-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   n3xn Virtual OS — core
+   ═══════════════════════════════════════════════════════════════ */
+(() => {
+  'use strict';
+
+  const DB_NAME = 'n3xn_os_db';
+  const DB_VER = 1;
+  const STORES = ['meta', 'tabs', 'bookmarks', 'history', 'apps', 'settings'];
+
+  const DEFAULT_ALLOW = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';
+  const DEFAULT_SANDBOX = 'allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts';
+  const BLOCKSI_FAKE_SRC = 'https://www.google.com';
+  const BLOCKSI_PROC = 'true';
+  const BLOCKSI_INTERVAL_MS = 2;
+  const ZWS = '\u200B';
+  const INVISIBLE_FAVICON = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>');
+  const DEFAULT_CLOAK_TITLE = 'Google';
+  const DEFAULT_CLOAK_FAVICON = 'https://www.google.com/favicon.ico';
+  const NRXN_CHAT_B64 = 'PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9ImVuIj4KPGhlYWQ+CjxtZXRhIGNoYXJzZXQ9InV0Zi04Ij4KPG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCxpbml0aWFsLXNjYWxlPTEsbWF4aW11bS1zY2FsZT0xLHVzZXItc2NhbGFibGU9bm8iPgo8dGl0bGU+TlJYTiBDaGF0PC90aXRsZT4KPGxpbmsgaHJlZj0iaHR0cHM6Ly9mb250cy5nb29nbGVhcGlzLmNvbS9jc3MyP2ZhbWlseT1JbnRlcjp3Z2h0QDQwMDs1MDA7NjAwOzcwMCZkaXNwbGF5PXN3YXAiIHJlbD0ic3R5bGVzaGVldCI+CjxzdHlsZT4KOnJvb3R7LS1iZzojMGEwYTBiOy0tczojMTIxMjE0Oy0tczI6IzFhMWExZTstLWI6IzJhMmEzMDstLXQ6I2Y0ZjRmNTstLW06I2ExYTFhYTstLWE6IzNiODJmNjstLWQ6I2VmNDQ0NDstLWc6IzIyYzU1ZTstLXI6MTRweDstLWY6IkludGVyIixzeXN0ZW0tdWksc2Fucy1zZXJpZn0KKntib3gtc2l6aW5nOmJvcmRlci1ib3g7bWFyZ2luOjA7cGFkZGluZzowfQpodG1sLGJvZHl7aGVpZ2h0OjEwMCU7YmFja2dyb3VuZDp2YXIoLS1iZyk7Y29sb3I6dmFyKC0tdCk7Zm9udC1mYW1pbHk6dmFyKC0tZik7b3ZlcmZsb3c6aGlkZGVufQpib2R5e2Rpc3BsYXk6ZmxleDtmbGV4LWRpcmVjdGlvbjpjb2x1bW59CmhlYWRlcntkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2dhcDoxMnB4O3BhZGRpbmc6MTBweCAxNnB4O2JhY2tncm91bmQ6dmFyKC0tcyk7Ym9yZGVyLWJvdHRvbToxcHggc29saWQgdmFyKC0tYik7ZmxleC1zaHJpbms6MDt6LWluZGV4OjIwfQoubG9nb3tmb250LXdlaWdodDo3MDA7Zm9udC1zaXplOjEuMTVyZW07bGV0dGVyLXNwYWNpbmc6LjAzZW19LmxvZ28gc3Bhbntjb2xvcjp2YXIoLS1hKX0KLnN0YXR1c3tkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2dhcDo2cHg7Zm9udC1zaXplOi43OHJlbTtjb2xvcjp2YXIoLS1tKTttYXJnaW4tbGVmdDphdXRvfQouZG90e3dpZHRoOjhweDtoZWlnaHQ6OHB4O2JvcmRlci1yYWRpdXM6NTAlO2JhY2tncm91bmQ6IzU1NX0uZG90Lm9ue2JhY2tncm91bmQ6dmFyKC0tZyk7Ym94LXNoYWRvdzowIDAgOHB4IHZhcigtLWcpfS5kb3QuY29ue2JhY2tncm91bmQ6I2VhYjMwOH0KI3N0YWdle2ZsZXg6MTtwb3NpdGlvbjpyZWxhdGl2ZTtiYWNrZ3JvdW5kOiMwMDA7bWluLWhlaWdodDowO2Rpc3BsYXk6ZmxleDtmbGV4LWRpcmVjdGlvbjpjb2x1bW59CiNncmlke2ZsZXg6MTtkaXNwbGF5OmdyaWQ7Z2FwOjZweDtwYWRkaW5nOjZweDtvdmVyZmxvdzpoaWRkZW47Z3JpZC10ZW1wbGF0ZS1jb2x1bW5zOnJlcGVhdChhdXRvLWZpdCxtaW5tYXgoMjIwcHgsMWZyKSk7YWxpZ24tY29udGVudDpjZW50ZXJ9Ci50aWxle3Bvc2l0aW9uOnJlbGF0aXZlO2JhY2tncm91bmQ6IzExMTtib3JkZXItcmFkaXVzOjEycHg7b3ZlcmZsb3c6aGlkZGVuO2JvcmRlcjoycHggc29saWQgdmFyKC0tYik7YXNwZWN0LXJhdGlvOjE2LzEwO21pbi1oZWlnaHQ6MTIwcHh9Ci50aWxlIHZpZGVve3dpZHRoOjEwMCU7aGVpZ2h0OjEwMCU7b2JqZWN0LWZpdDpjb3ZlcjtiYWNrZ3JvdW5kOiMwMDA7ZGlzcGxheTpibG9ja30KLnRpbGUubG9jYWwgdmlkZW97dHJhbnNmb3JtOnNjYWxlWCgtMSl9Ci50aWxlIC5uYW1le3Bvc2l0aW9uOmFic29sdXRlO2xlZnQ6OHB4O2JvdHRvbTo4cHg7cGFkZGluZzozcHggOXB4O2JvcmRlci1yYWRpdXM6NnB4O2JhY2tncm91bmQ6cmdiYSgwLDAsMCwuNyk7Zm9udC1zaXplOi43NXJlbTttYXgtd2lkdGg6NzAlO292ZXJmbG93OmhpZGRlbjt0ZXh0LW92ZXJmbG93OmVsbGlwc2lzO3doaXRlLXNwYWNlOm5vd3JhcDt6LWluZGV4OjR9Ci50aWxlIC5iYWRnZXtwb3NpdGlvbjphYnNvbHV0ZTt0b3A6NnB4O3JpZ2h0OjZweDtmb250LXNpemU6LjY1cmVtO3BhZGRpbmc6MnB4IDdweDtib3JkZXItcmFkaXVzOjk5OXB4O2JhY2tncm91bmQ6cmdiYSg1OSwxMzAsMjQ2LC44NSk7ei1pbmRleDo0fQoudGlsZS5ob3N0IC5iYWRnZXtiYWNrZ3JvdW5kOnJnYmEoMjM0LDE3OSw4LC45KTtjb2xvcjojMDAwfQoudGlsZS5tdXRlZC1ieS1ob3N0e291dGxpbmU6MnB4IHNvbGlkIHZhcigtLWQpfQoudGlsZS5jYW0tb2ZmIC5hdmF0YXJ7ZGlzcGxheTpmbGV4fQoudGlsZSAuYXZhdGFye3Bvc2l0aW9uOmFic29sdXRlO2luc2V0OjA7ZGlzcGxheTpub25lO2FsaWduLWl0ZW1zOmNlbnRlcjtqdXN0aWZ5LWNvbnRlbnQ6Y2VudGVyO2ZvbnQtc2l6ZToyLjJyZW07Zm9udC13ZWlnaHQ6NzAwO2NvbG9yOiM1NTU7YmFja2dyb3VuZDojMTYxNjE2O3otaW5kZXg6MX0KI3BsYWNlaG9sZGVye3Bvc2l0aW9uOmFic29sdXRlO2luc2V0OjA7ZGlzcGxheTpmbGV4O2ZsZXgtZGlyZWN0aW9uOmNvbHVtbjthbGlnbi1pdGVtczpjZW50ZXI7anVzdGlmeS1jb250ZW50OmNlbnRlcjtjb2xvcjp2YXIoLS1tKTtnYXA6MTBweDtwb2ludGVyLWV2ZW50czpub25lO3otaW5kZXg6Mn0KI3BsYWNlaG9sZGVyIGgye2ZvbnQtc2l6ZToxLjNyZW07Zm9udC13ZWlnaHQ6NjAwO2NvbG9yOnZhcigtLXQpfQojcGxhY2Vob2xkZXIgcHtmb250LXNpemU6Ljg4cmVtO21heC13aWR0aDozNDBweDt0ZXh0LWFsaWduOmNlbnRlcjtsaW5lLWhlaWdodDoxLjV9CiNjb250cm9sc3tkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2p1c3RpZnktY29udGVudDpjZW50ZXI7Z2FwOjEwcHg7cGFkZGluZzoxNHB4IDE2cHggMjBweDtiYWNrZ3JvdW5kOmxpbmVhci1ncmFkaWVudCh0cmFuc3BhcmVudCxyZ2JhKDAsMCwwLC43NSkpO3Bvc2l0aW9uOmFic29sdXRlO2JvdHRvbTowO2xlZnQ6MDtyaWdodDowO3otaW5kZXg6MTV9Ci5jdHJse3dpZHRoOjQ4cHg7aGVpZ2h0OjQ4cHg7Ym9yZGVyLXJhZGl1czo1MCU7Ym9yZGVyOm5vbmU7YmFja2dyb3VuZDp2YXIoLS1zMik7Y29sb3I6dmFyKC0tdCk7Y3Vyc29yOnBvaW50ZXI7ZGlzcGxheTpmbGV4O2FsaWduLWl0ZW1zOmNlbnRlcjtqdXN0aWZ5LWNvbnRlbnQ6Y2VudGVyO2ZvbnQtc2l6ZToxLjE1cmVtO3RyYW5zaXRpb246YmFja2dyb3VuZCAuMTVzLHRyYW5zZm9ybSAuMXN9Ci5jdHJsOmhvdmVye2JhY2tncm91bmQ6IzJhMmEzMH0uY3RybDphY3RpdmV7dHJhbnNmb3JtOnNjYWxlKC45NCl9LmN0cmwub2Zme2JhY2tncm91bmQ6dmFyKC0tZCl9LmN0cmwubGVhdmV7YmFja2dyb3VuZDp2YXIoLS1kKTt3aWR0aDo2MHB4O2JvcmRlci1yYWRpdXM6MTJweDtmb250LXNpemU6LjhyZW07Zm9udC13ZWlnaHQ6NjAwfS5jdHJsOmRpc2FibGVke29wYWNpdHk6LjM1O2N1cnNvcjpub3QtYWxsb3dlZH0KI2NoYXRQYW5le3Bvc2l0aW9uOmZpeGVkO3RvcDowO3JpZ2h0OjA7d2lkdGg6bWluKDM2MHB4LDEwMCUpO2hlaWdodDoxMDAlO2JhY2tncm91bmQ6dmFyKC0tcyk7Ym9yZGVyLWxlZnQ6MXB4IHNvbGlkIHZhcigtLWIpO3RyYW5zZm9ybTp0cmFuc2xhdGVYKDEwMCUpO3RyYW5zaXRpb246dHJhbnNmb3JtIC4yNXMgZWFzZTt6LWluZGV4OjQwO2Rpc3BsYXk6ZmxleDtmbGV4LWRpcmVjdGlvbjpjb2x1bW59CiNjaGF0UGFuZS5vcGVue3RyYW5zZm9ybTp0cmFuc2xhdGVYKDApfQojY2hhdFBhbmUgaGVhZGVye3BhZGRpbmc6MTJweCAxNHB4O2Rpc3BsYXk6ZmxleDthbGlnbi1pdGVtczpjZW50ZXI7Z2FwOjhweH0KI2NoYXRNc2dze2ZsZXg6MTtvdmVyZmxvdy15OmF1dG87cGFkZGluZzoxMnB4O2Rpc3BsYXk6ZmxleDtmbGV4LWRpcmVjdGlvbjpjb2x1bW47Z2FwOjZweH0KLm1zZ3ttYXgtd2lkdGg6ODglO3BhZGRpbmc6N3B4IDExcHg7Ym9yZGVyLXJhZGl1czoxMHB4O2ZvbnQtc2l6ZTouODZyZW07bGluZS1oZWlnaHQ6MS40O3dvcmQtYnJlYWs6YnJlYWstd29yZDtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWIpfQoubXNnLm93bnthbGlnbi1zZWxmOmZsZXgtZW5kO2JhY2tncm91bmQ6IzFhMWEyMn0ubXNnLm90aGVye2FsaWduLXNlbGY6ZmxleC1zdGFydDtiYWNrZ3JvdW5kOiMxNDE0MTh9Lm1zZy5zeXN7YWxpZ24tc2VsZjpjZW50ZXI7YmFja2dyb3VuZDp0cmFuc3BhcmVudDtib3JkZXI6bm9uZTtjb2xvcjp2YXIoLS1tKTtmb250LXNpemU6Ljc1cmVtfQoubXNnIC5tZXRhe2ZvbnQtc2l6ZTouNjVyZW07Y29sb3I6dmFyKC0tbSk7bWFyZ2luLWJvdHRvbToycHh9CiNjaGF0SW5wdXRSb3d7ZGlzcGxheTpmbGV4O2dhcDo2cHg7cGFkZGluZzoxMHB4O2JvcmRlci10b3A6MXB4IHNvbGlkIHZhcigtLWIpfQojY2hhdElucHV0e2ZsZXg6MTtwYWRkaW5nOjlweCAxMXB4O2JhY2tncm91bmQ6dmFyKC0tczIpO2JvcmRlcjoxcHggc29saWQgdmFyKC0tYik7Ym9yZGVyLXJhZGl1czoxMHB4O2NvbG9yOnZhcigtLXQpO2ZvbnQtc2l6ZTouODhyZW19CiNzaWdQYW5le3Bvc2l0aW9uOmZpeGVkO3RvcDowO2xlZnQ6MDt3aWR0aDptaW4oNDAwcHgsMTAwJSk7aGVpZ2h0OjEwMCU7YmFja2dyb3VuZDp2YXIoLS1zKTtib3JkZXItcmlnaHQ6MXB4IHNvbGlkIHZhcigtLWIpO3RyYW5zZm9ybTp0cmFuc2xhdGVYKC0xMDAlKTt0cmFuc2l0aW9uOnRyYW5zZm9ybSAuMjVzIGVhc2U7ei1pbmRleDo0MDtkaXNwbGF5OmZsZXg7ZmxleC1kaXJlY3Rpb246Y29sdW1ufQojc2lnUGFuZS5vcGVue3RyYW5zZm9ybTp0cmFuc2xhdGVYKDApfQojc2lnUGFuZSBoZWFkZXJ7cGFkZGluZzoxMnB4IDE0cHg7ZGlzcGxheTpmbGV4O2FsaWduLWl0ZW1zOmNlbnRlcjtnYXA6OHB4fQouc2lnLWJvZHl7ZmxleDoxO292ZXJmbG93LXk6YXV0bztwYWRkaW5nOjE0cHg7ZGlzcGxheTpmbGV4O2ZsZXgtZGlyZWN0aW9uOmNvbHVtbjtnYXA6MTJweH0KbGFiZWx7Zm9udC1zaXplOi43MnJlbTtjb2xvcjp2YXIoLS1tKTt0ZXh0LXRyYW5zZm9ybTp1cHBlcmNhc2U7bGV0dGVyLXNwYWNpbmc6LjA1ZW19CnRleHRhcmVhLGlucHV0LHNlbGVjdHt3aWR0aDoxMDAlO3BhZGRpbmc6OXB4IDExcHg7YmFja2dyb3VuZDp2YXIoLS1zMik7Ym9yZGVyOjFweCBzb2xpZCB2YXIoLS1iKTtib3JkZXItcmFkaXVzOjEwcHg7Y29sb3I6dmFyKC0tdCk7Zm9udC1mYW1pbHk6dWktbW9ub3NwYWNlLG1vbm9zcGFjZTtmb250LXNpemU6Ljc4cmVtO3Jlc2l6ZTp2ZXJ0aWNhbH0KdGV4dGFyZWF7bWluLWhlaWdodDo4MHB4fQouYnRue3BhZGRpbmc6OXB4IDEycHg7Ym9yZGVyLXJhZGl1czoxMHB4O2JvcmRlcjoxcHggc29saWQgdmFyKC0tYik7YmFja2dyb3VuZDp2YXIoLS1zMik7Y29sb3I6dmFyKC0tdCk7Zm9udC13ZWlnaHQ6NjAwO2N1cnNvcjpwb2ludGVyO2ZvbnQtc2l6ZTouODJyZW19Ci5idG46aG92ZXJ7YmFja2dyb3VuZDojMjUyNTJifS5idG4ucHJpe2JhY2tncm91bmQ6dmFyKC0tYSk7Ym9yZGVyLWNvbG9yOnZhcigtLWEpO2NvbG9yOiNmZmZ9LmJ0bi5wcmk6aG92ZXJ7ZmlsdGVyOmJyaWdodG5lc3MoMS4wOCl9LmJ0bi5kYW5ne2JvcmRlci1jb2xvcjp2YXIoLS1kKTtjb2xvcjp2YXIoLS1kKX0KLnJvd3tkaXNwbGF5OmZsZXg7Z2FwOjZweH0ucm93IC5idG57ZmxleDoxfQouaGludHtmb250LXNpemU6LjdyZW07Y29sb3I6dmFyKC0tbSk7bGluZS1oZWlnaHQ6MS40fQoudGFic3tkaXNwbGF5OmZsZXg7Z2FwOjRweH0udGFie2ZsZXg6MTtwYWRkaW5nOjdweDt0ZXh0LWFsaWduOmNlbnRlcjtib3JkZXItcmFkaXVzOjhweDtjdXJzb3I6cG9pbnRlcjtmb250LXNpemU6Ljc4cmVtO2JhY2tncm91bmQ6dmFyKC0tczIpO2JvcmRlcjoxcHggc29saWQgdHJhbnNwYXJlbnR9LnRhYi5vbntib3JkZXItY29sb3I6dmFyKC0tYSk7Y29sb3I6dmFyKC0tYSl9CiN0b2FzdHtwb3NpdGlvbjpmaXhlZDtib3R0b206OTBweDtsZWZ0OjUwJTt0cmFuc2Zvcm06dHJhbnNsYXRlWCgtNTAlKTtiYWNrZ3JvdW5kOnZhcigtLXMyKTtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWIpO3BhZGRpbmc6OXB4IDE2cHg7Ym9yZGVyLXJhZGl1czo5OTlweDtmb250LXNpemU6LjgycmVtO29wYWNpdHk6MDtwb2ludGVyLWV2ZW50czpub25lO3RyYW5zaXRpb246b3BhY2l0eSAuMjVzO3otaW5kZXg6NjB9CiN0b2FzdC5zaG93e29wYWNpdHk6MX0KLnBlZXItbGlzdHtkaXNwbGF5OmZsZXg7ZmxleC1kaXJlY3Rpb246Y29sdW1uO2dhcDo0cHg7bWF4LWhlaWdodDoxNDBweDtvdmVyZmxvdy15OmF1dG99Ci5wZWVyLWl0ZW17ZGlzcGxheTpmbGV4O2FsaWduLWl0ZW1zOmNlbnRlcjtnYXA6NnB4O3BhZGRpbmc6NnB4IDhweDtiYWNrZ3JvdW5kOnZhcigtLXMyKTtib3JkZXItcmFkaXVzOjhweDtmb250LXNpemU6Ljc4cmVtfQoucGVlci1pdGVtIC5hY3R7bWFyZ2luLWxlZnQ6YXV0bztkaXNwbGF5OmZsZXg7Z2FwOjRweH0KLnBlZXItaXRlbSBidXR0b257cGFkZGluZzozcHggN3B4O2ZvbnQtc2l6ZTouN3JlbTtib3JkZXItcmFkaXVzOjZweDtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWIpO2JhY2tncm91bmQ6IzIyMjtjb2xvcjp2YXIoLS10KTtjdXJzb3I6cG9pbnRlcn0KPC9zdHlsZT4KPC9oZWFkPgo8Ym9keT4KPCEtLQo9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KTlJYTiBDaGF0IOKAkyBtdWx0aS1wZWVyIHZpZGVvICsgdGV4dCwgdHJ1ZSBob3N0IGF1dGhvcml0eQo9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KSE9XIFRPIFVTRSAobWFudWFsIHplcm8tYmFja2VuZCwgZWFzaWVzdCBwYXRoKQoxLiBPcGVuIHRoaXMgZmlsZSBpbiBCcm93c2VyIEEgYW5kIEJyb3dzZXIgQiAob3IgbW9yZSkuCjIuIENsaWNrIHRoZSBsZWZ0IOKame+4jyAoU2lnbmFsaW5nKSDihpIg4oCcU3RhcnQgY2FtZXJh4oCdLgozLiBPbiB0aGUgaG9zdCBtYWNoaW5lIGNsaWNrIOKAnENyZWF0ZSBSb29t4oCdLiBBIHNob3J0CiAgIGNvbXByZXNzZWQgY29kZSBhcHBlYXJzLiBDb3B5IGl0Lgo0LiBPbiBldmVyeSBvdGhlciBtYWNoaW5lIHBhc3RlIHRoYXQgY29kZSBpbnRvCiAgIOKAnEpvaW4gd2l0aCBob3N0IGNvZGXigJ0gYW5kIGNsaWNrIEpvaW4uCjUuIEhvc3QgdGhlbiBzZWVzIGVhY2ggam9pbmVy4oCZcyByZXBseSBjb2RlIGFwcGVhci4KICAgQ29weSB0aGUgcmVwbHkgY29kZXMgYmFjayB0byB0aGUgam9pbmVycyAob3IgdXNlIHRoZQogICBhdXRvbWF0aWMg4oCcU2VuZCByZXBseSB0byBob3N04oCdIGJ1dHRvbiBpZiB5b3Uga2VlcCB0aGUKICAgc2FtZSB0YWIgb3BlbikuIEFmdGVyIGJvdGggc2lkZXMgaGF2ZSB0aGUgb3RoZXLigJlzIGNvZGUKICAgdGhlIFAyUCBsaW5rcyBmb3JtIGFuZCB2aWRlbyBhcHBlYXJzIGluIHRoZSBncmlkLgo2LiBIb3N0IGNhbiBtdXRlIC8ga2ljayBhbnlvbmUgZnJvbSB0aGUgcGVlciBsaXN0Lgo3LiBUZXh0IGNoYXQgaXMgYWx3YXlzIGF2YWlsYWJsZSAocmlnaHQgcGFuZWwpLgo4LiBOYW1lczogZWFjaCBkZXZpY2UgZ2V0cyBhIHN0YWJsZSBoYXNoIHN0b3JlZCBpbgogICBJbmRleGVkREIuIEhvc3QgY2FuIHJlbmFtZSBhbnkgaGFzaCBhbmQgdGhlIG1hcCBpcwogICBicm9hZGNhc3Qgc28gZXZlcnlvbmUgc2VlcyBmcmllbmRseSBuYW1lcy4KCkFsbCBtZWRpYSBzdGF5cyBwdXJlIFAyUC4gT25seSB0aGUgdGlueSBjb21wcmVzc2VkIGNvZGVzCmFyZSBleGNoYW5nZWQgKG9yIGFuIG9wdGlvbmFsIFdTUyBpZiB5b3UgYWRkIG9uZSBsYXRlcikuCj09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQotLT4KPGhlYWRlcj4KICA8ZGl2IGNsYXNzPSJsb2dvIj5OUlhOIDxzcGFuPkNoYXQ8L3NwYW4+PC9kaXY+CiAgPGRpdiBjbGFzcz0ic3RhdHVzIj48c3BhbiBpZD0ic3QiPnJlYWR5PC9zcGFuPjxkaXYgY2xhc3M9ImRvdCIgaWQ9ImRvdCI+PC9kaXY+PC9kaXY+CiAgPGJ1dHRvbiBjbGFzcz0iY3RybCIgaWQ9ImJ0blNpZyIgdGl0bGU9IlNpZ25hbGluZyAvIFJvb20iIHN0eWxlPSJ3aWR0aDozOHB4O2hlaWdodDozOHB4O2ZvbnQtc2l6ZTouOTVyZW0iPuKame+4jzwvYnV0dG9uPgogIDxidXR0b24gY2xhc3M9ImN0cmwiIGlkPSJidG5DaGF0IiB0aXRsZT0iQ2hhdCIgc3R5bGU9IndpZHRoOjM4cHg7aGVpZ2h0OjM4cHg7Zm9udC1zaXplOi45NXJlbSI+8J+SrDwvYnV0dG9uPgo8L2hlYWRlcj4KCjxkaXYgaWQ9InN0YWdlIj4KICA8ZGl2IGlkPSJncmlkIj48L2Rpdj4KICA8ZGl2IGlkPSJwbGFjZWhvbGRlciI+CiAgICA8aDI+TlJYTiBDaGF0PC9oMj4KICAgIDxwPk9wZW4g4pqZ77iPIOKGkiBTdGFydCBjYW1lcmEg4oaSIENyZWF0ZSBSb29tIChob3N0KSBvciBwYXN0ZSBob3N0IGNvZGUgKGpvaW4pLjxicj4KICAgICAgIFB1cmUgUDJQIOKAoiBob3N0LWNvbnRyb2xsZWQgbXV0ZS9raWNrIOKAoiBjb21wcmVzc2VkIG9uZS1zaG90IGNvZGVzPC9wPgogIDwvZGl2PgogIDxkaXYgaWQ9ImNvbnRyb2xzIj4KICAgIDxidXR0b24gY2xhc3M9ImN0cmwiIGlkPSJidG5NaWMiIGRpc2FibGVkIHRpdGxlPSJNdXRlIj7wn46kPC9idXR0b24+CiAgICA8YnV0dG9uIGNsYXNzPSJjdHJsIiBpZD0iYnRuQ2FtIiBkaXNhYmxlZCB0aXRsZT0iQ2FtZXJhIj7wn5O3PC9idXR0b24+CiAgICA8YnV0dG9uIGNsYXNzPSJjdHJsIiBpZD0iYnRuU2hhcmUiIGRpc2FibGVkIHRpdGxlPSJTY3JlZW4iPvCflqXvuI88L2J1dHRvbj4KICAgIDxidXR0b24gY2xhc3M9ImN0cmwgbGVhdmUiIGlkPSJidG5IYW5nIiBkaXNhYmxlZD5MZWF2ZTwvYnV0dG9uPgogIDwvZGl2Pgo8L2Rpdj4KCjwhLS0gU2lnbmFsaW5nIHBhbmVsIChsZWZ0KSAtLT4KPGFzaWRlIGlkPSJzaWdQYW5lIj4KICA8aGVhZGVyPjxzdHJvbmc+Um9vbSAmIFNpZ25hbGluZzwvc3Ryb25nPjxidXR0b24gY2xhc3M9ImJ0biIgaWQ9ImNsb3NlU2lnIiBzdHlsZT0ibWFyZ2luLWxlZnQ6YXV0bztwYWRkaW5nOjVweCA5cHgiPuKclTwvYnV0dG9uPjwvaGVhZGVyPgogIDxkaXYgY2xhc3M9InNpZy1ib2R5Ij4KICAgIDxsYWJlbD4xLiBDYW1lcmE8L2xhYmVsPgogICAgPGJ1dHRvbiBjbGFzcz0iYnRuIHByaSIgaWQ9ImJ0blN0YXJ0Ij5TdGFydCBjYW1lcmEgJiBtaWM8L2J1dHRvbj4KCiAgICA8bGFiZWw+Mi4gWW91ciBpZGVudGl0eTwvbGFiZWw+CiAgICA8aW5wdXQgaWQ9Im15TmFtZSIgcGxhY2Vob2xkZXI9ImRpc3BsYXkgbmFtZSAob3B0aW9uYWwpIj4KICAgIDxkaXYgY2xhc3M9ImhpbnQiIGlkPSJteUhhc2hMaW5lIj5kZXZpY2UgaGFzaDog4oCUPC9kaXY+CgogICAgPGxhYmVsPjMuIEhvc3QgYSByb29tPC9sYWJlbD4KICAgIDxidXR0b24gY2xhc3M9ImJ0biBwcmkiIGlkPSJidG5DcmVhdGUiIGRpc2FibGVkPkNyZWF0ZSBSb29tICh5b3UgYmVjb21lIGhvc3QpPC9idXR0b24+CiAgICA8dGV4dGFyZWEgaWQ9Imhvc3RDb2RlIiBwbGFjZWhvbGRlcj0iQ29tcHJlc3NlZCBob3N0IGNvZGUgYXBwZWFycyBoZXJlIOKAkyBjb3B5IHRvIGpvaW5lcnMiIHJlYWRvbmx5PjwvdGV4dGFyZWE+CiAgICA8ZGl2IGNsYXNzPSJyb3ciPjxidXR0b24gY2xhc3M9ImJ0biIgaWQ9ImNvcHlIb3N0Ij5Db3B5IGhvc3QgY29kZTwvYnV0dG9uPjwvZGl2PgoKICAgIDxsYWJlbD40LiBKb2luIGEgcm9vbTwvbGFiZWw+CiAgICA8dGV4dGFyZWEgaWQ9ImpvaW5Db2RlIiBwbGFjZWhvbGRlcj0iUGFzdGUgaG9zdOKAmXMgY29tcHJlc3NlZCBjb2RlIGhlcmUiPjwvdGV4dGFyZWE+CiAgICA8YnV0dG9uIGNsYXNzPSJidG4gcHJpIiBpZD0iYnRuSm9pbiIgZGlzYWJsZWQ+Sm9pbiB3aXRoIGhvc3QgY29kZTwvYnV0dG9uPgogICAgPHRleHRhcmVhIGlkPSJyZXBseUNvZGUiIHBsYWNlaG9sZGVyPSJZb3VyIHJlcGx5IGNvZGUgKHNlbmQgYmFjayB0byBob3N0KSIgcmVhZG9ubHk+PC90ZXh0YXJlYT4KICAgIDxkaXYgY2xhc3M9InJvdyI+PGJ1dHRvbiBjbGFzcz0iYnRuIiBpZD0iY29weVJlcGx5Ij5Db3B5IHJlcGx5PC9idXR0b24+PC9kaXY+CgogICAgPGxhYmVsPjUuIEhvc3Q6IHBhc3RlIGpvaW5lciByZXBseSBjb2RlczwvbGFiZWw+CiAgICA8dGV4dGFyZWEgaWQ9ImpvaW5lclJlcGx5IiBwbGFjZWhvbGRlcj0iUGFzdGUgYSBqb2luZXLigJlzIHJlcGx5IGNvZGUgKG9uZSBhdCBhIHRpbWUpIj48L3RleHRhcmVhPgogICAgPGJ1dHRvbiBjbGFzcz0iYnRuIiBpZD0iYnRuQWRkUGVlciIgZGlzYWJsZWQ+QWRkIHRoaXMgcGVlcjwvYnV0dG9uPgoKICAgIDxsYWJlbD5QZWVycyBpbiByb29tPC9sYWJlbD4KICAgIDxkaXYgY2xhc3M9InBlZXItbGlzdCIgaWQ9InBlZXJMaXN0Ij48L2Rpdj4KCiAgICA8cCBjbGFzcz0iaGludCI+CiAgICAgIENvZGVzIGFyZSBMWi1jb21wcmVzc2VkIFNEUCArIGFsbCBJQ0UgY2FuZGlkYXRlcyAob25lLXNob3QsIG5vIHRyaWNrbGUpLgogICAgICBIb3N0IGlzIHRoZSBvbmx5IG9uZSB3aG8gY2FuIG11dGUgb3Iga2ljay4gTmFtZSBtYXBzIGFyZSBzdG9yZWQgaW4gSW5kZXhlZERCIGFuZCBicm9hZGNhc3QgYnkgaG9zdC4KICAgIDwvcD4KICA8L2Rpdj4KPC9hc2lkZT4KCjwhLS0gQ2hhdCBwYW5lbCAocmlnaHQpIC0tPgo8YXNpZGUgaWQ9ImNoYXRQYW5lIj4KICA8aGVhZGVyPjxzdHJvbmc+VGV4dCBDaGF0PC9zdHJvbmc+PGJ1dHRvbiBjbGFzcz0iYnRuIiBpZD0iY2xvc2VDaGF0IiBzdHlsZT0ibWFyZ2luLWxlZnQ6YXV0bztwYWRkaW5nOjVweCA5cHgiPuKclTwvYnV0dG9uPjwvaGVhZGVyPgogIDxkaXYgaWQ9ImNoYXRNc2dzIj48L2Rpdj4KICA8ZGl2IGlkPSJjaGF0SW5wdXRSb3ciPgogICAgPGlucHV0IGlkPSJjaGF0SW5wdXQiIHBsYWNlaG9sZGVyPSJNZXNzYWdl4oCmIiBtYXhsZW5ndGg9IjIwMDAiPgogICAgPGJ1dHRvbiBjbGFzcz0iYnRuIHByaSIgaWQ9ImJ0blNlbmQiPlNlbmQ8L2J1dHRvbj4KICA8L2Rpdj4KPC9hc2lkZT4KCjxkaXYgaWQ9InRvYXN0Ij48L2Rpdj4KCjxzY3JpcHQgc3JjPSJodHRwczovL3dlYnJ0Yy5naXRodWIuaW8vYWRhcHRlci9hZGFwdGVyLWxhdGVzdC5qcyI+PC9zY3JpcHQ+CjxzY3JpcHQ+Ci8qID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQogICBOUlhOIENoYXQg4oCTIGNvcmUgbG9naWMKICAgQWxsIGNvbW1lbnRzIGFyZSBpbnRlbnRpb25hbCBzbyB0aGUgZmlsZSBpcyBzZWxmLWRvY3VtZW50aW5nLgogICA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0gKi8KCid1c2Ugc3RyaWN0JzsKCi8qIC0tLS0tLS0tLS0gdGlueSBMWiBjb21wcmVzc29yIChwdXJlIEpTLCBubyBkZXBzKSAtLS0tLS0tLS0tCiAgIFByb2R1Y2VzIHNob3J0IEJhc2U2NCBzdHJpbmdzIGZyb20gU0RQIHRleHQuCiAgIEFsZ29yaXRobTogc2ltcGxlIExaNzctc3R5bGUgd2l0aCAxMi1iaXQgd2luZG93IOKAkyBnb29kIGVub3VnaAogICB0byB0dXJuIGEgMi0zIEtCIFNEUCBpbnRvIH4xLjItMS42IEtCIG9mIGNvZGUuCiovCmNvbnN0IExaID0gKCgpID0+IHsKICBmdW5jdGlvbiBjb21wcmVzcyhzKSB7CiAgICBjb25zdCBkaWN0ID0gbmV3IE1hcCgpOwogICAgbGV0IGRhdGEgPSAocyArICcnKS5zcGxpdCgnJyk7CiAgICBsZXQgb3V0ID0gW107CiAgICBsZXQgcGhyYXNlID0gZGF0YVswXTsKICAgIGxldCBjb2RlID0gMjU2OwogICAgZm9yIChsZXQgaSA9IDE7IGkgPCBkYXRhLmxlbmd0aDsgaSsrKSB7CiAgICAgIGNvbnN0IGMgPSBkYXRhW2ldOwogICAgICBjb25zdCBuZXh0ID0gcGhyYXNlICsgYzsKICAgICAgaWYgKGRpY3QuaGFzKG5leHQpKSBwaHJhc2UgPSBuZXh0OwogICAgICBlbHNlIHsKICAgICAgICBvdXQucHVzaChwaHJhc2UubGVuZ3RoID4gMSA/IGRpY3QuZ2V0KHBocmFzZSkgOiBwaHJhc2UuY2hhckNvZGVBdCgwKSk7CiAgICAgICAgZGljdC5zZXQobmV4dCwgY29kZSsrKTsKICAgICAgICBwaHJhc2UgPSBjOwogICAgICB9CiAgICB9CiAgICBvdXQucHVzaChwaHJhc2UubGVuZ3RoID4gMSA/IGRpY3QuZ2V0KHBocmFzZSkgOiBwaHJhc2UuY2hhckNvZGVBdCgwKSk7CiAgICAvLyBwYWNrIHRvIGJpbmFyeSB0aGVuIEJhc2U2NAogICAgY29uc3QgYnl0ZXMgPSBbXTsKICAgIGZvciAoY29uc3QgbiBvZiBvdXQpIHsKICAgICAgaWYgKG4gPCAyNTYpIGJ5dGVzLnB1c2goMCwgbik7CiAgICAgIGVsc2UgeyBieXRlcy5wdXNoKDEsIChuID4+IDgpICYgMjU1LCBuICYgMjU1KTsgfQogICAgfQogICAgbGV0IGJpbiA9ICcnOwogICAgZm9yIChjb25zdCBiIG9mIGJ5dGVzKSBiaW4gKz0gU3RyaW5nLmZyb21DaGFyQ29kZShiKTsKICAgIHJldHVybiBidG9hKGJpbik7CiAgfQogIGZ1bmN0aW9uIGRlY29tcHJlc3MoYjY0KSB7CiAgICBjb25zdCBiaW4gPSBhdG9iKGI2NCk7CiAgICBjb25zdCBjb2RlcyA9IFtdOwogICAgZm9yIChsZXQgaSA9IDA7IGkgPCBiaW4ubGVuZ3RoOykgewogICAgICBpZiAoYmluLmNoYXJDb2RlQXQoaSkgPT09IDApIHsgY29kZXMucHVzaChiaW4uY2hhckNvZGVBdChpICsgMSkpOyBpICs9IDI7IH0KICAgICAgZWxzZSB7IGNvZGVzLnB1c2goKGJpbi5jaGFyQ29kZUF0KGkgKyAxKSA8PCA4KSB8IGJpbi5jaGFyQ29kZUF0KGkgKyAyKSk7IGkgKz0gMzsgfQogICAgfQogICAgY29uc3QgZGljdCA9IG5ldyBNYXAoKTsKICAgIGxldCBjdXJyID0gU3RyaW5nLmZyb21DaGFyQ29kZShjb2Rlc1swXSk7CiAgICBsZXQgb3V0ID0gY3VycjsKICAgIGxldCBjb2RlID0gMjU2OwogICAgZm9yIChsZXQgaSA9IDE7IGkgPCBjb2Rlcy5sZW5ndGg7IGkrKykgewogICAgICBjb25zdCBuID0gY29kZXNbaV07CiAgICAgIGxldCBlbnRyeTsKICAgICAgaWYgKG4gPCAyNTYpIGVudHJ5ID0gU3RyaW5nLmZyb21DaGFyQ29kZShuKTsKICAgICAgZWxzZSBpZiAoZGljdC5oYXMobikpIGVudHJ5ID0gZGljdC5nZXQobik7CiAgICAgIGVsc2UgZW50cnkgPSBjdXJyICsgY3Vyci5jaGFyQXQoMCk7CiAgICAgIG91dCArPSBlbnRyeTsKICAgICAgZGljdC5zZXQoY29kZSsrLCBjdXJyICsgZW50cnkuY2hhckF0KDApKTsKICAgICAgY3VyciA9IGVudHJ5OwogICAgfQogICAgcmV0dXJuIG91dDsKICB9CiAgcmV0dXJuIHsgY29tcHJlc3MsIGRlY29tcHJlc3MgfTsKfSkoKTsKCi8qIC0tLS0tLS0tLS0gSW5kZXhlZERCIGhlbHBlcnMgKGRldmljZSBpZCArIG5hbWUgbWFwKSAtLS0tLS0tLS0tICovCmNvbnN0IElEQiA9IHsKICBkYjogbnVsbCwKICBhc3luYyBvcGVuKCkgewogICAgaWYgKHRoaXMuZGIpIHJldHVybiB0aGlzLmRiOwogICAgcmV0dXJuIG5ldyBQcm9taXNlKChyZXMsIHJlaikgPT4gewogICAgICBjb25zdCByID0gaW5kZXhlZERCLm9wZW4oJ25yeG4tY2hhdCcsIDEpOwogICAgICByLm9udXBncmFkZW5lZWRlZCA9IGUgPT4gewogICAgICAgIGNvbnN0IGRiID0gZS50YXJnZXQucmVzdWx0OwogICAgICAgIGlmICghZGIub2JqZWN0U3RvcmVOYW1lcy5jb250YWlucygna3YnKSkgZGIuY3JlYXRlT2JqZWN0U3RvcmUoJ2t2Jyk7CiAgICAgIH07CiAgICAgIHIub25zdWNjZXNzID0gZSA9PiB7IHRoaXMuZGIgPSBlLnRhcmdldC5yZXN1bHQ7IHJlcyh0aGlzLmRiKTsgfTsKICAgICAgci5vbmVycm9yID0gZSA9PiByZWooZSk7CiAgICB9KTsKICB9LAogIGFzeW5jIGdldChrZXkpIHsKICAgIGNvbnN0IGRiID0gYXdhaXQgdGhpcy5vcGVuKCk7CiAgICByZXR1cm4gbmV3IFByb21pc2UocmVzID0+IHsKICAgICAgY29uc3QgdHggPSBkYi50cmFuc2FjdGlvbigna3YnLCAncmVhZG9ubHknKTsKICAgICAgdHgub2JqZWN0U3RvcmUoJ2t2JykuZ2V0KGtleSkub25zdWNjZXNzID0gZSA9PiByZXMoZS50YXJnZXQucmVzdWx0KTsKICAgIH0pOwogIH0sCiAgYXN5bmMgc2V0KGtleSwgdmFsKSB7CiAgICBjb25zdCBkYiA9IGF3YWl0IHRoaXMub3BlbigpOwogICAgcmV0dXJuIG5ldyBQcm9taXNlKHJlcyA9PiB7CiAgICAgIGNvbnN0IHR4ID0gZGIudHJhbnNhY3Rpb24oJ2t2JywgJ3JlYWR3cml0ZScpOwogICAgICB0eC5vYmplY3RTdG9yZSgna3YnKS5wdXQodmFsLCBrZXkpOwogICAgICB0eC5vbmNvbXBsZXRlID0gKCkgPT4gcmVzKCk7CiAgICB9KTsKICB9Cn07CgovKiAtLS0tLS0tLS0tIHNpbXBsZSBoYXNoIGZvciBkZXZpY2UgZmluZ2VycHJpbnQgLS0tLS0tLS0tLSAqLwpmdW5jdGlvbiBzaG9ydEhhc2goc3RyKSB7CiAgbGV0IGggPSAwOwogIGZvciAobGV0IGkgPSAwOyBpIDwgc3RyLmxlbmd0aDsgaSsrKSBoID0gTWF0aC5pbXVsKDMxLCBoKSArIHN0ci5jaGFyQ29kZUF0KGkpIHwgMDsKICByZXR1cm4gKGggPj4+IDApLnRvU3RyaW5nKDE2KS5wYWRTdGFydCg4LCAnMCcpLnNsaWNlKDAsIDgpOwp9CgovKiAtLS0tLS0tLS0tIHN0YXRlIC0tLS0tLS0tLS0gKi8KbGV0IGxvY2FsU3RyZWFtID0gbnVsbDsKbGV0IG15SWQgPSBudWxsOyAgICAgICAgICAvLyBwZXJzaXN0ZW50IGRldmljZSBVVUlECmxldCBteUhhc2ggPSBudWxsOyAgICAgICAgLy8gc2hvcnQgaGFzaCBzaG93biB0byBvdGhlcnMKbGV0IG15TmFtZSA9ICcnOwpsZXQgaXNIb3N0ID0gZmFsc2U7CmxldCByb29tSWQgPSBudWxsOwpjb25zdCBwZWVycyA9IG5ldyBNYXAoKTsgIC8vIHBlZXJJZCAtPiB7IHBjLCBkYywgc3RyZWFtLCBuYW1lLCBoYXNoLCBtdXRlZCB9CmNvbnN0IG5hbWVNYXAgPSBuZXcgTWFwKCk7IC8vIGhhc2ggLT4gZGlzcGxheSBuYW1lIChob3N0IGF1dGhvcml0YXRpdmUpCmNvbnN0IGljZUNvbmZpZyA9IHsKICBpY2VTZXJ2ZXJzOiBbCiAgICB7IHVybHM6ICdzdHVuOnN0dW4ubC5nb29nbGUuY29tOjE5MzAyJyB9LAogICAgeyB1cmxzOiAnc3R1bjpzdHVuMS5sLmdvb2dsZS5jb206MTkzMDInIH0KICBdCn07CgovKiAtLS0tLS0tLS0tIERPTSBzaG9ydGN1dHMgLS0tLS0tLS0tLSAqLwpjb25zdCAkID0gaWQgPT4gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoaWQpOwpjb25zdCBncmlkID0gJCgnZ3JpZCcpOwpjb25zdCBwbGFjZWhvbGRlciA9ICQoJ3BsYWNlaG9sZGVyJyk7CgpmdW5jdGlvbiBzZXRTdGF0dXModCwgY2xzID0gJycpIHsKICAkKCdzdCcpLnRleHRDb250ZW50ID0gdDsKICAkKCdkb3QnKS5jbGFzc05hbWUgPSAnZG90JyArIChjbHMgPyAnICcgKyBjbHMgOiAnJyk7Cn0KZnVuY3Rpb24gdG9hc3QobSwgbXMgPSAyMjAwKSB7CiAgY29uc3QgZWwgPSAkKCd0b2FzdCcpOwogIGVsLnRleHRDb250ZW50ID0gbTsKICBlbC5jbGFzc0xpc3QuYWRkKCdzaG93Jyk7CiAgc2V0VGltZW91dCgoKSA9PiBlbC5jbGFzc0xpc3QucmVtb3ZlKCdzaG93JyksIG1zKTsKfQpmdW5jdGlvbiBjaGF0U3lzKHQpIHsKICBjb25zdCBkID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7CiAgZC5jbGFzc05hbWUgPSAnbXNnIHN5cyc7CiAgZC50ZXh0Q29udGVudCA9IHQ7CiAgJCgnY2hhdE1zZ3MnKS5hcHBlbmRDaGlsZChkKTsKICAkKCdjaGF0TXNncycpLnNjcm9sbFRvcCA9IDk5OTk5Owp9CmZ1bmN0aW9uIGNoYXRNc2codGV4dCwgZnJvbSwgb3duKSB7CiAgY29uc3QgZCA9IGRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpOwogIGQuY2xhc3NOYW1lID0gJ21zZyAnICsgKG93biA/ICdvd24nIDogJ290aGVyJyk7CiAgZC5pbm5lckhUTUwgPSBgPGRpdiBjbGFzcz0ibWV0YSI+JHtlc2MoZnJvbSl9PC9kaXY+JHtlc2ModGV4dCl9YDsKICAkKCdjaGF0TXNncycpLmFwcGVuZENoaWxkKGQpOwogICQoJ2NoYXRNc2dzJykuc2Nyb2xsVG9wID0gOTk5OTk7Cn0KZnVuY3Rpb24gZXNjKHMpIHsKICByZXR1cm4gU3RyaW5nKHMpLnJlcGxhY2UoL1smPD4iJ10vZywgYyA9PiAoeyAnJic6ICcmYW1wOycsICc8JzogJyZsdDsnLCAnPic6ICcmZ3Q7JywgJyInOiAnJnF1b3Q7JywgIiciOiAnJiMzOTsnIH1bY10pKTsKfQoKLyogLS0tLS0tLS0tLSBpZGVudGl0eSBib290c3RyYXAgLS0tLS0tLS0tLSAqLwphc3luYyBmdW5jdGlvbiBpbml0SWRlbnRpdHkoKSB7CiAgbGV0IGlkID0gYXdhaXQgSURCLmdldCgnZGV2aWNlSWQnKTsKICBpZiAoIWlkKSB7CiAgICBpZCA9IGNyeXB0by5yYW5kb21VVUlEKCk7CiAgICBhd2FpdCBJREIuc2V0KCdkZXZpY2VJZCcsIGlkKTsKICB9CiAgbXlJZCA9IGlkOwogIG15SGFzaCA9IHNob3J0SGFzaChpZCArIG5hdmlnYXRvci51c2VyQWdlbnQuc2xpY2UoMCwgNDApKTsKICAkKCdteUhhc2hMaW5lJykudGV4dENvbnRlbnQgPSAnZGV2aWNlIGhhc2g6ICcgKyBteUhhc2g7CiAgY29uc3Qgc2F2ZWROYW1lID0gYXdhaXQgSURCLmdldCgnZGlzcGxheU5hbWUnKTsKICBpZiAoc2F2ZWROYW1lKSB7CiAgICBteU5hbWUgPSBzYXZlZE5hbWU7CiAgICAkKCdteU5hbWUnKS52YWx1ZSA9IHNhdmVkTmFtZTsKICB9CiAgLy8gbG9hZCBhbnkgcHJldmlvdXNseSBzYXZlZCBuYW1lIG1hcAogIGNvbnN0IG1hcCA9IGF3YWl0IElEQi5nZXQoJ25hbWVNYXAnKTsKICBpZiAobWFwKSBmb3IgKGNvbnN0IFtoLCBuXSBvZiBPYmplY3QuZW50cmllcyhtYXApKSBuYW1lTWFwLnNldChoLCBuKTsKfQokKCdteU5hbWUnKS5hZGRFdmVudExpc3RlbmVyKCdjaGFuZ2UnLCBhc3luYyAoKSA9PiB7CiAgbXlOYW1lID0gJCgnbXlOYW1lJykudmFsdWUudHJpbSgpLnNsaWNlKDAsIDI0KSB8fCBteUhhc2g7CiAgYXdhaXQgSURCLnNldCgnZGlzcGxheU5hbWUnLCBteU5hbWUpOwogIGJyb2FkY2FzdE5hbWVNYXAoKTsgLy8gaWYgd2UgYXJlIGhvc3QKICB1cGRhdGVBbGxUaWxlTmFtZXMoKTsKfSk7CgovKiAtLS0tLS0tLS0tIG1lZGlhIC0tLS0tLS0tLS0gKi8KYXN5bmMgZnVuY3Rpb24gc3RhcnRNZWRpYSgpIHsKICB0cnkgewogICAgbG9jYWxTdHJlYW0gPSBhd2FpdCBuYXZpZ2F0b3IubWVkaWFEZXZpY2VzLmdldFVzZXJNZWRpYSh7CiAgICAgIGF1ZGlvOiB0cnVlLAogICAgICB2aWRlbzogeyB3aWR0aDogeyBpZGVhbDogMTI4MCB9LCBoZWlnaHQ6IHsgaWRlYWw6IDcyMCB9LCBmcmFtZVJhdGU6IHsgaWRlYWw6IDMwIH0gfQogICAgfSk7CiAgICBhZGRMb2NhbFRpbGUoKTsKICAgIHBsYWNlaG9sZGVyLnN0eWxlLmRpc3BsYXkgPSAnbm9uZSc7CiAgICAkKCdidG5DcmVhdGUnKS5kaXNhYmxlZCA9IGZhbHNlOwogICAgJCgnYnRuSm9pbicpLmRpc2FibGVkID0gZmFsc2U7CiAgICBlbmFibGVDdHJscyh0cnVlKTsKICAgIHNldFN0YXR1cygnY2FtZXJhIHJlYWR5Jyk7CiAgICB0b2FzdCgnQ2FtZXJhIHJlYWR5Jyk7CiAgfSBjYXRjaCAoZSkgewogICAgYWxlcnQoJ2dldFVzZXJNZWRpYTogJyArIGUubmFtZSk7CiAgfQp9CmZ1bmN0aW9uIGVuYWJsZUN0cmxzKG9uKSB7CiAgWydidG5NaWMnLCAnYnRuQ2FtJywgJ2J0blNoYXJlJywgJ2J0bkhhbmcnXS5mb3JFYWNoKGlkID0+ICQoaWQpLmRpc2FibGVkID0gIW9uKTsKfQoKLyogLS0tLS0tLS0tLSB0aWxlIG1hbmFnZW1lbnQgLS0tLS0tLS0tLSAqLwpmdW5jdGlvbiBhZGRMb2NhbFRpbGUoKSB7CiAgbGV0IHRpbGUgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgndGlsZS1sb2NhbCcpOwogIGlmICghdGlsZSkgewogICAgdGlsZSA9IGRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpOwogICAgdGlsZS5jbGFzc05hbWUgPSAndGlsZSBsb2NhbCc7CiAgICB0aWxlLmlkID0gJ3RpbGUtbG9jYWwnOwogICAgdGlsZS5pbm5lckhUTUwgPSBgPHZpZGVvIHBsYXlzaW5saW5lIGF1dG9wbGF5IG11dGVkPjwvdmlkZW8+PGRpdiBjbGFzcz0ibmFtZSI+PC9kaXY+PGRpdiBjbGFzcz0iYXZhdGFyIj48L2Rpdj5gOwogICAgZ3JpZC5hcHBlbmRDaGlsZCh0aWxlKTsKICB9CiAgdGlsZS5xdWVyeVNlbGVjdG9yKCd2aWRlbycpLnNyY09iamVjdCA9IGxvY2FsU3RyZWFtOwogIHRpbGUucXVlcnlTZWxlY3RvcignLm5hbWUnKS50ZXh0Q29udGVudCA9IGRpc3BsYXlOYW1lKG15SGFzaCkgKyAoaXNIb3N0ID8gJyAoaG9zdCknIDogJycpICsgJyAoeW91KSc7CiAgaWYgKGlzSG9zdCkgdGlsZS5jbGFzc0xpc3QuYWRkKCdob3N0Jyk7Cn0KZnVuY3Rpb24gYWRkUmVtb3RlVGlsZShwZWVySWQsIHN0cmVhbSkgewogIGxldCB0aWxlID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ3RpbGUtJyArIHBlZXJJZCk7CiAgaWYgKCF0aWxlKSB7CiAgICB0aWxlID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7CiAgICB0aWxlLmNsYXNzTmFtZSA9ICd0aWxlJzsKICAgIHRpbGUuaWQgPSAndGlsZS0nICsgcGVlcklkOwogICAgdGlsZS5pbm5lckhUTUwgPSBgPHZpZGVvIHBsYXlzaW5saW5lIGF1dG9wbGF5PjwvdmlkZW8+PGRpdiBjbGFzcz0ibmFtZSI+PC9kaXY+PGRpdiBjbGFzcz0iYmFkZ2UiPjwvZGl2PjxkaXYgY2xhc3M9ImF2YXRhciI+PC9kaXY+YDsKICAgIGdyaWQuYXBwZW5kQ2hpbGQodGlsZSk7CiAgfQogIHRpbGUucXVlcnlTZWxlY3RvcigndmlkZW8nKS5zcmNPYmplY3QgPSBzdHJlYW07CiAgY29uc3QgcCA9IHBlZXJzLmdldChwZWVySWQpOwogIHRpbGUucXVlcnlTZWxlY3RvcignLm5hbWUnKS50ZXh0Q29udGVudCA9IGRpc3BsYXlOYW1lKHA/Lmhhc2ggfHwgcGVlcklkKTsKICBpZiAocD8uaXNIb3N0KSB7IHRpbGUuY2xhc3NMaXN0LmFkZCgnaG9zdCcpOyB0aWxlLnF1ZXJ5U2VsZWN0b3IoJy5iYWRnZScpLnRleHRDb250ZW50ID0gJ0hPU1QnOyB9CiAgaWYgKHA/Lm11dGVkKSB0aWxlLmNsYXNzTGlzdC5hZGQoJ211dGVkLWJ5LWhvc3QnKTsKfQpmdW5jdGlvbiByZW1vdmVUaWxlKHBlZXJJZCkgewogIGNvbnN0IHQgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgndGlsZS0nICsgcGVlcklkKTsKICBpZiAodCkgdC5yZW1vdmUoKTsKfQpmdW5jdGlvbiBkaXNwbGF5TmFtZShoYXNoKSB7CiAgcmV0dXJuIG5hbWVNYXAuZ2V0KGhhc2gpIHx8IGhhc2g7Cn0KZnVuY3Rpb24gdXBkYXRlQWxsVGlsZU5hbWVzKCkgewogIGNvbnN0IGxvY2FsID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ3RpbGUtbG9jYWwnKTsKICBpZiAobG9jYWwpIGxvY2FsLnF1ZXJ5U2VsZWN0b3IoJy5uYW1lJykudGV4dENvbnRlbnQgPSBkaXNwbGF5TmFtZShteUhhc2gpICsgKGlzSG9zdCA/ICcgKGhvc3QpJyA6ICcnKSArICcgKHlvdSknOwogIGZvciAoY29uc3QgW2lkLCBwXSBvZiBwZWVycykgewogICAgY29uc3QgdCA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCd0aWxlLScgKyBpZCk7CiAgICBpZiAodCkgdC5xdWVyeVNlbGVjdG9yKCcubmFtZScpLnRleHRDb250ZW50ID0gZGlzcGxheU5hbWUocC5oYXNoKTsKICB9CiAgcmVuZGVyUGVlckxpc3QoKTsKfQoKLyogLS0tLS0tLS0tLSBwZWVyIGxpc3QgVUkgKGhvc3QgY29udHJvbHMpIC0tLS0tLS0tLS0gKi8KZnVuY3Rpb24gcmVuZGVyUGVlckxpc3QoKSB7CiAgY29uc3QgZWwgPSAkKCdwZWVyTGlzdCcpOwogIGVsLmlubmVySFRNTCA9ICcnOwogIGZvciAoY29uc3QgW2lkLCBwXSBvZiBwZWVycykgewogICAgY29uc3Qgcm93ID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7CiAgICByb3cuY2xhc3NOYW1lID0gJ3BlZXItaXRlbSc7CiAgICByb3cuaW5uZXJIVE1MID0gYDxzcGFuPiR7ZXNjKGRpc3BsYXlOYW1lKHAuaGFzaCkpfTwvc3Bhbj4KICAgICAgPGRpdiBjbGFzcz0iYWN0Ij4KICAgICAgICAke2lzSG9zdCA/IGA8YnV0dG9uIGRhdGEtYWN0PSJtdXRlIiBkYXRhLWlkPSIke2lkfSI+JHtwLm11dGVkID8gJ1VubXV0ZScgOiAnTXV0ZSd9PC9idXR0b24+CiAgICAgICAgICAgICAgICAgICAgPGJ1dHRvbiBkYXRhLWFjdD0ia2ljayIgZGF0YS1pZD0iJHtpZH0iPktpY2s8L2J1dHRvbj4KICAgICAgICAgICAgICAgICAgICA8YnV0dG9uIGRhdGEtYWN0PSJyZW5hbWUiIGRhdGEtaWQ9IiR7aWR9Ij5OYW1lPC9idXR0b24+YCA6ICcnfQogICAgICA8L2Rpdj5gOwogICAgZWwuYXBwZW5kQ2hpbGQocm93KTsKICB9CiAgZWwucXVlcnlTZWxlY3RvckFsbCgnYnV0dG9uJykuZm9yRWFjaChiID0+IHsKICAgIGIub25jbGljayA9ICgpID0+IHsKICAgICAgY29uc3QgaWQgPSBiLmRhdGFzZXQuaWQ7CiAgICAgIGNvbnN0IGFjdCA9IGIuZGF0YXNldC5hY3Q7CiAgICAgIGlmIChhY3QgPT09ICdtdXRlJykgaG9zdE11dGUoaWQpOwogICAgICBpZiAoYWN0ID09PSAna2ljaycpIGhvc3RLaWNrKGlkKTsKICAgICAgaWYgKGFjdCA9PT0gJ3JlbmFtZScpIGhvc3RSZW5hbWUoaWQpOwogICAgfTsKICB9KTsKfQoKLyogLS0tLS0tLS0tLSBXZWJSVEMgaGVscGVycyAtLS0tLS0tLS0tICovCmZ1bmN0aW9uIHdhaXRJY2VDb21wbGV0ZShwYykgewogIHJldHVybiBuZXcgUHJvbWlzZShyZXNvbHZlID0+IHsKICAgIGlmIChwYy5pY2VHYXRoZXJpbmdTdGF0ZSA9PT0gJ2NvbXBsZXRlJykgcmV0dXJuIHJlc29sdmUoKTsKICAgIHBjLm9uaWNlZ2F0aGVyaW5nc3RhdGVjaGFuZ2UgPSAoKSA9PiB7CiAgICAgIGlmIChwYy5pY2VHYXRoZXJpbmdTdGF0ZSA9PT0gJ2NvbXBsZXRlJykgcmVzb2x2ZSgpOwogICAgfTsKICAgIC8vIHNhZmV0eSB0aW1lb3V0CiAgICBzZXRUaW1lb3V0KHJlc29sdmUsIDQwMDApOwogIH0pOwp9Cgphc3luYyBmdW5jdGlvbiBjcmVhdGVQYyhwZWVySWQsIHBvbGl0ZSA9IGZhbHNlKSB7CiAgY29uc3QgcGMgPSBuZXcgUlRDUGVlckNvbm5lY3Rpb24oaWNlQ29uZmlnKTsKICAvLyBhZGQgbG9jYWwgdHJhY2tzCiAgaWYgKGxvY2FsU3RyZWFtKSBsb2NhbFN0cmVhbS5nZXRUcmFja3MoKS5mb3JFYWNoKHQgPT4gcGMuYWRkVHJhY2sodCwgbG9jYWxTdHJlYW0pKTsKCiAgLy8gZGF0YSBjaGFubmVsIGZvciBjaGF0ICsgY29udHJvbAogIGxldCBkYzsKICBpZiAoaXNIb3N0IHx8ICFwb2xpdGUpIHsKICAgIGRjID0gcGMuY3JlYXRlRGF0YUNoYW5uZWwoJ25yeG4nLCB7IG9yZGVyZWQ6IHRydWUgfSk7CiAgICBzZXR1cERjKGRjLCBwZWVySWQpOwogIH0KICBwYy5vbmRhdGFjaGFubmVsID0gZSA9PiB7IHNldHVwRGMoZS5jaGFubmVsLCBwZWVySWQpOyB9OwoKICBwYy5vbnRyYWNrID0gZSA9PiB7CiAgICBjb25zdCBwID0gcGVlcnMuZ2V0KHBlZXJJZCkgfHwge307CiAgICBwLnN0cmVhbSA9IGUuc3RyZWFtc1swXTsKICAgIHBlZXJzLnNldChwZWVySWQsIHApOwogICAgYWRkUmVtb3RlVGlsZShwZWVySWQsIGUuc3RyZWFtc1swXSk7CiAgfTsKCiAgcGMub25pY2Vjb25uZWN0aW9uc3RhdGVjaGFuZ2UgPSAoKSA9PiB7CiAgICBjb25zdCBzID0gcGMuaWNlQ29ubmVjdGlvblN0YXRlOwogICAgaWYgKHMgPT09ICdjb25uZWN0ZWQnIHx8IHMgPT09ICdjb21wbGV0ZWQnKSBzZXRTdGF0dXMoJ2luIGNhbGwnLCAnb24nKTsKICAgIGlmIChzID09PSAnZmFpbGVkJyB8fCBzID09PSAnZGlzY29ubmVjdGVkJykgewogICAgICAvLyBrZWVwIHRyeWluZyBhIGJpdDsgcmVhbCBhcHBzIHdvdWxkIHJlc3RhcnQgSUNFCiAgICB9CiAgICBpZiAocyA9PT0gJ2Nsb3NlZCcpIGNsZWFudXBQZWVyKHBlZXJJZCk7CiAgfTsKCiAgcGVlcnMuc2V0KHBlZXJJZCwgeyBwYywgZGM6IG51bGwsIGhhc2g6IHBlZXJJZCwgbXV0ZWQ6IGZhbHNlIH0pOwogIHJldHVybiBwYzsKfQoKZnVuY3Rpb24gc2V0dXBEYyhkYywgcGVlcklkKSB7CiAgY29uc3QgcCA9IHBlZXJzLmdldChwZWVySWQpIHx8IHt9OwogIHAuZGMgPSBkYzsKICBwZWVycy5zZXQocGVlcklkLCBwKTsKICBkYy5vbm9wZW4gPSAoKSA9PiB7CiAgICAvLyBzZW5kIG91ciBpZGVudGl0eQogICAgc2VuZFRvKHBlZXJJZCwgeyB0OiAnaGVsbG8nLCBoYXNoOiBteUhhc2gsIG5hbWU6IG15TmFtZSwgaG9zdDogaXNIb3N0IH0pOwogICAgaWYgKGlzSG9zdCkgYnJvYWRjYXN0TmFtZU1hcCgpOwogIH07CiAgZGMub25tZXNzYWdlID0gZSA9PiB7CiAgICBsZXQgbXNnOwogICAgdHJ5IHsgbXNnID0gSlNPTi5wYXJzZShlLmRhdGEpOyB9IGNhdGNoIHsgcmV0dXJuOyB9CiAgICBoYW5kbGVDb250cm9sKG1zZywgcGVlcklkKTsKICB9Owp9CgpmdW5jdGlvbiBzZW5kVG8ocGVlcklkLCBvYmopIHsKICBjb25zdCBwID0gcGVlcnMuZ2V0KHBlZXJJZCk7CiAgaWYgKHA/LmRjPy5yZWFkeVN0YXRlID09PSAnb3BlbicpIHAuZGMuc2VuZChKU09OLnN0cmluZ2lmeShvYmopKTsKfQpmdW5jdGlvbiBicm9hZGNhc3Qob2JqLCBleGNlcHQpIHsKICBmb3IgKGNvbnN0IFtpZF0gb2YgcGVlcnMpIGlmIChpZCAhPT0gZXhjZXB0KSBzZW5kVG8oaWQsIG9iaik7Cn0KCmZ1bmN0aW9uIGhhbmRsZUNvbnRyb2wobXNnLCBmcm9tSWQpIHsKICBpZiAobXNnLnQgPT09ICdoZWxsbycpIHsKICAgIGNvbnN0IHAgPSBwZWVycy5nZXQoZnJvbUlkKSB8fCB7fTsKICAgIHAuaGFzaCA9IG1zZy5oYXNoOwogICAgcC5uYW1lID0gbXNnLm5hbWU7CiAgICBwLmlzSG9zdCA9ICEhbXNnLmhvc3Q7CiAgICBwZWVycy5zZXQoZnJvbUlkLCBwKTsKICAgIGlmIChtc2cubmFtZSkgbmFtZU1hcC5zZXQobXNnLmhhc2gsIG1zZy5uYW1lKTsKICAgIHVwZGF0ZUFsbFRpbGVOYW1lcygpOwogICAgY2hhdFN5cyhkaXNwbGF5TmFtZShtc2cuaGFzaCkgKyAnIGpvaW5lZCcpOwogIH0KICBpZiAobXNnLnQgPT09ICdjaGF0JykgewogICAgY2hhdE1zZyhtc2cudGV4dCwgZGlzcGxheU5hbWUobXNnLmhhc2ggfHwgZnJvbUlkKSwgZmFsc2UpOwogIH0KICBpZiAobXNnLnQgPT09ICduYW1lbWFwJyAmJiBtc2cubWFwKSB7CiAgICBmb3IgKGNvbnN0IFtoLCBuXSBvZiBPYmplY3QuZW50cmllcyhtc2cubWFwKSkgbmFtZU1hcC5zZXQoaCwgbik7CiAgICBJREIuc2V0KCduYW1lTWFwJywgT2JqZWN0LmZyb21FbnRyaWVzKG5hbWVNYXApKTsKICAgIHVwZGF0ZUFsbFRpbGVOYW1lcygpOwogIH0KICBpZiAobXNnLnQgPT09ICdtdXRlJyAmJiBtc2cudGFyZ2V0ID09PSBteUhhc2gpIHsKICAgIC8vIGhvc3QgbXV0ZWQgdXMKICAgIGlmIChsb2NhbFN0cmVhbSkgbG9jYWxTdHJlYW0uZ2V0QXVkaW9UcmFja3MoKS5mb3JFYWNoKHQgPT4gdC5lbmFibGVkID0gZmFsc2UpOwogICAgJCgnYnRuTWljJykuY2xhc3NMaXN0LmFkZCgnb2ZmJyk7CiAgICAkKCdidG5NaWMnKS50ZXh0Q29udGVudCA9ICfwn5SHJzsKICAgIHRvYXN0KCdZb3Ugd2VyZSBtdXRlZCBieSBob3N0Jyk7CiAgfQogIGlmIChtc2cudCA9PT0gJ3VubXV0ZScgJiYgbXNnLnRhcmdldCA9PT0gbXlIYXNoKSB7CiAgICBpZiAobG9jYWxTdHJlYW0pIGxvY2FsU3RyZWFtLmdldEF1ZGlvVHJhY2tzKCkuZm9yRWFjaCh0ID0+IHQuZW5hYmxlZCA9IHRydWUpOwogICAgJCgnYnRuTWljJykuY2xhc3NMaXN0LnJlbW92ZSgnb2ZmJyk7CiAgICAkKCdidG5NaWMnKS50ZXh0Q29udGVudCA9ICfwn46kJzsKICAgIHRvYXN0KCdIb3N0IHVubXV0ZWQgeW91Jyk7CiAgfQogIGlmIChtc2cudCA9PT0gJ2tpY2snICYmIG1zZy50YXJnZXQgPT09IG15SGFzaCkgewogICAgdG9hc3QoJ1lvdSB3ZXJlIGtpY2tlZCBieSBob3N0Jyk7CiAgICBoYW5ndXAoKTsKICB9Cn0KCi8qIC0tLS0tLS0tLS0gaG9zdCBhY3Rpb25zICh0cnVlIGF1dGhvcml0eSkgLS0tLS0tLS0tLSAqLwpmdW5jdGlvbiBob3N0TXV0ZShwZWVySWQpIHsKICBpZiAoIWlzSG9zdCkgcmV0dXJuOwogIGNvbnN0IHAgPSBwZWVycy5nZXQocGVlcklkKTsKICBpZiAoIXApIHJldHVybjsKICBwLm11dGVkID0gIXAubXV0ZWQ7CiAgc2VuZFRvKHBlZXJJZCwgeyB0OiBwLm11dGVkID8gJ211dGUnIDogJ3VubXV0ZScsIHRhcmdldDogcC5oYXNoIH0pOwogIGNvbnN0IHRpbGUgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgndGlsZS0nICsgcGVlcklkKTsKICBpZiAodGlsZSkgdGlsZS5jbGFzc0xpc3QudG9nZ2xlKCdtdXRlZC1ieS1ob3N0JywgcC5tdXRlZCk7CiAgcmVuZGVyUGVlckxpc3QoKTsKICBjaGF0U3lzKChwLm11dGVkID8gJ011dGVkICcgOiAnVW5tdXRlZCAnKSArIGRpc3BsYXlOYW1lKHAuaGFzaCkpOwp9CmZ1bmN0aW9uIGhvc3RLaWNrKHBlZXJJZCkgewogIGlmICghaXNIb3N0KSByZXR1cm47CiAgY29uc3QgcCA9IHBlZXJzLmdldChwZWVySWQpOwogIGlmICghcCkgcmV0dXJuOwogIHNlbmRUbyhwZWVySWQsIHsgdDogJ2tpY2snLCB0YXJnZXQ6IHAuaGFzaCB9KTsKICBzZXRUaW1lb3V0KCgpID0+IGNsZWFudXBQZWVyKHBlZXJJZCksIDMwMCk7CiAgY2hhdFN5cygnS2lja2VkICcgKyBkaXNwbGF5TmFtZShwLmhhc2gpKTsKfQpmdW5jdGlvbiBob3N0UmVuYW1lKHBlZXJJZCkgewogIGlmICghaXNIb3N0KSByZXR1cm47CiAgY29uc3QgcCA9IHBlZXJzLmdldChwZWVySWQpOwogIGlmICghcCkgcmV0dXJuOwogIGNvbnN0IG4gPSBwcm9tcHQoJ05ldyBkaXNwbGF5IG5hbWUgZm9yICcgKyBwLmhhc2gsIGRpc3BsYXlOYW1lKHAuaGFzaCkpOwogIGlmIChuID09IG51bGwpIHJldHVybjsKICBuYW1lTWFwLnNldChwLmhhc2gsIG4udHJpbSgpLnNsaWNlKDAsIDI0KSB8fCBwLmhhc2gpOwogIElEQi5zZXQoJ25hbWVNYXAnLCBPYmplY3QuZnJvbUVudHJpZXMobmFtZU1hcCkpOwogIGJyb2FkY2FzdE5hbWVNYXAoKTsKICB1cGRhdGVBbGxUaWxlTmFtZXMoKTsKfQpmdW5jdGlvbiBicm9hZGNhc3ROYW1lTWFwKCkgewogIGlmICghaXNIb3N0KSByZXR1cm47CiAgY29uc3QgbWFwID0gT2JqZWN0LmZyb21FbnRyaWVzKG5hbWVNYXApOwogIGJyb2FkY2FzdCh7IHQ6ICduYW1lbWFwJywgbWFwIH0pOwp9CgovKiAtLS0tLS0tLS0tIGNyZWF0ZSAvIGpvaW4gcm9vbSAoY29tcHJlc3NlZCBvbmUtc2hvdCkgLS0tLS0tLS0tLSAqLwphc3luYyBmdW5jdGlvbiBjcmVhdGVSb29tKCkgewogIGlzSG9zdCA9IHRydWU7CiAgcm9vbUlkID0gc2hvcnRIYXNoKG15SWQgKyBEYXRlLm5vdygpKTsKICAvLyBIb3N0IGRvZXMgbm90IGNyZWF0ZSBhIFBDIHlldCDigJMgZWFjaCBqb2luZXIgd2lsbCBzZW5kIGFuIG9mZmVyLAogIC8vIGhvc3QgYW5zd2Vycy4gVGhpcyBrZWVwcyB0aGUgaG9zdCBjb2RlIHRpbnkgKGp1c3QgaWRlbnRpdHkgKyByb29tKS4KICBjb25zdCBwYXlsb2FkID0gewogICAgdjogMSwKICAgIHJvbGU6ICdob3N0JywKICAgIHJvb206IHJvb21JZCwKICAgIGhhc2g6IG15SGFzaCwKICAgIG5hbWU6IG15TmFtZSB8fCBteUhhc2gKICB9OwogIGNvbnN0IGNvZGUgPSBMWi5jb21wcmVzcyhKU09OLnN0cmluZ2lmeShwYXlsb2FkKSk7CiAgJCgnaG9zdENvZGUnKS52YWx1ZSA9IGNvZGU7CiAgc2V0U3RhdHVzKCdob3N0aW5nICcgKyByb29tSWQsICdvbicpOwogIHRvYXN0KCdSb29tIGNyZWF0ZWQg4oCTIGNvcHkgaG9zdCBjb2RlJyk7CiAgYWRkTG9jYWxUaWxlKCk7CiAgY2hhdFN5cygnWW91IGFyZSB0aGUgaG9zdCBvZiByb29tICcgKyByb29tSWQpOwp9Cgphc3luYyBmdW5jdGlvbiBqb2luV2l0aEhvc3RDb2RlKCkgewogIGNvbnN0IHJhdyA9ICQoJ2pvaW5Db2RlJykudmFsdWUudHJpbSgpOwogIGlmICghcmF3KSByZXR1cm47CiAgbGV0IGhvc3RJbmZvOwogIHRyeSB7IGhvc3RJbmZvID0gSlNPTi5wYXJzZShMWi5kZWNvbXByZXNzKHJhdykpOyB9CiAgY2F0Y2ggKGUpIHsgYWxlcnQoJ0JhZCBob3N0IGNvZGUnKTsgcmV0dXJuOyB9CiAgaWYgKGhvc3RJbmZvLnJvbGUgIT09ICdob3N0JykgeyBhbGVydCgnTm90IGEgaG9zdCBjb2RlJyk7IHJldHVybjsgfQoKICBpc0hvc3QgPSBmYWxzZTsKICByb29tSWQgPSBob3N0SW5mby5yb29tOwogIG5hbWVNYXAuc2V0KGhvc3RJbmZvLmhhc2gsIGhvc3RJbmZvLm5hbWUgfHwgaG9zdEluZm8uaGFzaCk7CgogIC8vIENyZWF0ZSBvZmZlciB0b3dhcmQgaG9zdAogIGNvbnN0IHBlZXJJZCA9IGhvc3RJbmZvLmhhc2g7IC8vIHVzZSBob3N0IGhhc2ggYXMgaWQKICBjb25zdCBwYyA9IGF3YWl0IGNyZWF0ZVBjKHBlZXJJZCwgdHJ1ZSk7CiAgY29uc3Qgb2ZmZXIgPSBhd2FpdCBwYy5jcmVhdGVPZmZlcigpOwogIGF3YWl0IHBjLnNldExvY2FsRGVzY3JpcHRpb24ob2ZmZXIpOwogIGF3YWl0IHdhaXRJY2VDb21wbGV0ZShwYyk7CgogIGNvbnN0IHBheWxvYWQgPSB7CiAgICB2OiAxLAogICAgcm9sZTogJ2pvaW5lcicsCiAgICByb29tOiByb29tSWQsCiAgICBoYXNoOiBteUhhc2gsCiAgICBuYW1lOiBteU5hbWUgfHwgbXlIYXNoLAogICAgc2RwOiBwYy5sb2NhbERlc2NyaXB0aW9uCiAgfTsKICBjb25zdCBjb2RlID0gTFouY29tcHJlc3MoSlNPTi5zdHJpbmdpZnkocGF5bG9hZCkpOwogICQoJ3JlcGx5Q29kZScpLnZhbHVlID0gY29kZTsKICBzZXRTdGF0dXMoJ2pvaW5pbmfigKYnLCAnY29uJyk7CiAgdG9hc3QoJ1JlcGx5IGNvZGUgcmVhZHkg4oCTIHNlbmQgaXQgdG8gdGhlIGhvc3QnKTsKICBjaGF0U3lzKCdKb2luaW5nIHJvb20gJyArIHJvb21JZCk7Cn0KCmFzeW5jIGZ1bmN0aW9uIGhvc3RBZGRQZWVyKCkgewogIGlmICghaXNIb3N0KSByZXR1cm47CiAgY29uc3QgcmF3ID0gJCgnam9pbmVyUmVwbHknKS52YWx1ZS50cmltKCk7CiAgaWYgKCFyYXcpIHJldHVybjsKICBsZXQgaW5mbzsKICB0cnkgeyBpbmZvID0gSlNPTi5wYXJzZShMWi5kZWNvbXByZXNzKHJhdykpOyB9CiAgY2F0Y2ggKGUpIHsgYWxlcnQoJ0JhZCByZXBseSBjb2RlJyk7IHJldHVybjsgfQogIGlmIChpbmZvLnJvbGUgIT09ICdqb2luZXInIHx8IGluZm8ucm9vbSAhPT0gcm9vbUlkKSB7CiAgICBhbGVydCgnUmVwbHkgZG9lcyBub3QgYmVsb25nIHRvIHRoaXMgcm9vbScpOwogICAgcmV0dXJuOwogIH0KCiAgY29uc3QgcGVlcklkID0gaW5mby5oYXNoOwogIGlmIChwZWVycy5oYXMocGVlcklkKSkgeyB0b2FzdCgnUGVlciBhbHJlYWR5IHByZXNlbnQnKTsgcmV0dXJuOyB9CgogIGNvbnN0IHBjID0gYXdhaXQgY3JlYXRlUGMocGVlcklkLCBmYWxzZSk7CiAgYXdhaXQgcGMuc2V0UmVtb3RlRGVzY3JpcHRpb24oaW5mby5zZHApOwogIGNvbnN0IGFuc3dlciA9IGF3YWl0IHBjLmNyZWF0ZUFuc3dlcigpOwogIGF3YWl0IHBjLnNldExvY2FsRGVzY3JpcHRpb24oYW5zd2VyKTsKICBhd2FpdCB3YWl0SWNlQ29tcGxldGUocGMpOwoKICAvLyBHaXZlIHRoZSBhbnN3ZXIgYmFjayBhcyBhIGNvbXByZXNzZWQgY29kZSBzbyB0aGUgam9pbmVyIGNhbiBmaW5pc2gKICBjb25zdCBwYXlsb2FkID0gewogICAgdjogMSwKICAgIHJvbGU6ICdhbnN3ZXInLAogICAgcm9vbTogcm9vbUlkLAogICAgaGFzaDogbXlIYXNoLAogICAgc2RwOiBwYy5sb2NhbERlc2NyaXB0aW9uCiAgfTsKICBjb25zdCBjb2RlID0gTFouY29tcHJlc3MoSlNPTi5zdHJpbmdpZnkocGF5bG9hZCkpOwogIC8vIEZvciBjb252ZW5pZW5jZSB3ZSBwdXQgaXQgaW4gdGhlIGhvc3RDb2RlIGJveCBzbyBob3N0IGNhbiBjb3B5IGl0CiAgJCgnaG9zdENvZGUnKS52YWx1ZSA9IGNvZGU7CiAgdG9hc3QoJ0Fuc3dlciByZWFkeSDigJMgc2VuZCB0aGlzIGNvZGUgYmFjayB0byB0aGUgam9pbmVyJyk7CiAgbmFtZU1hcC5zZXQoaW5mby5oYXNoLCBpbmZvLm5hbWUgfHwgaW5mby5oYXNoKTsKICBicm9hZGNhc3ROYW1lTWFwKCk7CiAgcmVuZGVyUGVlckxpc3QoKTsKICAkKCdqb2luZXJSZXBseScpLnZhbHVlID0gJyc7Cn0KCi8qIEpvaW5lciBtdXN0IGFsc28gYWNjZXB0IHRoZSBmaW5hbCBhbnN3ZXIgY29kZSBmcm9tIGhvc3QgKi8KYXN5bmMgZnVuY3Rpb24gYXBwbHlBbnN3ZXJJZk5lZWRlZChjb2RlKSB7CiAgLy8gQ2FsbGVkIHdoZW4gam9pbmVyIHBhc3RlcyBzb21ldGhpbmcgdGhhdCBsb29rcyBsaWtlIGFuIGFuc3dlcgogIGxldCBpbmZvOwogIHRyeSB7IGluZm8gPSBKU09OLnBhcnNlKExaLmRlY29tcHJlc3MoY29kZSkpOyB9IGNhdGNoIHsgcmV0dXJuIGZhbHNlOyB9CiAgaWYgKGluZm8ucm9sZSAhPT0gJ2Fuc3dlcicpIHJldHVybiBmYWxzZTsKICAvLyBGaW5kIHRoZSBvbmx5IFBDIHdlIGhhdmUgKHRvd2FyZCBob3N0KQogIGZvciAoY29uc3QgW2lkLCBwXSBvZiBwZWVycykgewogICAgaWYgKHAucGMgJiYgcC5wYy5zaWduYWxpbmdTdGF0ZSAhPT0gJ3N0YWJsZScpIHsKICAgICAgYXdhaXQgcC5wYy5zZXRSZW1vdGVEZXNjcmlwdGlvbihpbmZvLnNkcCk7CiAgICAgIHNldFN0YXR1cygnaW4gY2FsbCcsICdvbicpOwogICAgICB0b2FzdCgnQ29ubmVjdGVkIHRvIGhvc3QnKTsKICAgICAgcmV0dXJuIHRydWU7CiAgICB9CiAgfQogIHJldHVybiBmYWxzZTsKfQoKLyogTWFrZSB0aGUgam9pbiBib3ggYWxzbyBhY2NlcHQgYW5zd2VyIGNvZGVzIGF1dG9tYXRpY2FsbHkgKi8KJCgnam9pbkNvZGUnKS5hZGRFdmVudExpc3RlbmVyKCdwYXN0ZScsIGFzeW5jICgpID0+IHsKICBzZXRUaW1lb3V0KGFzeW5jICgpID0+IHsKICAgIGNvbnN0IHYgPSAkKCdqb2luQ29kZScpLnZhbHVlLnRyaW0oKTsKICAgIGlmIChhd2FpdCBhcHBseUFuc3dlcklmTmVlZGVkKHYpKSAkKCdqb2luQ29kZScpLnZhbHVlID0gJyc7CiAgfSwgNTApOwp9KTsKCi8qIC0tLS0tLS0tLS0gY2hhdCAtLS0tLS0tLS0tICovCiQoJ2J0blNlbmQnKS5vbmNsaWNrID0gc2VuZENoYXQ7CiQoJ2NoYXRJbnB1dCcpLmFkZEV2ZW50TGlzdGVuZXIoJ2tleWRvd24nLCBlID0+IHsgaWYgKGUua2V5ID09PSAnRW50ZXInKSBzZW5kQ2hhdCgpOyB9KTsKZnVuY3Rpb24gc2VuZENoYXQoKSB7CiAgY29uc3QgdGV4dCA9ICQoJ2NoYXRJbnB1dCcpLnZhbHVlLnRyaW0oKTsKICBpZiAoIXRleHQpIHJldHVybjsKICBjaGF0TXNnKHRleHQsIGRpc3BsYXlOYW1lKG15SGFzaCksIHRydWUpOwogIGJyb2FkY2FzdCh7IHQ6ICdjaGF0JywgdGV4dCwgaGFzaDogbXlIYXNoIH0pOwogICQoJ2NoYXRJbnB1dCcpLnZhbHVlID0gJyc7Cn0KCi8qIC0tLS0tLS0tLS0gY29udHJvbHMgLS0tLS0tLS0tLSAqLwokKCdidG5NaWMnKS5vbmNsaWNrID0gKCkgPT4gewogIGlmICghbG9jYWxTdHJlYW0pIHJldHVybjsKICBjb25zdCBvbiA9IGxvY2FsU3RyZWFtLmdldEF1ZGlvVHJhY2tzKClbMF0/LmVuYWJsZWQ7CiAgbG9jYWxTdHJlYW0uZ2V0QXVkaW9UcmFja3MoKS5mb3JFYWNoKHQgPT4gdC5lbmFibGVkID0gIW9uKTsKICAkKCdidG5NaWMnKS50ZXh0Q29udGVudCA9IG9uID8gJ/CflIcnIDogJ/CfjqQnOwogICQoJ2J0bk1pYycpLmNsYXNzTGlzdC50b2dnbGUoJ29mZicsIG9uKTsKfTsKJCgnYnRuQ2FtJykub25jbGljayA9ICgpID0+IHsKICBpZiAoIWxvY2FsU3RyZWFtKSByZXR1cm47CiAgY29uc3Qgb24gPSBsb2NhbFN0cmVhbS5nZXRWaWRlb1RyYWNrcygpWzBdPy5lbmFibGVkOwogIGxvY2FsU3RyZWFtLmdldFZpZGVvVHJhY2tzKCkuZm9yRWFjaCh0ID0+IHQuZW5hYmxlZCA9ICFvbik7CiAgJCgnYnRuQ2FtJykudGV4dENvbnRlbnQgPSBvbiA/ICfwn5qrJyA6ICfwn5O3JzsKICAkKCdidG5DYW0nKS5jbGFzc0xpc3QudG9nZ2xlKCdvZmYnLCBvbik7CiAgY29uc3QgdGlsZSA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCd0aWxlLWxvY2FsJyk7CiAgaWYgKHRpbGUpIHRpbGUuY2xhc3NMaXN0LnRvZ2dsZSgnY2FtLW9mZicsIG9uKTsKfTsKJCgnYnRuU2hhcmUnKS5vbmNsaWNrID0gYXN5bmMgKCkgPT4gewogIHRyeSB7CiAgICBjb25zdCBzdHJlYW0gPSBhd2FpdCBuYXZpZ2F0b3IubWVkaWFEZXZpY2VzLmdldERpc3BsYXlNZWRpYSh7IHZpZGVvOiB0cnVlIH0pOwogICAgY29uc3QgdHJhY2sgPSBzdHJlYW0uZ2V0VmlkZW9UcmFja3MoKVswXTsKICAgIGZvciAoY29uc3QgWywgcF0gb2YgcGVlcnMpIHsKICAgICAgY29uc3Qgc2VuZGVyID0gcC5wYz8uZ2V0U2VuZGVycygpLmZpbmQocyA9PiBzLnRyYWNrPy5raW5kID09PSAndmlkZW8nKTsKICAgICAgaWYgKHNlbmRlcikgc2VuZGVyLnJlcGxhY2VUcmFjayh0cmFjayk7CiAgICB9CiAgICB0cmFjay5vbmVuZGVkID0gKCkgPT4gewogICAgICBjb25zdCBjYW0gPSBsb2NhbFN0cmVhbS5nZXRWaWRlb1RyYWNrcygpWzBdOwogICAgICBmb3IgKGNvbnN0IFssIHBdIG9mIHBlZXJzKSB7CiAgICAgICAgY29uc3Qgc2VuZGVyID0gcC5wYz8uZ2V0U2VuZGVycygpLmZpbmQocyA9PiBzLnRyYWNrPy5raW5kID09PSAndmlkZW8nKTsKICAgICAgICBpZiAoc2VuZGVyICYmIGNhbSkgc2VuZGVyLnJlcGxhY2VUcmFjayhjYW0pOwogICAgICB9CiAgICB9OwogIH0gY2F0Y2ggKF8pIHt9Cn07CiQoJ2J0bkhhbmcnKS5vbmNsaWNrID0gaGFuZ3VwOwoKZnVuY3Rpb24gY2xlYW51cFBlZXIocGVlcklkKSB7CiAgY29uc3QgcCA9IHBlZXJzLmdldChwZWVySWQpOwogIGlmIChwPy5wYykgcC5wYy5jbG9zZSgpOwogIHBlZXJzLmRlbGV0ZShwZWVySWQpOwogIHJlbW92ZVRpbGUocGVlcklkKTsKICByZW5kZXJQZWVyTGlzdCgpOwp9CmZ1bmN0aW9uIGhhbmd1cCgpIHsKICBmb3IgKGNvbnN0IFtpZF0gb2YgcGVlcnMpIGNsZWFudXBQZWVyKGlkKTsKICBpZiAobG9jYWxTdHJlYW0pIHsKICAgIGxvY2FsU3RyZWFtLmdldFRyYWNrcygpLmZvckVhY2godCA9PiB0LnN0b3AoKSk7CiAgICBsb2NhbFN0cmVhbSA9IG51bGw7CiAgfQogIGdyaWQuaW5uZXJIVE1MID0gJyc7CiAgcGxhY2Vob2xkZXIuc3R5bGUuZGlzcGxheSA9ICdmbGV4JzsKICBlbmFibGVDdHJscyhmYWxzZSk7CiAgaXNIb3N0ID0gZmFsc2U7CiAgc2V0U3RhdHVzKCdyZWFkeScpOwogIGNoYXRTeXMoJ0xlZnQgdGhlIHJvb20nKTsKfQoKLyogLS0tLS0tLS0tLSBwYW5lbCB0b2dnbGVzIC0tLS0tLS0tLS0gKi8KJCgnYnRuU2lnJykub25jbGljayA9ICgpID0+ICQoJ3NpZ1BhbmUnKS5jbGFzc0xpc3QuYWRkKCdvcGVuJyk7CiQoJ2Nsb3NlU2lnJykub25jbGljayA9ICgpID0+ICQoJ3NpZ1BhbmUnKS5jbGFzc0xpc3QucmVtb3ZlKCdvcGVuJyk7CiQoJ2J0bkNoYXQnKS5vbmNsaWNrID0gKCkgPT4gJCgnY2hhdFBhbmUnKS5jbGFzc0xpc3QuYWRkKCdvcGVuJyk7CiQoJ2Nsb3NlQ2hhdCcpLm9uY2xpY2sgPSAoKSA9PiAkKCdjaGF0UGFuZScpLmNsYXNzTGlzdC5yZW1vdmUoJ29wZW4nKTsKCi8qIC0tLS0tLS0tLS0gd2lyZSBidXR0b25zIC0tLS0tLS0tLS0gKi8KJCgnYnRuU3RhcnQnKS5vbmNsaWNrID0gc3RhcnRNZWRpYTsKJCgnYnRuQ3JlYXRlJykub25jbGljayA9IGNyZWF0ZVJvb207CiQoJ2J0bkpvaW4nKS5vbmNsaWNrID0gam9pbldpdGhIb3N0Q29kZTsKJCgnYnRuQWRkUGVlcicpLm9uY2xpY2sgPSBob3N0QWRkUGVlcjsKJCgnY29weUhvc3QnKS5vbmNsaWNrID0gKCkgPT4geyBuYXZpZ2F0b3IuY2xpcGJvYXJkLndyaXRlVGV4dCgkKCdob3N0Q29kZScpLnZhbHVlKTsgdG9hc3QoJ0NvcGllZCcpOyB9OwokKCdjb3B5UmVwbHknKS5vbmNsaWNrID0gKCkgPT4geyBuYXZpZ2F0b3IuY2xpcGJvYXJkLndyaXRlVGV4dCgkKCdyZXBseUNvZGUnKS52YWx1ZSk7IHRvYXN0KCdDb3BpZWQnKTsgfTsKCi8qIGVuYWJsZSBhZGQtcGVlciBvbmNlIHdlIGhhdmUgYSByb29tICovCmNvbnN0IG9icyA9IG5ldyBNdXRhdGlvbk9ic2VydmVyKCgpID0+IHsKICAkKCdidG5BZGRQZWVyJykuZGlzYWJsZWQgPSAhaXNIb3N0IHx8ICEkKCdqb2luZXJSZXBseScpLnZhbHVlLnRyaW0oKTsKfSk7Cm9icy5vYnNlcnZlKCQoJ2pvaW5lclJlcGx5JyksIHsgYXR0cmlidXRlczogdHJ1ZSwgY2hpbGRMaXN0OiB0cnVlLCBjaGFyYWN0ZXJEYXRhOiB0cnVlLCBzdWJ0cmVlOiB0cnVlIH0pOwokKCdqb2luZXJSZXBseScpLmFkZEV2ZW50TGlzdGVuZXIoJ2lucHV0JywgKCkgPT4gewogICQoJ2J0bkFkZFBlZXInKS5kaXNhYmxlZCA9ICFpc0hvc3QgfHwgISQoJ2pvaW5lclJlcGx5JykudmFsdWUudHJpbSgpOwp9KTsKCi8qIC0tLS0tLS0tLS0gYm9vdCAtLS0tLS0tLS0tICovCmluaXRJZGVudGl0eSgpLnRoZW4oKCkgPT4gc2V0U3RhdHVzKCdyZWFkeScpKTsKPC9zY3JpcHQ+CjwvYm9keT4KPC9odG1sPg==';
+  const DEFAULT_FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%233c4043'/%3E%3C/svg%3E";
+
+  const THEMES = [
+    { id: '', name: 'Default', color: '#0a0a0c' },
+    { id: 'theme-azurite', name: 'Azurite', color: '#2d6cc4' },
+    { id: 'theme-retro', name: 'Retro', color: '#2fce56' },
+    { id: 'theme-cosmic', name: 'Cosmic', color: '#322c2c' },
+    { id: 'theme-molten', name: 'Molten', color: '#e70e0e' },
+    { id: 'theme-amethyst', name: 'Amethyst', color: '#6c0ee7' },
+    { id: 'theme-ethereal', name: 'Ethereal', color: '#00fb82' },
+    { id: 'theme-subzero', name: 'Subzero', color: '#000099' },
+    { id: 'theme-metro', name: 'Metro', color: '#a96227' },
+    { id: 'theme-ghostly', name: 'Ghostly', color: '#313030' },
+  ];
+
+  /* Built-in preinstalled apps (also tries /preinstalled.json) */
+  const BUILTIN_APPS = [
+    { id: 'app-settings', name: 'Settings', url: 'about:settings', icon: '⚙', system: true, shelf: true },
+    { id: 'app-browser', name: 'Browser', url: 'about:browser', icon: '🌐', system: true, shelf: true, kind: 'browser' },
+    { id: 'app-files', name: 'Files', url: 'about:files', icon: '📁', system: true, shelf: false },
+    { id: 'app-terminal', name: 'Terminal', url: 'about:terminal', icon: '⬛', system: true, shelf: false },
+    { id: 'app-store', name: 'App Store', url: 'about:store', icon: '🛒', system: true, shelf: false },
+    { id: 'app-ddg', name: 'DuckDuckGo', url: 'https://duckduckgo.com', icon: '🔎', shelf: true },
+    { id: 'app-yt', name: 'YouTube', url: 'https://www.youtube.com', icon: '▶', shelf: false },
+    { id: 'app-gh', name: 'GitHub', url: 'https://github.com', icon: '🐙', shelf: false },
+    { id: 'app-wiki', name: 'Wikipedia', url: 'https://wikipedia.org', icon: '📖', shelf: false },
+    { id: 'app-discord', name: 'Discord', url: 'https://discord.com/app', icon: '💬', shelf: false },
+    { id: 'app-nrxn-chat', name: 'NRXN Chat', url: 'about:nrxn-chat', icon: '📹', shelf: true, system: true },
+    { id: 'app-logs', name: 'Logs', url: 'about:logs', icon: '📋', shelf: true, system: true },
+    { id: 'app-spotify', name: 'Spotify', url: 'https://open.spotify.com', icon: '🎵', shelf: false },
+    { id: 'app-gmail', name: 'Gmail', url: 'https://mail.google.com', icon: '✉', shelf: false },
+    { id: 'app-maps', name: 'Maps', url: 'https://maps.google.com', icon: '🗺', shelf: false },
+    { id: 'app-calc', name: 'Calculator', url: 'about:calc', icon: '🔢', system: true, shelf: false },
+    { id: 'app-n3xn-vfs', name: 'n3xn_VFS', url: 'https://n3xn-vfs.pages.dev/', icon: '🗂', shelf: false },
+    { id: 'app-macvg', name: 'MacVG', url: 'https://kbsigmaboy67.github.io/macvg', icon: '🎮', shelf: false },
+    { id: 'app-seraph', name: 'Seraph', url: 'https://seraph-ultimate-v2-kqllvuugx-trionicallys-projects.vercel.app/', icon: '🕹', shelf: false },
+    { id: 'Minecraft', name: 'Minecraft', url: 'https://kbsigmaboy67.github.io/mc/1.8.html', icon: '⛏', shelf: false },
+  ];
+
+  function mergeBuiltinApps(existing) {
+    const byId = new Map((existing || []).map((a) => [a.id, a]));
+    BUILTIN_APPS.forEach((b) => {
+      if (!byId.has(b.id)) {
+        byId.set(b.id, { ...b });
+        return;
+      }
+      const cur = byId.get(b.id);
+      if (b.system) {
+        cur.system = true;
+        cur.name = b.name;
+        cur.url = b.url;
+        cur.icon = b.icon;
+        if (b.kind) cur.kind = b.kind;
+      } else {
+        if (!cur.icon) cur.icon = b.icon;
+        if (!cur.url) cur.url = b.url;
+        if (!cur.name) cur.name = b.name;
+      }
+    });
+    return Array.from(byId.values());
+  }
+
+  const state = {
+    tabs: [],
+    activeTabId: null,
+    bookmarks: [],
+    history: [],
+    apps: [],
+    windows: [],
+    settings: {
+      theme: '',
+      searchEngine: 'https://duckduckgo.com/?q=%s',
+      homepage: '',
+      showBookmarksBar: false,
+      cloakNewTabs: false,
+      hideUrlsPermanently: false,
+      defaultAllow: DEFAULT_ALLOW,
+      defaultSandbox: DEFAULT_SANDBOX,
+      allowFullscreen: true,
+      blocksiFakeSrc: BLOCKSI_FAKE_SRC,
+      blocksiProcessed: BLOCKSI_PROC,
+      antiBlocksi: true,
+      cloakTitle: DEFAULT_CLOAK_TITLE,
+      cloakFavicon: DEFAULT_CLOAK_FAVICON,
+      invisibleNewTabs: false,
+      glass: true,
+      glassBlur: 16,
+      glassOpacity: 0.72,
+      desktopBg: '',
+      desktopFit: 'cover',
+      desktopPos: 'center',
+      desktopBrightness: 1,
+      desktopBlur: 0,
+      desktopDim: 0.35,
+      promptFullscreen: true,
+      injectDevtoolsIntoFrames: true,
+      globalBrightness: 1,
+      globalContrast: 1,
+      globalSaturate: 1,
+    },
+    editingTabId: null,
+  };
+
+  let db = null;
+  let tabIdSeq = 1;
+  let winIdSeq = 1;
+
+  /* ── IndexedDB ── */
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VER);
+      req.onupgradeneeded = (e) => {
+        const d = e.target.result;
+        STORES.forEach((s) => {
+          if (!d.objectStoreNames.contains(s)) d.createObjectStore(s);
+        });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function idbGet(store, key) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readonly');
+      const r = tx.objectStore(store).get(key);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  }
+
+  function idbSet(store, key, value) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function idbClear(store) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function saveAll() {
+    if (!db) return;
+    try {
+      const tabsPersist = state.tabs.map((t) => ({
+        id: t.id,
+        url: t.url,
+        title: t.title,
+        customTitle: t.customTitle,
+        favicon: t.favicon,
+        customFavicon: t.customFavicon,
+        cloaked: t.cloaked,
+        allow: t.allow,
+        allowFullscreen: t.allowFullscreen,
+        brightness: t.brightness,
+        contrast: t.contrast,
+        saturate: t.saturate,
+        glass: t.glass,
+        isHome: t.isHome,
+      }));
+      await Promise.all([
+        idbSet('tabs', 'list', tabsPersist),
+        idbSet('tabs', 'active', state.activeTabId),
+        idbSet('bookmarks', 'list', state.bookmarks),
+        idbSet('history', 'list', state.history.slice(0, 500)),
+        idbSet('apps', 'list', state.apps),
+        idbSet('settings', 'main', state.settings),
+        idbSet('meta', 'seq', { tabIdSeq, winIdSeq }),
+      ]);
+    } catch (e) {
+      console.warn('n3xn save', e);
+    }
+  }
+
+  let saveTimer = null;
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveAll, 250);
+  }
+
+  async function loadAll() {
+    const [tabsList, active, bms, hist, apps, settings, seq] = await Promise.all([
+      idbGet('tabs', 'list'),
+      idbGet('tabs', 'active'),
+      idbGet('bookmarks', 'list'),
+      idbGet('history', 'list'),
+      idbGet('apps', 'list'),
+      idbGet('settings', 'main'),
+      idbGet('meta', 'seq'),
+    ]);
+    if (settings) Object.assign(state.settings, settings);
+    if (Array.isArray(bms)) state.bookmarks = bms;
+    if (Array.isArray(hist)) state.history = hist;
+    if (seq) {
+      tabIdSeq = seq.tabIdSeq || 1;
+      winIdSeq = seq.winIdSeq || 1;
+    }
+    if (Array.isArray(apps) && apps.length) {
+      state.apps = mergeBuiltinApps(apps);
+    } else {
+      state.apps = BUILTIN_APPS.map((a) => ({ ...a }));
+    }
+    if (Array.isArray(tabsList) && tabsList.length) {
+      state.tabs = tabsList;
+      state.activeTabId = active || tabsList[0].id;
+    }
+  }
+
+  /* Try external preinstalled.json */
+  async function loadPreinstalled() {
+    try {
+      const r = await fetch('/preinstalled.json', { cache: 'no-store' });
+      if (!r.ok) return;
+      const data = await r.json();
+      const list = Array.isArray(data) ? data : (data.apps || data.preinstalled || []);
+      if (!list.length) return;
+      const existing = new Set(state.apps.map((a) => a.id || a.url));
+      for (const item of list) {
+        const app = {
+          id: item.id || ('app-' + Math.random().toString(36).slice(2, 9)),
+          name: item.name || item.title || 'App',
+          url: item.url || item.href || 'about:blank',
+          icon: item.icon || item.favicon || '📦',
+          shelf: !!item.shelf,
+          system: !!item.system,
+          cloak: !!item.cloak,
+        };
+        if (!existing.has(app.id) && !existing.has(app.url)) {
+          state.apps.push(app);
+          existing.add(app.id);
+        }
+      }
+      scheduleSave();
+    } catch {}
+  }
+
+  /* ── Utils ── */
+  function uid(prefix = 't') {
+    return prefix + (Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+  }
+
+  function toast(msg, ms = 2800) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(() => el.remove(), ms);
+  }
+
+  function isAbout(url) {
+    return typeof url === 'string' && url.startsWith('about:');
+  }
+
+  function normalizeUrl(input) {
+    const s = (input || '').trim();
+    if (!s) return 'about:home';
+    if (isAbout(s)) return s;
+    if (/^https?:\/\//i.test(s)) return s;
+    if (/^\/\//.test(s)) return 'https:' + s;
+    if (/^[a-z0-9.-]+\.[a-z]{2,}([/:].*)?$/i.test(s) || /^localhost(:\d+)?/i.test(s)) {
+      return 'https://' + s;
+    }
+    const eng = state.settings.searchEngine || 'https://duckduckgo.com/?q=%s';
+    return eng.replace('%s', encodeURIComponent(s));
+  }
+
+  function faviconFor(url) {
+    if (!url || isAbout(url)) return DEFAULT_FAVICON;
+    try {
+      const u = new URL(url);
+      return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=32`;
+    } catch {
+      return DEFAULT_FAVICON;
+    }
+  }
+
+  function displayTitle(tab) {
+    if (tab.invisible) return ZWS;
+    if (tab.customTitle) return tab.customTitle;
+    if (tab.title) return tab.title;
+    if (tab.isHome || tab.url === 'about:home') return 'New Tab';
+    try { return new URL(tab.url).hostname; } catch { return tab.url || 'Tab'; }
+  }
+
+  function displayFavicon(tab) {
+    if (tab.invisible) return INVISIBLE_FAVICON;
+    return tab.customFavicon || tab.favicon || faviconFor(tab.url);
+  }
+
+  /* ── Tab model (tabs live inside Browser app windows) ── */
+  function createTab(opts = {}) {
+    let win = getFocusedBrowser();
+    if (!win) {
+      openApp(state.apps.find((a) => a.id === 'app-browser') || { id: 'app-browser', kind: 'browser', name: 'Browser', icon: '🌐' });
+      win = getFocusedBrowser();
+    }
+    if (!win) return null;
+    const tab = createTabForWin(win, opts);
+    win.activeTabId = tab.id;
+    state.tabs = win.tabs;
+    state.activeTabId = tab.id;
+    if (win._el) renderBrowserUI(win, win._el);
+    scheduleSave();
+    return tab;
+  }
+
+  function getTab(id) {
+    for (const w of state.windows) {
+      if (w.kind === 'browser') {
+        const t = (w.tabs || []).find((x) => x.id === id);
+        if (t) return t;
+      }
+    }
+    return state.tabs.find((t) => t.id === id);
+  }
+
+  function getActiveTab() {
+    const win = getFocusedBrowser();
+    if (win) return win.tabs.find((t) => t.id === win.activeTabId) || win.tabs[0] || null;
+    return getTab(state.activeTabId);
+  }
+
+  /* ── Render tabs ── */
+  function renderTabstrip() {
+    // Tabs live inside Browser app windows only (ChromeOS model)
+    const win = getFocusedBrowser();
+    if (win && win._el) renderBrowserUI(win, win._el);
+  }
+
+  function applySurfaceFilter(el, surface) {
+    if (!el) return;
+    const b = surface.brightness != null ? surface.brightness : 1;
+    const c = surface.contrast != null ? surface.contrast : 1;
+    const s = surface.saturate != null ? surface.saturate : 1;
+    el.style.setProperty('--surface-brightness', String(b));
+    el.style.setProperty('--surface-contrast', String(c));
+    el.style.setProperty('--surface-saturate', String(s));
+  }
+
+  function ensureFrame(tab) {
+    // Legacy path: attach to focused browser content host
+    const win = getFocusedBrowser() || state.windows.find((w) => w.kind === 'browser');
+    if (!win || !win._el) return null;
+    return ensureFrameInWin(win, tab, win._el);
+  }
+
+  function ensureFrameInWin(win, tab, winEl) {
+    const content = winEl.querySelector('.bw-content');
+    if (!content) return null;
+    if (tab._wrap && tab._wrap.parentNode === content) return tab._wrap;
+    if (tab._wrap) tab._wrap.remove();
+
+    const wrap = document.createElement('div');
+    wrap.className = 'frame-wrap';
+    wrap.dataset.id = tab.id;
+    const loading = document.createElement('div');
+    loading.className = 'frame-loading';
+    loading.textContent = 'Loading…';
+    wrap.appendChild(loading);
+
+    if (tab.isHome || tab.url === 'about:home') {
+      wrap.appendChild(buildHomePage(tab, win));
+    } else if (isAbout(tab.url)) {
+      wrap.appendChild(buildAboutPage(tab));
+    } else {
+      const iframe = document.createElement('iframe');
+      iframe.setAttribute('allow', tab.allow || state.settings.defaultAllow || DEFAULT_ALLOW);
+      iframe.setAttribute('sandbox', state.settings.defaultSandbox || DEFAULT_SANDBOX);
+      if (tab.allowFullscreen !== false && (tab.allowFullscreen || state.settings.allowFullscreen)) {
+        iframe.setAttribute('allowfullscreen', '');
+      }
+      iframe.setAttribute('referrerpolicy', 'no-referrer');
+      iframe.loading = 'eager';
+      const fakeSrc = state.settings.blocksiFakeSrc || BLOCKSI_FAKE_SRC;
+      const fakeProc = state.settings.blocksiProcessed || BLOCKSI_PROC;
+      iframe.setAttribute('data-blocksi-src', fakeSrc);
+      iframe.setAttribute('data-blocksi-processed', fakeProc);
+      iframe.src = tab.url;
+      wrap.classList.add('loading');
+      iframe.addEventListener('load', () => {
+        wrap.classList.remove('loading');
+        tryUpdateTabMeta(tab, iframe);
+        tryInjectDevtoolsIntoFrame(iframe, tab);
+        injectAntiBlocksiIntoFrame(iframe); // immediate inside frame document
+        if (win._el) renderBrowserUI(win, win._el);
+      });
+      iframe.addEventListener('error', () => wrap.classList.remove('loading'));
+      tab._iframe = iframe;
+      wrap.appendChild(iframe);
+    }
+    applySurfaceFilter(wrap, tab);
+    tab._wrap = wrap;
+    content.appendChild(wrap);
+    return wrap;
+  }
+
+  function renderBrowserUI(win, el) {
+    if (!el || win.kind !== 'browser') return;
+    win._el = el;
+    // Sync global tab pointers for legacy helpers
+    state.tabs = win.tabs;
+    state.activeTabId = win.activeTabId;
+    state.focusedBrowserId = win.id;
+
+    const strip = el.querySelector('.bw-tabstrip');
+    const content = el.querySelector('.bw-content');
+    const omni = el.querySelector('.bw-omni');
+    const lock = el.querySelector('.bw-lock');
+    if (!strip || !content) return;
+
+    // Tabs
+    strip.querySelectorAll('.tab').forEach((n) => n.remove());
+    const newBtn = el.querySelector('.bw-new-tab');
+    win.tabs.forEach((tab) => {
+      const tEl = document.createElement('div');
+      tEl.className = 'tab' + (tab.id === win.activeTabId ? ' active' : '');
+      tEl.dataset.id = tab.id;
+      tEl.title = isUrlHidden(tab) || isUrlHidden(win) ? 'about:blank' : tab.url;
+      const fav = document.createElement('img');
+      fav.className = 'fav';
+      fav.src = displayFavicon(tab);
+      fav.alt = '';
+      fav.onerror = () => { fav.src = DEFAULT_FAVICON; };
+      const title = document.createElement('span');
+      title.className = 'title';
+      title.textContent = displayTitle(tab);
+      const menuBtn = document.createElement('button');
+      menuBtn.className = 'chrome-menu-btn';
+      menuBtn.textContent = '⋮';
+      menuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openSurfaceMenu(e, { type: 'tab', tab });
+      });
+      const close = document.createElement('button');
+      close.className = 'close';
+      close.textContent = '×';
+      close.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeTabInWin(win, tab.id);
+      });
+      tEl.append(fav, title, menuBtn, close);
+      tEl.addEventListener('click', () => activateTabInWin(win, tab.id));
+      tEl.addEventListener('contextmenu', (e) => openTabContext(e, tab));
+      strip.insertBefore(tEl, newBtn);
+    });
+
+    // Frames: keep alive, only show active
+    content.querySelectorAll('.frame-wrap').forEach((w) => w.classList.remove('active'));
+    const active = win.tabs.find((t) => t.id === win.activeTabId) || win.tabs[0];
+    if (active) {
+      win.activeTabId = active.id;
+      const wrap = ensureFrameInWin(win, active, el);
+      if (wrap) wrap.classList.add('active');
+      if (omni) {
+        if (isUrlHidden(active) || isUrlHidden(win)) {
+          omni.value = 'about:blank';
+          if (lock) lock.textContent = '👁';
+        } else if (active.isHome || active.url === 'about:home') {
+          omni.value = '';
+          if (lock) lock.textContent = '🏠';
+        } else {
+          omni.value = active.url;
+          if (lock) lock.textContent = active.url.startsWith('https') ? '🔒' : '🌐';
+        }
+      }
+      const back = el.querySelector('.bw-back');
+      const fwd = el.querySelector('.bw-fwd');
+      if (back) back.disabled = active.historyIndex <= 0;
+      if (fwd) fwd.disabled = active.historyIndex >= (active.historyStack?.length || 0) - 1;
+    }
+
+    const nameEl = el.querySelector('.win-name');
+    if (nameEl) {
+      if (isUrlHidden(win) || (active && isUrlHidden(active))) nameEl.textContent = 'Browser';
+      else if (active) nameEl.textContent = 'Browser — ' + displayTitle(active);
+      else nameEl.textContent = 'Browser';
+    }
+    fillBookmarksBar(el.querySelector('.bw-bookmarks'), win);
+    applySurfaceFilter(el, win);
+  }
+
+  function activateTabInWin(win, id) {
+    if (!win.tabs.some((t) => t.id === id)) return;
+    win.activeTabId = id;
+    focusBrowser(win);
+    if (win._el) renderBrowserUI(win, win._el);
+    scheduleSave();
+  }
+
+  function closeTabInWin(win, id) {
+    const idx = win.tabs.findIndex((t) => t.id === id);
+    if (idx < 0) return;
+    const tab = win.tabs[idx];
+    if (tab._wrap) { tab._wrap.remove(); tab._wrap = null; tab._iframe = null; }
+    win.tabs.splice(idx, 1);
+    if (!win.tabs.length) {
+      const t = createTabForWin(win, { url: 'about:home' });
+      win.activeTabId = t.id;
+    } else if (win.activeTabId === id) {
+      win.activeTabId = win.tabs[Math.min(idx, win.tabs.length - 1)].id;
+    }
+    if (win._el) renderBrowserUI(win, win._el);
+    scheduleSave();
+  }
+
+  function tryInjectDevtoolsIntoFrame(iframe, surface) {
+    if (!state.settings.injectDevtoolsIntoFrames) return;
+    if (surface && surface._dtInjected) return;
+    try {
+      const doc = iframe.contentDocument;
+      const win = iframe.contentWindow;
+      if (!doc || !win) return;
+      if (doc.getElementById('n3xn-dt-injected')) return;
+      const mark = doc.createElement('meta');
+      mark.id = 'n3xn-dt-injected';
+      (doc.head || doc.documentElement).appendChild(mark);
+
+      // Always inject console capture into same-origin frames (proxy)
+      installConsoleCaptureOn(win);
+
+      // Try CDN DevTools; on failure show Logs button inside the frame
+      const css = doc.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.css';
+      (doc.head || doc.documentElement).appendChild(css);
+      const s = doc.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.js';
+      s.async = true;
+      s.onerror = function () {
+        try { ensureDevtoolsFallbackButton(doc, win); } catch (e) {}
+      };
+      (doc.head || doc.documentElement).appendChild(s);
+      // If CDN is slow/blocked, still offer button after a short wait
+      setTimeout(function () {
+        try {
+          if (!win.__n3xnDtUiReady) ensureDevtoolsFallbackButton(doc, win);
+        } catch (e) {}
+      }, 2500);
+      if (surface) surface._dtInjected = true;
+    } catch (e) {
+      // cross-origin outside proxy
+    }
+  }
+
+  function tryUpdateTabMeta(tab, iframe) {
+    // Cross-origin: limited. Poll title/favicon via document when same-origin.
+    try {
+      const doc = iframe.contentDocument;
+      if (doc) {
+        const t = doc.title;
+        if (t && !tab.customTitle) {
+          tab.title = t;
+          renderTabstrip();
+          updateOmnibox();
+        }
+        const link = doc.querySelector('link[rel*="icon"]');
+        if (link && link.href && !tab.customFavicon) {
+          tab.favicon = link.href;
+          renderTabstrip();
+        }
+      }
+    } catch {
+      // cross-origin — keep URL-based favicon/title
+      if (!tab.title) {
+        try { tab.title = new URL(tab.url).hostname; } catch {}
+        renderTabstrip();
+      }
+    }
+    addHistory(tab.url, displayTitle(tab));
+    scheduleSave();
+  }
+
+  // Continuously refresh tab chrome for active iframe when possible
+  setInterval(() => {
+    const tab = getActiveTab();
+    if (!tab || !tab._iframe) return;
+    tryUpdateTabMeta(tab, tab._iframe);
+  }, 2000);
+
+  function activateTab(id) {
+    const win = getFocusedBrowser() || state.windows.find((w) => w.kind === 'browser' && (w.tabs || []).some((t) => t.id === id));
+    if (win) activateTabInWin(win, id);
+  }
+
+  function closeTab(id) {
+    const win = state.windows.find((w) => w.kind === 'browser' && (w.tabs || []).some((t) => t.id === id)) || getFocusedBrowser();
+    if (win) closeTabInWin(win, id);
+  }
+
+  function navigateTab(tab, url, { push = true } = {}) {
+    const win = state.windows.find((w) => w.kind === 'browser' && (w.tabs || []).some((t) => t.id === tab.id)) || getFocusedBrowser();
+    if (win) {
+      const t = win.tabs.find((x) => x.id === tab.id) || tab;
+      navigateTabInWin(win, t, url, { push });
+    }
+  }
+
+  function updateOmnibox() {
+    const win = getFocusedBrowser();
+    if (win && win._el) renderBrowserUI(win, win._el);
+  }
+
+  function updateNavButtons() {
+    updateOmnibox();
+  }
+
+  /* ── Home / about pages ── */
+  function buildHomePage(tab) {
+    const page = document.createElement('div');
+    page.className = 'home-page';
+    page.innerHTML = `
+      <h1>n3xn</h1>
+      <p class="sub">Virtual Operating System · Seraph theme · IndexedDB</p>
+      <div class="search-big">
+        <input type="text" placeholder="Search the web or type a URL" data-home-search />
+        <button type="button" data-home-go>Go</button>
+      </div>
+      <div class="section-title">Pinned apps</div>
+      <div class="apps-grid" data-home-apps></div>
+      <div class="section-title">Recent</div>
+      <div class="apps-grid" data-home-recent></div>
+    `;
+    const go = () => {
+      const q = page.querySelector('[data-home-search]').value;
+      if (q.trim()) navigateTab(tab, q);
+    };
+    page.querySelector('[data-home-go]').addEventListener('click', go);
+    page.querySelector('[data-home-search]').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') go();
+    });
+    const appsEl = page.querySelector('[data-home-apps]');
+    state.apps.filter((a) => a.shelf || a.system).slice(0, 12).forEach((app) => {
+      appsEl.appendChild(makeAppTile(app, () => openApp(app)));
+    });
+    const recentEl = page.querySelector('[data-home-recent]');
+    state.history.slice(0, 8).forEach((h) => {
+      const tile = document.createElement('div');
+      tile.className = 'app-tile';
+      tile.innerHTML = `<div class="icon"><img src="${faviconFor(h.url)}" onerror="this.remove()" /></div><div class="name">${escapeHtml(h.title || h.url)}</div>`;
+      tile.addEventListener('click', () => navigateTab(tab, h.url));
+      tile.addEventListener('contextmenu', (e) => openHistoryContext(e, h));
+      recentEl.appendChild(tile);
+    });
+    page.addEventListener('contextmenu', (e) => {
+      if (e.target.closest('.app-tile')) return;
+      openHomeChromeContext(e);
+    });
+    return page;
+  }
+
+  function buildAboutPage(tab) {
+    const page = document.createElement('div');
+    page.className = 'home-page';
+    const kind = tab.url.replace('about:', '');
+    if (kind === 'logs') {
+      return buildLogsPage();
+    } else if (kind === 'settings') {
+      page.innerHTML = `<h1>Settings</h1><p class="sub">Use the shelf ⚙ button or menu for full settings.</p>`;
+      setTimeout(() => openSettings(), 100);
+    } else if (kind === 'calc') {
+      page.innerHTML = `
+        <h1>Calculator</h1>
+        <div style="max-width:280px;margin:24px auto">
+          <input id="calc-out" readonly style="width:100%;padding:12px;font-size:22px;text-align:right;border-radius:10px;border:1px solid var(--border-color2);background:var(--surface);margin-bottom:10px" value="0" />
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px" id="calc-keys"></div>
+        </div>`;
+      const keys = ['C','←','%','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','=','±'];
+      const out = page.querySelector('#calc-out');
+      let expr = '';
+      keys.forEach((k) => {
+        const b = document.createElement('button');
+        b.className = 'btn';
+        b.textContent = k;
+        b.style.padding = '14px';
+        b.addEventListener('click', () => {
+          if (k === 'C') { expr = ''; out.value = '0'; return; }
+          if (k === '←') { expr = expr.slice(0, -1); out.value = expr || '0'; return; }
+          if (k === '=') {
+            try { expr = String(Function('"use strict";return(' + expr + ')')()); out.value = expr; }
+            catch { out.value = 'Error'; expr = ''; }
+            return;
+          }
+          if (k === '±') { expr = expr.startsWith('-') ? expr.slice(1) : '-' + expr; out.value = expr; return; }
+          expr += k === '×' ? '*' : k;
+          out.value = expr;
+        });
+        page.querySelector('#calc-keys').appendChild(b);
+      });
+    } else if (kind === 'terminal') {
+      page.innerHTML = `<h1>Terminal</h1><pre id="term-out" style="background:var(--surface);border:1px solid var(--border-color2);border-radius:10px;padding:14px;min-height:200px;max-width:700px;margin:16px auto;font-family:Inconsolata,monospace;font-size:13px"></pre>
+        <div style="max-width:700px;margin:0 auto;display:flex;gap:8px"><span style="color:var(--accent)">$</span><input id="term-in" style="flex:1;background:transparent;border:none;outline:none;color:var(--text-color);font-family:Inconsolata,monospace" /></div>`;
+      const out = page.querySelector('#term-out');
+      const inp = page.querySelector('#term-in');
+      const lines = ['n3xn shell v1 — type help'];
+      const render = () => { out.textContent = lines.join('\n'); out.scrollTop = out.scrollHeight; };
+      render();
+      inp.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        const cmd = inp.value.trim();
+        lines.push('$ ' + cmd);
+        inp.value = '';
+        if (cmd === 'help') lines.push('commands: help, clear, date, apps, tabs, theme, version');
+        else if (cmd === 'clear') lines.length = 0;
+        else if (cmd === 'date') lines.push(new Date().toString());
+        else if (cmd === 'apps') lines.push(state.apps.map((a) => a.name).join(', '));
+        else if (cmd === 'tabs') lines.push(state.tabs.map((t) => displayTitle(t)).join(' | '));
+        else if (cmd.startsWith('theme ')) {
+          applyTheme(cmd.slice(6).trim());
+          lines.push('theme set');
+        } else if (cmd === 'version') lines.push('n3xn Virtual OS 1.0.0');
+        else if (cmd) lines.push('command not found: ' + cmd);
+        render();
+      });
+      setTimeout(() => inp.focus(), 50);
+    } else if (kind === 'files') {
+      page.innerHTML = `<h1>Files</h1><p class="sub">Virtual filesystem backed by IndexedDB (export/import from Settings).</p>
+        <div style="max-width:600px;margin:20px auto;background:var(--surface);border:1px solid var(--border-color2);border-radius:12px;padding:16px">
+          <p>Bookmarks: ${state.bookmarks.length}</p>
+          <p>History entries: ${state.history.length}</p>
+          <p>Installed apps: ${state.apps.length}</p>
+          <p>Open tabs: ${state.tabs.length}</p>
+        </div>`;
+    } else if (kind === 'store') {
+      page.innerHTML = `<h1>App Store</h1><p class="sub">Install any URL as an independent app window.</p>
+        <div class="apps-grid" style="max-width:800px;margin:20px auto" data-store></div>`;
+      const grid = page.querySelector('[data-store]');
+      state.apps.forEach((app) => grid.appendChild(makeAppTile(app, () => openApp(app))));
+      const add = document.createElement('div');
+      add.className = 'app-tile';
+      add.innerHTML = `<div class="icon">＋</div><div class="name">Install URL…</div>`;
+      add.addEventListener('click', () => openInstallApp());
+      grid.appendChild(add);
+    } else {
+      page.innerHTML = `<h1>${escapeHtml(tab.url)}</h1><p class="sub">About page</p>`;
+    }
+    return page;
+  }
+
+  function makeAppTile(app, onClick) {
+    const tile = document.createElement('div');
+    tile.className = 'app-tile';
+    const icon = document.createElement('div');
+    icon.className = 'icon';
+    if (app.icon && (String(app.icon).startsWith('http') || String(app.icon).startsWith('data:'))) {
+      const img = document.createElement('img');
+      img.src = app.icon;
+      img.onerror = () => { icon.textContent = '📦'; };
+      icon.appendChild(img);
+    } else {
+      icon.textContent = app.icon || '📦';
+    }
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = app.name;
+    tile.append(icon, name);
+    tile.addEventListener('click', onClick);
+    tile.addEventListener('contextmenu', (e) => openAppContext(e, app));
+    return tile;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  /* ── History / bookmarks ── */
+  function addHistory(url, title) {
+    if (!url || isAbout(url)) return;
+    state.history = state.history.filter((h) => h.url !== url);
+    state.history.unshift({ url, title: title || url, at: Date.now() });
+    if (state.history.length > 500) state.history.length = 500;
+    scheduleSave();
+  }
+
+  function getFocusedBrowser() {
+    const browsers = state.windows.filter((w) => w.kind === 'browser' && !w.minimized);
+    if (!browsers.length) return null;
+    if (state.focusedBrowserId) {
+      const f = browsers.find((w) => w.id === state.focusedBrowserId);
+      if (f) return f;
+    }
+    return browsers[browsers.length - 1];
+  }
+
+
+  function isUrlHidden(surface) {
+    if (state.settings.hideUrlsPermanently) return true;
+    if (!surface) return false;
+    if (surface.cloaked || surface.cloak) return true;
+    return false;
+  }
+
+  let _topZ = 20000;
+  function raiseWindow(win) {
+    if (!win) return;
+    _topZ += 1;
+    win.z = _topZ;
+    state.windows.forEach((w) => {
+      const el = w._el || document.querySelector(`[data-wid="${w.id}"]`);
+      if (!el) return;
+      el.style.zIndex = String(w.z || 20000);
+    });
+    const el = win._el || document.querySelector(`[data-wid="${win.id}"]`);
+    if (el) el.style.zIndex = String(win.z);
+    if (win.kind === 'browser') {
+      state.focusedBrowserId = win.id;
+      state.tabs = win.tabs || state.tabs;
+      state.activeTabId = win.activeTabId;
+    }
+    // un-minimize if needed
+    if (win.minimized) {
+      win.minimized = false;
+      if (el) el.classList.remove('minimized');
+    }
+  }
+
+  function focusBrowser(win) {
+    if (!win || win.kind !== 'browser') return;
+    raiseWindow(win);
+  }
+
+  function toggleBookmark(tab) {
+    tab = tab || getActiveTab();
+    if (!tab || isAbout(tab.url)) return;
+    const i = state.bookmarks.findIndex((b) => b.url === tab.url);
+    if (i >= 0) {
+      state.bookmarks.splice(i, 1);
+      toast('Bookmark removed');
+    } else {
+      state.bookmarks.unshift({
+        url: tab.url,
+        title: displayTitle(tab),
+        favicon: displayFavicon(tab),
+        at: Date.now(),
+      });
+      toast('Bookmarked');
+    }
+    document.querySelectorAll('.bw-bookmarks').forEach((bar) => fillBookmarksBar(bar));
+    scheduleSave();
+  }
+
+  function fillBookmarksBar(bar, win) {
+    if (!bar) return;
+    bar.classList.toggle('visible', !!state.settings.showBookmarksBar);
+    bar.innerHTML = '';
+    state.bookmarks.forEach((b) => {
+      const chip = document.createElement('div');
+      chip.className = 'bm-chip';
+      chip.textContent = b.title || b.url;
+      chip.title = b.url;
+      chip.addEventListener('click', () => {
+        if (win) {
+          const tab = win.tabs.find((t) => t.id === win.activeTabId) || win.tabs[0];
+          if (tab) navigateTabInWin(win, tab, b.url);
+        }
+      });
+      chip.addEventListener('contextmenu', (e) => openBookmarkContext(e, b));
+      bar.appendChild(chip);
+    });
+  }
+
+  function renderBookmarksBar() {
+    document.querySelectorAll('.bw-bookmarks').forEach((bar) => {
+      const wid = bar.closest('.app-window')?.dataset?.wid;
+      const win = state.windows.find((w) => w.id === wid);
+      fillBookmarksBar(bar, win);
+    });
+  }
+
+  /* ── Apps / windows ── */
+
+  function openNrxnChatApp() {
+    try {
+      var bin = atob(NRXN_CHAT_B64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var blob = new Blob([bytes], { type: 'text/html' });
+      var url = URL.createObjectURL(blob);
+      openAppWindow({ id: 'app-nrxn-chat', name: 'NRXN Chat', url: url, icon: '📹', cloak: false, kind: 'app' });
+    } catch (e) {
+      toast('NRXN Chat failed: ' + (e && e.message));
+    }
+  }
+
+  function openApp(app) {
+    if (app.url === 'about:settings' || app.id === 'app-settings') {
+      openSettings();
+      closeLauncher();
+      return;
+    }
+    // Chrome on ChromeOS: Browser is an app — focus existing or open a new Browser window
+    if (app.id === 'app-browser' || app.kind === 'browser' || app.url === 'about:browser') {
+      if (!app.forceNew) {
+        const existing = state.windows.find((w) => w.kind === 'browser' && !w.minimized);
+        if (existing) {
+          existing.minimized = false;
+          const el = document.querySelector(`[data-wid="${existing.id}"]`);
+          if (el) {
+            el.classList.remove('minimized');
+            focusBrowser(existing);
+            el.style.zIndex = '20050';
+          }
+          closeLauncher();
+          return;
+        }
+      }
+      openAppWindow({
+        ...app,
+        kind: 'browser',
+        name: 'Browser',
+        icon: '🌐',
+        url: state.settings.homepage || 'about:home',
+        cloak: !!app.cloak,
+      });
+      closeLauncher();
+      return;
+    }
+    openAppWindow(app);
+    closeLauncher();
+  }
+
+  function openAppWindow(app) {
+    const id = uid('w');
+    const isBrowser = app.kind === 'browser' || app.id === 'app-browser';
+    const win = {
+      id,
+      appId: app.id,
+      name: isBrowser ? 'Browser' : (app.name || 'App'),
+      url: (function(){
+        var u = app.url || (isBrowser ? (state.settings.homepage || 'about:home') : 'about:blank');
+        if (app.id === 'app-nrxn-chat' || u === 'about:nrxn-chat') {
+          try {
+            var bin = atob(NRXN_CHAT_B64);
+            var bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return URL.createObjectURL(new Blob([bytes], { type: 'text/html' }));
+          } catch (e) { return u; }
+        }
+        return u;
+      })(),
+      icon: app.icon || (isBrowser ? '🌐' : '📦'),
+      kind: isBrowser ? 'browser' : (app.kind || 'app'),
+      cloak: !!app.cloak,
+      brightness: 1,
+      contrast: 1,
+      saturate: 1,
+      glass: true,
+      x: isBrowser ? 48 : 60 + (state.windows.length % 7) * 32,
+      y: isBrowser ? 36 : 48 + (state.windows.length % 7) * 28,
+      w: isBrowser ? Math.min(1100, window.innerWidth - 80) : 900,
+      h: isBrowser ? Math.min(720, window.innerHeight - 100) : 600,
+      maximized: isBrowser,
+      minimized: false,
+      z: 0,
+      tabs: [],
+      activeTabId: null,
+      _iframe: null,
+      _dtInjected: false,
+      _el: null,
+    };
+    state.windows.push(win);
+    if (isBrowser) {
+      // Seed first tab from shared/persisted tabs if this is first browser
+      const seed = (state.tabs && state.tabs.length)
+        ? state.tabs.map((t) => ({ ...t, _iframe: null, _wrap: null, _dtInjected: false }))
+        : null;
+      if (seed && seed.length) {
+        win.tabs = seed;
+        win.activeTabId = state.activeTabId && seed.some((t) => t.id === state.activeTabId)
+          ? state.activeTabId
+          : seed[0].id;
+        state.tabs = win.tabs;
+        state.activeTabId = win.activeTabId;
+      } else {
+        const tab = createTabForWin(win, { url: win.url });
+        win.activeTabId = tab.id;
+      }
+      state.focusedBrowserId = win.id;
+    }
+    renderWindow(win);
+  }
+
+  function createTabForWin(win, opts = {}) {
+    const tab = {
+      id: opts.id || uid('t'),
+      url: normalizeUrl(opts.url != null ? opts.url : (state.settings.homepage || 'about:home')),
+      title: opts.title || '',
+      customTitle: opts.customTitle || null,
+      favicon: opts.favicon || null,
+      customFavicon: opts.customFavicon || null,
+      cloaked: opts.cloaked != null ? opts.cloaked : !!state.settings.cloakNewTabs,
+      invisible: opts.invisible != null ? opts.invisible : !!state.settings.invisibleNewTabs,
+      allow: opts.allow != null ? opts.allow : state.settings.defaultAllow,
+      allowFullscreen: opts.allowFullscreen != null ? opts.allowFullscreen : !!state.settings.allowFullscreen,
+      brightness: opts.brightness != null ? opts.brightness : 1,
+      contrast: opts.contrast != null ? opts.contrast : 1,
+      saturate: opts.saturate != null ? opts.saturate : 1,
+      glass: opts.glass != null ? opts.glass : true,
+      isHome: false,
+      historyStack: [],
+      historyIndex: -1,
+      _iframe: null,
+      _wrap: null,
+      _dtInjected: false,
+      winId: win.id,
+    };
+    if (tab.url === 'about:home' || tab.url === 'about:browser') {
+      tab.isHome = true;
+      tab.url = 'about:home';
+    }
+    if (tab.invisible) {
+      if (!tab.customTitle) tab.customTitle = ZWS;
+      if (!tab.customFavicon) tab.customFavicon = INVISIBLE_FAVICON;
+    } else if (tab.cloaked) {
+      if (!tab.customTitle && state.settings.cloakTitle) tab.customTitle = state.settings.cloakTitle;
+      if (!tab.customFavicon && state.settings.cloakFavicon) tab.customFavicon = state.settings.cloakFavicon;
+    }
+    win.tabs.push(tab);
+    return tab;
+  }
+
+  function navigateTabInWin(win, tab, rawUrl, { push = true } = {}) {
+    let url = normalizeUrl(rawUrl);
+    if (url === 'about:nrxn-chat' || (rawUrl && String(rawUrl).indexOf('about:nrxn-chat') === 0)) {
+      try {
+        var bin = atob(NRXN_CHAT_B64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        url = URL.createObjectURL(new Blob([bytes], { type: 'text/html' }));
+      } catch (e) { console.warn(e); }
+    }
+    tab.url = url;
+    tab.isHome = url === 'about:home';
+    if (!tab.customTitle) tab.title = '';
+    if (!tab.customFavicon) tab.favicon = faviconFor(url);
+    if (tab._wrap) {
+      tab._wrap.remove();
+      tab._wrap = null;
+      tab._iframe = null;
+      tab._dtInjected = false;
+    }
+    if (push) {
+      tab.historyStack = (tab.historyStack || []).slice(0, tab.historyIndex + 1);
+      tab.historyStack.push(url);
+      tab.historyIndex = tab.historyStack.length - 1;
+    }
+    const el = win._el || document.querySelector(`[data-wid="${win.id}"]`);
+    if (el) {
+      ensureFrameInWin(win, tab, el);
+      renderBrowserUI(win, el);
+    }
+    addHistory(url, displayTitle(tab));
+    scheduleSave();
+  }
+
+  function renderWindow(win) {
+    const root = document.getElementById('app-windows');
+    let el = root.querySelector(`[data-wid="${win.id}"]`);
+    if (!el) {
+      el = document.createElement('div');
+      const isBrowser = win.kind === 'browser';
+      el.className = 'app-window' + (isBrowser ? ' browser-app' : '');
+      el.dataset.wid = win.id;
+      el.innerHTML = `
+        <div class="win-titlebar">
+          <span class="win-icon"></span>
+          <span class="win-name"></span>
+          <div class="win-ctrls">
+            <button class="chrome-menu-btn win-menu" title="Window menu">⋮</button>
+            <button class="win-min" title="Minimize">—</button>
+            <button class="win-max" title="Maximize">□</button>
+            <button class="win-close" title="Close">✕</button>
+          </div>
+        </div>
+        <div class="win-body"></div>
+        <div class="resize-handle"></div>`;
+      root.appendChild(el);
+      win._el = el;
+
+      const bar = el.querySelector('.win-titlebar');
+      let drag = null;
+      bar.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button') || e.target.closest('input') || win.maximized) return;
+        drag = { ox: e.clientX - win.x, oy: e.clientY - win.y };
+        e.preventDefault();
+        raiseWindow(win);
+      });
+      el.addEventListener('mousedown', () => raiseWindow(win));
+      window.addEventListener('mousemove', (e) => {
+        if (!drag) return;
+        win.x = Math.max(0, e.clientX - drag.ox);
+        win.y = Math.max(0, e.clientY - drag.oy);
+        layoutWindow(win, el);
+      });
+      window.addEventListener('mouseup', () => { drag = null; });
+
+      el.querySelector('.win-close').addEventListener('click', () => {
+        (win.tabs || []).forEach((t) => { if (t._wrap) t._wrap.remove(); });
+        el.remove();
+        state.windows = state.windows.filter((w) => w.id !== win.id);
+        if (state.focusedBrowserId === win.id) state.focusedBrowserId = null;
+      });
+      el.querySelector('.win-min').addEventListener('click', () => {
+        win.minimized = true;
+        el.classList.add('minimized');
+      });
+      el.querySelector('.win-max').addEventListener('click', () => {
+        win.maximized = !win.maximized;
+        el.classList.toggle('maximized', win.maximized);
+        layoutWindow(win, el);
+      });
+      el.querySelector('.win-menu').addEventListener('click', (e) => {
+        e.stopPropagation();
+        openSurfaceMenu(e, { type: 'window', win, el });
+      });
+
+      const handle = el.querySelector('.resize-handle');
+      let resizing = null;
+      handle.addEventListener('mousedown', (e) => {
+        resizing = { ox: e.clientX, oy: e.clientY, ow: win.w, oh: win.h };
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!resizing) return;
+        win.w = Math.max(280, resizing.ow + (e.clientX - resizing.ox));
+        win.h = Math.max(180, resizing.oh + (e.clientY - resizing.oy));
+        layoutWindow(win, el);
+      });
+      window.addEventListener('mouseup', () => { resizing = null; });
+
+      const body = el.querySelector('.win-body');
+      if (isBrowser) {
+        body.innerHTML = `
+          <div class="browser-chrome">
+            <div class="bw-tabstrip">
+              <button class="bw-new-tab" id="" title="New tab" style="width:28px;height:28px;border-radius:6px;color:var(--muted);font-size:18px">+</button>
+            </div>
+            <div class="bw-toolbar">
+              <button class="tb-btn bw-back" title="Back">←</button>
+              <button class="tb-btn bw-fwd" title="Forward">→</button>
+              <button class="tb-btn bw-reload" title="Reload">↻</button>
+              <div class="bw-omni-wrap">
+                <span class="omni-icon bw-lock">🔒</span>
+                <input class="bw-omni" type="text" spellcheck="false" placeholder="Search or enter URL" />
+              </div>
+              <button class="tb-btn bw-star" title="Bookmark">☆</button>
+              <button class="tb-btn bw-more" title="Menu">⋮</button>
+            </div>
+            <div class="bw-bookmarks"></div>
+            <div class="bw-content"></div>
+          </div>`;
+        const omni = el.querySelector('.bw-omni');
+        const go = () => {
+          const tab = win.tabs.find((t) => t.id === win.activeTabId) || win.tabs[0];
+          if (tab) navigateTabInWin(win, tab, omni.value);
+        };
+        omni.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+        el.querySelector('.bw-new-tab').addEventListener('click', () => {
+          const t = createTabForWin(win, { url: 'about:home' });
+          win.activeTabId = t.id;
+          renderBrowserUI(win, el);
+        });
+        el.querySelector('.bw-back').addEventListener('click', () => {
+          const tab = win.tabs.find((t) => t.id === win.activeTabId);
+          if (!tab || tab.historyIndex <= 0) return;
+          tab.historyIndex--;
+          navigateTabInWin(win, tab, tab.historyStack[tab.historyIndex], { push: false });
+        });
+        el.querySelector('.bw-fwd').addEventListener('click', () => {
+          const tab = win.tabs.find((t) => t.id === win.activeTabId);
+          if (!tab || tab.historyIndex >= tab.historyStack.length - 1) return;
+          tab.historyIndex++;
+          navigateTabInWin(win, tab, tab.historyStack[tab.historyIndex], { push: false });
+        });
+        el.querySelector('.bw-reload').addEventListener('click', () => {
+          const tab = win.tabs.find((t) => t.id === win.activeTabId);
+          if (tab) navigateTabInWin(win, tab, tab.url, { push: false });
+        });
+        el.querySelector('.bw-star').addEventListener('click', () => {
+          const tab = win.tabs.find((t) => t.id === win.activeTabId);
+          toggleBookmark(tab);
+        });
+        el.querySelector('.bw-more').addEventListener('click', (e) => {
+          e.stopPropagation();
+          openSurfaceMenu(e, { type: 'window', win, el });
+        });
+        if (!win.tabs.length) {
+          const t = createTabForWin(win, { url: state.settings.homepage || 'about:home' });
+          win.activeTabId = t.id;
+        }
+        renderBrowserUI(win, el);
+        if (win.maximized) el.classList.add('maximized');
+      } else {
+        if (isAbout(win.url)) {
+          body.appendChild(buildAboutPage({ url: win.url, id: win.id }));
+        } else {
+          const iframe = document.createElement('iframe');
+          iframe.src = win.url;
+          iframe.setAttribute('allow', state.settings.defaultAllow || DEFAULT_ALLOW);
+          iframe.setAttribute('sandbox', state.settings.defaultSandbox || DEFAULT_SANDBOX);
+          iframe.setAttribute('referrerpolicy', 'no-referrer');
+          if (state.settings.allowFullscreen) iframe.setAttribute('allowfullscreen', '');
+          iframe.setAttribute('data-blocksi-src', state.settings.blocksiFakeSrc || BLOCKSI_FAKE_SRC);
+          iframe.setAttribute('data-blocksi-processed', state.settings.blocksiProcessed || BLOCKSI_PROC);
+          iframe.addEventListener('load', () => {
+            tryInjectDevtoolsIntoFrame(iframe, win);
+            injectAntiBlocksiIntoFrame(iframe);
+          });
+          win._iframe = iframe;
+          body.appendChild(iframe);
+        }
+      }
+    }
+    win._el = el;
+    if (isUrlHidden(win) || win.kind === 'browser') {
+      el.querySelector('.win-name').textContent = win.name || (win.kind === 'browser' ? 'Browser' : 'App');
+    } else {
+      el.querySelector('.win-name').textContent = (win.name || 'App') + ' — ' + win.url;
+    }
+    const iconEl = el.querySelector('.win-icon');
+    if (win.icon && (String(win.icon).startsWith('http') || String(win.icon).startsWith('data:'))) {
+      iconEl.innerHTML = `<img src="${win.icon}" style="width:16px;height:16px;border-radius:3px" />`;
+    } else {
+      iconEl.textContent = win.icon || '📦';
+    }
+    applySurfaceFilter(el, win);
+    layoutWindow(win, el);
+    raiseWindow(win);
+  }
+
+  function layoutWindow(win, el) {
+    if (win.maximized) {
+      el.style.left = '0';
+      el.style.top = '0';
+      el.style.width = '100%';
+      el.style.height = '';
+      return;
+    }
+    el.style.left = win.x + 'px';
+    el.style.top = win.y + 'px';
+    el.style.width = win.w + 'px';
+    el.style.height = win.h + 'px';
+  }
+
+  /* ── Shelf / launcher ── */
+  function renderShelf() {
+    const box = document.getElementById('shelf-apps');
+    box.innerHTML = '';
+    state.apps.filter((a) => a.shelf).forEach((app) => {
+      const btn = document.createElement('button');
+      btn.className = 'shelf-btn';
+      btn.title = app.name;
+      if (app.icon && (String(app.icon).startsWith('http') || String(app.icon).startsWith('data:'))) {
+        btn.innerHTML = `<img src="${app.icon}" style="width:22px;height:22px;border-radius:6px" />`;
+      } else {
+        btn.textContent = app.icon || '📦';
+      }
+      btn.addEventListener('click', () => openApp(app));
+      btn.addEventListener('contextmenu', (e) => openAppContext(e, app));
+      box.appendChild(btn);
+    });
+  }
+
+  function openLauncher() {
+    document.getElementById('launcher').classList.add('open');
+    const grid = document.getElementById('launcher-grid');
+    grid.innerHTML = '';
+    state.apps.forEach((app) => grid.appendChild(makeAppTile(app, () => openApp(app))));
+    document.getElementById('launcher-search').value = '';
+    document.getElementById('launcher-search').focus();
+  }
+  function closeLauncher() {
+    document.getElementById('launcher').classList.remove('open');
+  }
+
+  /* ── Settings / theme ── */
+  function applyTheme(id) {
+    THEMES.forEach((t) => {
+      if (t.id) document.documentElement.classList.remove(t.id);
+    });
+    if (id) document.documentElement.classList.add(id);
+    state.settings.theme = id || '';
+    scheduleSave();
+    document.querySelectorAll('.swatch').forEach((s) => {
+      s.classList.toggle('active', (s.dataset.theme || '') === (id || ''));
+    });
+  }
+
+  function openSettings() {
+    const m = document.getElementById('modal-settings');
+    const s = state.settings;
+    document.getElementById('set-search').value = s.searchEngine;
+    document.getElementById('set-homepage').value = s.homepage || '';
+    document.getElementById('set-bmbar').checked = !!s.showBookmarksBar;
+    document.getElementById('set-cloak-default').checked = !!s.cloakNewTabs;
+    var inv = document.getElementById('set-invisible-default');
+    if (inv) inv.checked = !!s.invisibleNewTabs;
+    var ab = document.getElementById('set-anti-blocksi');
+    if (ab) ab.checked = s.antiBlocksi !== false;
+    var ct = document.getElementById('set-cloak-title');
+    if (ct) ct.value = s.cloakTitle || DEFAULT_CLOAK_TITLE;
+    var cf = document.getElementById('set-cloak-favicon');
+    if (cf) cf.value = s.cloakFavicon || DEFAULT_CLOAK_FAVICON;
+    var bs = document.getElementById('set-blocksi-src');
+    if (bs) bs.value = s.blocksiFakeSrc || BLOCKSI_FAKE_SRC;
+    document.getElementById('set-hide-urls').checked = !!s.hideUrlsPermanently;
+    document.getElementById('set-allow').value = s.defaultAllow || DEFAULT_ALLOW;
+    document.getElementById('set-allowfs').checked = !!s.allowFullscreen;
+    document.getElementById('set-glass').checked = s.glass !== false;
+    document.getElementById('set-prompt-fs').checked = s.promptFullscreen !== false;
+    document.getElementById('set-inject-dt').checked = s.injectDevtoolsIntoFrames !== false;
+    document.getElementById('set-desktop-bg').value = s.desktopBg || '';
+    document.getElementById('set-desktop-fit').value = s.desktopFit || 'cover';
+    document.getElementById('set-desktop-pos').value = s.desktopPos || 'center';
+    document.getElementById('set-desktop-brightness').value = s.desktopBrightness != null ? s.desktopBrightness : 1;
+    document.getElementById('set-desktop-blur').value = s.desktopBlur || 0;
+    document.getElementById('set-desktop-dim').value = s.desktopDim != null ? s.desktopDim : 0.35;
+    document.getElementById('set-glass-blur').value = s.glassBlur != null ? s.glassBlur : 16;
+    document.getElementById('set-glass-opacity').value = s.glassOpacity != null ? s.glassOpacity : 0.72;
+    document.getElementById('lbl-db').textContent = document.getElementById('set-desktop-brightness').value;
+    document.getElementById('lbl-dbl').textContent = document.getElementById('set-desktop-blur').value;
+    document.getElementById('lbl-dd').textContent = document.getElementById('set-desktop-dim').value;
+    document.getElementById('lbl-gb').textContent = document.getElementById('set-glass-blur').value;
+    document.getElementById('lbl-go').textContent = document.getElementById('set-glass-opacity').value;
+    const sw = document.getElementById('theme-swatches');
+    sw.innerHTML = '';
+    THEMES.forEach((t) => {
+      const b = document.createElement('button');
+      b.className = 'swatch' + ((s.theme || '') === t.id ? ' active' : '');
+      b.style.background = t.color;
+      b.dataset.theme = t.id;
+      b.title = t.name;
+      b.addEventListener('click', () => applyTheme(t.id));
+      sw.appendChild(b);
+    });
+    m.classList.add('open');
+  }
+
+  function closeModals() {
+    document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.remove('open'));
+  }
+
+  /* ── Unified context menus (OS chrome only — never on iframes) ── */
+  let _genEditSave = null;
+
+  function hideCtx() {
+    const m = document.getElementById('ctx-menu');
+    if (m) m.classList.remove('open');
+  }
+
+  function showContextMenu(e, items) {
+    e.preventDefault();
+    e.stopPropagation();
+    hideCtx();
+    const menu = document.getElementById('ctx-menu');
+    menu.innerHTML = '';
+    let count = 0;
+    (items || []).forEach((it) => {
+      if (!it) return;
+      if (it.sep) {
+        const s = document.createElement('div');
+        s.className = 'ctx-sep';
+        menu.appendChild(s);
+        return;
+      }
+      if (it.disabled) return;
+      const d = document.createElement('div');
+      d.className = 'ctx-item' + (it.danger ? ' danger' : '');
+      d.textContent = it.label;
+      d.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        hideCtx();
+        try { it.fn && it.fn(); } catch (err) { console.warn(err); toast(String(err.message || err)); }
+      });
+      menu.appendChild(d);
+      count++;
+    });
+    if (!count) return;
+    const pad = 8;
+    const mw = 220;
+    const mh = Math.min(count * 36 + 20, window.innerHeight - 20);
+    let x = e.clientX;
+    let y = e.clientY;
+    if (x + mw > window.innerWidth - pad) x = window.innerWidth - mw - pad;
+    if (y + mh > window.innerHeight - pad) y = window.innerHeight - mh - pad;
+    menu.style.left = Math.max(pad, x) + 'px';
+    menu.style.top = Math.max(pad, y) + 'px';
+    menu.classList.add('open');
+  }
+
+  function openGenericEdit(title, fields, onSave) {
+    document.getElementById('gen-edit-title').textContent = title;
+    const body = document.getElementById('gen-edit-body');
+    body.innerHTML = '';
+    const values = {};
+    fields.forEach((f) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'field';
+      const lab = document.createElement('label');
+      lab.textContent = f.label;
+      wrap.appendChild(lab);
+      if (f.type === 'checkbox') {
+        const lab2 = document.createElement('label');
+        lab2.className = 'chk';
+        const inp = document.createElement('input');
+        inp.type = 'checkbox';
+        inp.checked = !!f.value;
+        inp.id = 'gen-f-' + f.key;
+        lab2.append(inp, document.createTextNode(' ' + (f.checkLabel || f.label)));
+        wrap.innerHTML = '';
+        wrap.appendChild(lab2);
+        values[f.key] = () => inp.checked;
+      } else {
+        const inp = document.createElement(f.type === 'textarea' ? 'textarea' : 'input');
+        if (f.type !== 'textarea') inp.type = f.type || 'text';
+        inp.id = 'gen-f-' + f.key;
+        inp.value = f.value != null ? f.value : '';
+        inp.placeholder = f.placeholder || '';
+        wrap.appendChild(inp);
+        values[f.key] = () => inp.value;
+      }
+      body.appendChild(wrap);
+    });
+    _genEditSave = () => {
+      const data = {};
+      Object.keys(values).forEach((k) => { data[k] = values[k](); });
+      onSave(data);
+      closeModals();
+    };
+    document.getElementById('modal-generic-edit').classList.add('open');
+  }
+
+  function openTabContext(e, tab) {
+    showContextMenu(e, [
+      { label: 'Reload', fn: () => navigateTab(tab, tab.url, { push: false }) },
+      { label: tab.cloaked ? 'Uncloak tab' : 'Cloak Tab…', fn: () => cloakTab(tab) },
+      { label: tab.invisible ? 'Disable invisible tab' : 'Invisible tab (ZWS + clear favicon)', fn: () => makeInvisibleTab(tab) },
+      { label: 'Edit title / favicon…', fn: () => openTabEdit(tab) },
+      { label: 'Tab menu (⋮)…', fn: () => openSurfaceMenu(e, { type: 'tab', tab }) },
+      { label: 'Fullscreen tab', fn: () => requestFs(tab._iframe || tab._wrap) },
+      { label: 'Duplicate', fn: () => { const t = createTab({ url: tab.url, cloaked: tab.cloaked, invisible: tab.invisible, allow: tab.allow, allowFullscreen: tab.allowFullscreen, customTitle: tab.customTitle, customFavicon: tab.customFavicon }); activateTab(t.id); } },
+      { label: 'Open in new tab', fn: () => { const t = createTab({ url: tab.url }); activateTab(t.id); } },
+      { label: 'Open proxied in AB-cloaked window', fn: () => openUrlInCloakedTab(tab.url) },
+      { label: 'Full max tab cloaker embed', fn: () => openMaxTabCloaker(tab.url) },
+      { label: 'Full max tab cloaker (invisible)', fn: () => openMaxTabCloaker(tab.url, { invisible: true }) },
+      { label: 'Open OS in AB-cloaked window', fn: () => openOsInCloakedTab() },
+      { sep: true },
+      { label: 'Copy URL', fn: () => { navigator.clipboard.writeText(tab.url).then(() => toast('URL copied')).catch(() => toast(tab.url)); } },
+      { label: 'Install as app…', fn: () => openInstallApp(tab) },
+      { label: 'Bookmark', fn: () => {
+        if (!isAbout(tab.url) && !state.bookmarks.some((b) => b.url === tab.url)) {
+          state.bookmarks.unshift({ url: tab.url, title: displayTitle(tab), favicon: displayFavicon(tab), at: Date.now() });
+          renderBookmarksBar(); scheduleSave(); toast('Bookmarked');
+        } else toast('Already bookmarked or about: page');
+      }},
+      { sep: true },
+      { label: 'Close', danger: true, fn: () => closeTab(tab.id) },
+      { label: 'Close others', fn: () => { state.tabs.filter((t) => t.id !== tab.id).forEach((t) => closeTab(t.id)); } },
+      { label: 'Close tabs to the right', fn: () => {
+        const idx = state.tabs.findIndex((t) => t.id === tab.id);
+        state.tabs.slice(idx + 1).map((t) => t.id).forEach(closeTab);
+      }},
+    ]);
+  }
+
+  function openHistoryContext(e, entry) {
+    showContextMenu(e, [
+      { label: 'Open', fn: () => { const tab = getActiveTab(); if (tab) navigateTab(tab, entry.url); } },
+      { label: 'Open in new tab', fn: () => { const t = createTab({ url: entry.url }); activateTab(t.id); } },
+      { label: 'Open as app window', fn: () => openAppWindow({ id: uid('tmp'), name: entry.title || entry.url, url: entry.url, icon: faviconFor(entry.url), cloak: false }) },
+      { sep: true },
+      { label: 'Edit title / URL…', fn: () => {
+        openGenericEdit('Edit history entry', [
+          { key: 'title', label: 'Title', value: entry.title || '' },
+          { key: 'url', label: 'URL', value: entry.url || '' },
+        ], (data) => {
+          entry.title = data.title.trim() || data.url;
+          const oldUrl = entry.url;
+          entry.url = normalizeUrl(data.url.trim() || entry.url);
+          // de-dupe by new url
+          state.history = state.history.filter((h) => h === entry || h.url !== entry.url);
+          renderBookmarksBar();
+          refreshOpenHomePages();
+          scheduleSave();
+          toast('History entry updated');
+        });
+      }},
+      { label: 'Copy URL', fn: () => { navigator.clipboard.writeText(entry.url).then(() => toast('URL copied')).catch(() => toast(entry.url)); } },
+      { label: 'Bookmark this', fn: () => {
+        if (!state.bookmarks.some((b) => b.url === entry.url)) {
+          state.bookmarks.unshift({ url: entry.url, title: entry.title || entry.url, favicon: faviconFor(entry.url), at: Date.now() });
+          renderBookmarksBar(); scheduleSave(); toast('Bookmarked');
+        } else toast('Already bookmarked');
+      }},
+      { sep: true },
+      { label: 'Delete from history', danger: true, fn: () => {
+        state.history = state.history.filter((h) => h !== entry && h.url !== entry.url);
+        scheduleSave();
+        refreshOpenHomePages();
+        toast('Removed from history');
+      }},
+      { label: 'Clear all history', danger: true, fn: () => {
+        if (!confirm('Clear entire history?')) return;
+        state.history = [];
+        scheduleSave();
+        refreshOpenHomePages();
+        toast('History cleared');
+      }},
+    ]);
+  }
+
+  function openBookmarkContext(e, bm) {
+    showContextMenu(e, [
+      { label: 'Open', fn: () => { const tab = getActiveTab(); if (tab) navigateTab(tab, bm.url); } },
+      { label: 'Open in new tab', fn: () => { const t = createTab({ url: bm.url }); activateTab(t.id); } },
+      { label: 'Open as app', fn: () => openAppWindow({ id: uid('tmp'), name: bm.title || bm.url, url: bm.url, icon: bm.favicon || faviconFor(bm.url), cloak: false }) },
+      { sep: true },
+      { label: 'Edit…', fn: () => {
+        openGenericEdit('Edit bookmark', [
+          { key: 'title', label: 'Title', value: bm.title || '' },
+          { key: 'url', label: 'URL', value: bm.url || '' },
+          { key: 'favicon', label: 'Favicon URL', value: bm.favicon || '', placeholder: 'optional' },
+        ], (data) => {
+          bm.title = data.title.trim() || data.url;
+          bm.url = normalizeUrl(data.url.trim() || bm.url);
+          bm.favicon = data.favicon.trim() || faviconFor(bm.url);
+          renderBookmarksBar();
+          scheduleSave();
+          toast('Bookmark updated');
+        });
+      }},
+      { label: 'Copy URL', fn: () => { navigator.clipboard.writeText(bm.url).then(() => toast('URL copied')).catch(() => toast(bm.url)); } },
+      { sep: true },
+      { label: 'Delete bookmark', danger: true, fn: () => {
+        state.bookmarks = state.bookmarks.filter((b) => b !== bm && b.url !== bm.url);
+        renderBookmarksBar();
+        scheduleSave();
+        toast('Bookmark deleted');
+      }},
+    ]);
+  }
+
+  function openAppContext(e, app) {
+    showContextMenu(e, [
+      { label: 'Open', fn: () => openApp(app) },
+      { label: 'Open in new tab', fn: () => { const t = createTab({ url: app.url }); activateTab(t.id); closeLauncher(); } },
+      { label: 'Open as window', fn: () => { openAppWindow(app); closeLauncher(); } },
+      { sep: true },
+      { label: 'Edit app…', fn: () => {
+        openGenericEdit('Edit app', [
+          { key: 'name', label: 'Name', value: app.name || '' },
+          { key: 'url', label: 'URL', value: app.url || '' },
+          { key: 'icon', label: 'Icon (emoji or URL)', value: app.icon || '' },
+          { key: 'shelf', label: 'Pin', type: 'checkbox', value: !!app.shelf, checkLabel: 'Pin to shelf' },
+          { key: 'cloak', label: 'Cloak', type: 'checkbox', value: !!app.cloak, checkLabel: 'Hide URL in window' },
+        ], (data) => {
+          app.name = data.name.trim() || app.name;
+          app.url = data.url.trim() ? normalizeUrl(data.url.trim()) : app.url;
+          app.icon = data.icon.trim() || app.icon || '📦';
+          app.shelf = !!data.shelf;
+          app.cloak = !!data.cloak;
+          renderShelf();
+          refreshOpenHomePages();
+          scheduleSave();
+          toast('App updated');
+        });
+      }},
+      { label: app.shelf ? 'Unpin from shelf' : 'Pin to shelf', fn: () => {
+        app.shelf = !app.shelf;
+        renderShelf();
+        scheduleSave();
+        toast(app.shelf ? 'Pinned' : 'Unpinned');
+      }},
+      { label: 'Copy URL', fn: () => { navigator.clipboard.writeText(app.url).then(() => toast('URL copied')).catch(() => toast(app.url)); } },
+      { sep: true },
+      { label: 'Uninstall app', danger: true, disabled: !!app.system, fn: () => {
+        if (app.system) { toast('System apps cannot be removed'); return; }
+        state.apps = state.apps.filter((a) => a.id !== app.id);
+        renderShelf();
+        refreshOpenHomePages();
+        scheduleSave();
+        toast('App uninstalled');
+      }},
+    ]);
+  }
+
+  function openShelfChromeContext(e) {
+    showContextMenu(e, [
+      { label: 'Open launcher', fn: openLauncher },
+      { label: 'Settings', fn: openSettings },
+      { label: 'New tab', fn: () => { const t = createTab(); activateTab(t.id); } },
+      { sep: true },
+      { label: 'Toggle bookmarks bar', fn: () => {
+        state.settings.showBookmarksBar = !state.settings.showBookmarksBar;
+        renderBookmarksBar(); scheduleSave();
+      }},
+      { label: 'Install app from URL…', fn: () => openInstallApp() },
+    ]);
+  }
+
+  function openTabstripEmptyContext(e) {
+    showContextMenu(e, [
+      { label: 'New tab', fn: () => { const t = createTab(); activateTab(t.id); } },
+      { label: 'Reopen closed tab (last history)', fn: () => {
+        const h = state.history[0];
+        if (h) { const t = createTab({ url: h.url }); activateTab(t.id); }
+        else toast('No history');
+      }},
+      { sep: true },
+      { label: 'Close all tabs', danger: true, fn: () => {
+        const ids = state.tabs.map((t) => t.id);
+        ids.forEach(closeTab);
+      }},
+    ]);
+  }
+
+  function openOmniboxContext(e) {
+    const tab = getActiveTab();
+    showContextMenu(e, [
+      { label: 'Paste & go', fn: async () => {
+        try {
+          const text = await navigator.clipboard.readText();
+          if (text && tab) navigateTab(tab, text);
+        } catch { toast('Clipboard access denied'); }
+      }},
+      { label: 'Copy current URL', fn: () => {
+        if (!tab) return;
+        navigator.clipboard.writeText(tab.url).then(() => toast('URL copied')).catch(() => toast(tab.url));
+      }},
+      { label: 'Clear omnibox', fn: () => {
+        const win = getFocusedBrowser();
+        const omni = win && win._el && win._el.querySelector('.bw-omni');
+        if (omni) { omni.value = ''; omni.focus(); }
+      }},
+      { sep: true },
+      { label: tab && tab.cloaked ? 'Uncloak tab' : 'Cloak tab', fn: () => { if (tab) cloakTab(tab); } },
+      { label: tab && tab.invisible ? 'Disable invisible' : 'Invisible tab', fn: () => { if (tab) makeInvisibleTab(tab); } },
+      { label: 'Open URL in AB-cloaked window', fn: () => { if (tab) openUrlInCloakedTab(tab.url); } },
+      { label: 'Full max tab cloaker embed', fn: () => { if (tab) openMaxTabCloaker(tab.url); } },
+      { label: 'Open OS in AB-cloaked window', fn: openOsInCloakedTab },
+    ]);
+  }
+
+  function openHomeChromeContext(e) {
+    showContextMenu(e, [
+      { label: 'New tab', fn: () => { const t = createTab(); activateTab(t.id); } },
+      { label: 'Settings', fn: openSettings },
+      { label: 'View history', fn: showHistory },
+      { label: 'Install app…', fn: () => openInstallApp() },
+      { sep: true },
+      { label: 'Full max tab cloaker embed (this OS)', fn: () => openMaxTabCloaker(location.href) },
+      { label: 'Open OS in AB-cloaked window', fn: openOsInCloakedTab },
+      { label: 'Reload home', fn: () => {
+        const tab = getActiveTab();
+        if (tab) navigateTab(tab, 'about:home', { push: false });
+      }},
+    ]);
+  }
+
+  function cloakTab(tab) {
+    tab.cloaked = !tab.cloaked;
+    if (tab.cloaked) {
+      if (!tab.customTitle && state.settings.cloakTitle) tab.customTitle = state.settings.cloakTitle;
+      if (!tab.customFavicon && state.settings.cloakFavicon) tab.customFavicon = state.settings.cloakFavicon;
+      toast('Tab cloaked');
+    } else {
+      toast('Tab uncloaked');
+    }
+    renderTabstrip();
+    updateOmnibox();
+    scheduleSave();
+  }
+
+  function makeInvisibleTab(tab) {
+    tab.invisible = !tab.invisible;
+    if (tab.invisible) {
+      tab.customTitle = ZWS;
+      tab.customFavicon = INVISIBLE_FAVICON;
+      tab.cloaked = true;
+      toast('Invisible tab on');
+    } else {
+      if (tab.customTitle === ZWS) tab.customTitle = state.settings.cloakTitle || null;
+      if (tab.customFavicon === INVISIBLE_FAVICON) tab.customFavicon = state.settings.cloakFavicon || null;
+      toast('Invisible tab off');
+    }
+    renderTabstrip();
+    updateOmnibox();
+    scheduleSave();
+  }
+
+  function blocksiFake() { return (state.settings && state.settings.blocksiFakeSrc) || BLOCKSI_FAKE_SRC; }
+  function blocksiProc() { return (state.settings && state.settings.blocksiProcessed) || BLOCKSI_PROC; }
+
+  function scrubBlocksiInDoc(doc) {
+    if (!doc) return;
+    try {
+      doc.querySelectorAll('#__blocksi_iframe_blocked__').forEach(function (n) { n.remove(); });
+      doc.querySelectorAll('[id*="blocksi"][id*="blocked"]').forEach(function (n) { n.remove(); });
+    } catch (e) {}
+  }
+
+  function stompBlocksiAttrs(root) {
+    if (!root || !root.querySelectorAll) return;
+    var F = blocksiFake(), P = blocksiProc();
+    try {
+      root.querySelectorAll('iframe, embed').forEach(function (el) {
+        try {
+          if (el.getAttribute('data-blocksi-src') !== F) el.setAttribute('data-blocksi-src', F);
+          if (el.getAttribute('data-blocksi-processed') !== P) el.setAttribute('data-blocksi-processed', P);
+        } catch (e) {}
+      });
+    } catch (e) {}
+  }
+
+  function antiBlocksiScriptSource() {
+    var F = JSON.stringify(blocksiFake());
+    var P = JSON.stringify(blocksiProc());
+    var q = String.fromCharCode(34);
+    var parts = [];
+    parts.push('(function(){if(window.__n3xnAntiBlocksi)return;window.__n3xnAntiBlocksi=1;');
+    parts.push('var F=' + F + ',P=' + P + ';');
+    parts.push('function scrub(){try{');
+    parts.push('document.querySelectorAll(' + q + '#__blocksi_iframe_blocked__,[id*=blocksi][id*=blocked]' + q + ').forEach(function(n){n.remove();});');
+    parts.push('document.querySelectorAll(' + q + 'iframe,embed' + q + ').forEach(function(el){try{');
+    parts.push('if(el.getAttribute(' + q + 'data-blocksi-src' + q + ')!==F)el.setAttribute(' + q + 'data-blocksi-src' + q + ',F);');
+    parts.push('if(el.getAttribute(' + q + 'data-blocksi-processed' + q + ')!==P)el.setAttribute(' + q + 'data-blocksi-processed' + q + ',P);');
+    parts.push('}catch(e){}});');
+    parts.push('document.querySelectorAll(' + q + 'iframe' + q + ').forEach(function(f){try{var d=f.contentDocument;if(!d)return;');
+    parts.push('d.querySelectorAll(' + q + '#__blocksi_iframe_blocked__,[id*=blocksi][id*=blocked]' + q + ').forEach(function(n){n.remove();});');
+    parts.push('d.querySelectorAll(' + q + 'iframe,embed' + q + ').forEach(function(el){try{el.setAttribute(' + q + 'data-blocksi-src' + q + ',F);el.setAttribute(' + q + 'data-blocksi-processed' + q + ',P);}catch(e){}});');
+    parts.push('}catch(e){}});');
+    parts.push('}catch(e){}}');
+    parts.push('scrub();setInterval(scrub,2);');
+    parts.push('try{new MutationObserver(scrub).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}');
+    parts.push('})();');
+    return parts.join('');
+  }
+
+  function injectAntiBlocksiIntoFrame(iframe) {
+    if (!iframe || (state.settings && state.settings.antiBlocksi === false)) return;
+    try {
+      var doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+      if (!doc) return;
+      scrubBlocksiInDoc(doc);
+      stompBlocksiAttrs(doc);
+      if (doc.documentElement && !doc.documentElement.dataset.n3xnAb) {
+        doc.documentElement.dataset.n3xnAb = '1';
+        var s = doc.createElement('script');
+        s.textContent = antiBlocksiScriptSource();
+        (doc.head || doc.documentElement).appendChild(s);
+      }
+      doc.querySelectorAll('iframe').forEach(function (child) {
+        try { injectAntiBlocksiIntoFrame(child); } catch (e) {}
+      });
+    } catch (e) {}
+  }
+
+  function antiBlocksiTick() {
+    if (state.settings && state.settings.antiBlocksi === false) return;
+    scrubBlocksiInDoc(document);
+    stompBlocksiAttrs(document);
+    document.querySelectorAll('iframe').forEach(function (f) {
+      try { injectAntiBlocksiIntoFrame(f); } catch (e) {}
+    });
+  }
+
+  var _antiBlocksiTimer = null;
+  function startAntiBlocksi() {
+    if (_antiBlocksiTimer) return;
+    antiBlocksiTick();
+    _antiBlocksiTimer = setInterval(antiBlocksiTick, BLOCKSI_INTERVAL_MS);
+    try {
+      new MutationObserver(function () { antiBlocksiTick(); })
+        .observe(document.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+  }
+
+  function openAbCloaked(targetUrl, opts) {
+    opts = opts || {};
+    var title = opts.title || state.settings.cloakTitle || DEFAULT_CLOAK_TITLE;
+    var favicon = opts.favicon || state.settings.cloakFavicon || DEFAULT_CLOAK_FAVICON;
+    var invisible = !!opts.invisible;
+    if (invisible) {
+      title = ZWS;
+      favicon = INVISIBLE_FAVICON;
+    }
+    var win = window.open('about:blank', '_blank');
+    if (!win) { toast('Popup blocked'); return null; }
+    try {
+      win.document.title = title;
+      ['shortcut icon', 'icon'].forEach(function (rel) {
+        var l = win.document.querySelector('link[rel="' + rel + '"]');
+        if (!l) {
+          l = win.document.createElement('link');
+          l.rel = rel;
+          win.document.head.appendChild(l);
+        }
+        l.href = favicon;
+      });
+      try { win.opener = null; } catch (e) {}
+    } catch (e) {}
+
+    var sandbox = state.settings.defaultSandbox || DEFAULT_SANDBOX;
+    var allow = state.settings.defaultAllow || DEFAULT_ALLOW;
+    var F = blocksiFake(), P = blocksiProc();
+    var src = targetUrl || 'about:blank';
+
+    var inject = function () {
+      try {
+        var body = [
+          '<body style="margin:0;background:#000">',
+          '<iframe src="', String(src).replace(/"/g, '&quot;'), '" ',
+          'style="position:fixed;inset:0;width:100%;height:100%;border:0;margin:0" ',
+          'sandbox="', sandbox, '" allow="', allow, '" referrerpolicy="no-referrer" allowfullscreen ',
+          'data-blocksi-src="', F, '" data-blocksi-processed="', P, '" loading="eager"></iframe></body>'
+        ].join('');
+        win.document.documentElement.innerHTML = body;
+        var s = win.document.createElement('script');
+        s.textContent = antiBlocksiScriptSource();
+        win.document.documentElement.appendChild(s);
+      } catch (e) { console.warn('AB cloak inject', e); }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(inject);
+    else setTimeout(inject, 0);
+    try { win.focus(); } catch (e) {}
+    toast(invisible ? 'Invisible AB-cloaked window opened' : 'AB-cloaked window opened');
+    return win;
+  }
+
+  function openUrlInCloakedTab(url) {
+    openAbCloaked(url || 'about:blank', {});
+  }
+
+  function openOsInCloakedTab() {
+    openAbCloaked(location.href, {});
+  }
+
+  function openMaxTabCloaker(url, extra) {
+    extra = extra || {};
+    openAbCloaked(url || location.href, {
+      title: extra.invisible ? ZWS : (state.settings.cloakTitle || DEFAULT_CLOAK_TITLE),
+      favicon: extra.invisible ? INVISIBLE_FAVICON : (state.settings.cloakFavicon || DEFAULT_CLOAK_FAVICON),
+      invisible: !!extra.invisible
+    });
+  }
+
+  /* ── Surface ⋮ menu (Chrome-style) + visuals + fullscreen ── */
+  function openSurfaceMenu(e, ctx) {
+    const isTab = ctx.type === 'tab';
+    const surface = isTab ? ctx.tab : ctx.win;
+    const items = [];
+    if (isTab) {
+      items.push(
+        { label: surface.cloaked ? 'Uncloak (show URL)' : 'Hide URL / cloak', fn: () => cloakTab(surface) },
+        { label: surface.invisible ? 'Disable invisible' : 'Invisible tab (ZWS)', fn: () => makeInvisibleTab(surface) },
+        { label: 'Open in AB-cloaked window', fn: () => openUrlInCloakedTab(surface.url) },
+        { label: 'Full max tab cloaker embed', fn: () => openMaxTabCloaker(surface.url) },
+        { label: 'Edit title / favicon…', fn: () => openTabEdit(surface) },
+      );
+    } else {
+      items.push(
+        { label: surface.cloak ? 'Show URL in title / omnibox' : 'Hide URL (cloak)', fn: () => {
+          surface.cloak = !surface.cloak;
+          if (ctx.el) {
+            const omni = ctx.el.querySelector('.win-omni');
+            if (omni) omni.value = surface.cloak ? '' : (isAbout(surface.url) ? '' : surface.url);
+            const nameEl = ctx.el.querySelector('.win-name');
+            if (nameEl) nameEl.textContent = surface.cloak ? (surface.name || 'App') : (surface.kind === 'browser' ? (surface.name || 'Browser') : (surface.name + ' — ' + surface.url));
+          }
+        }},
+      );
+      if (surface.kind === 'browser') {
+        items.push(
+          { label: 'New Browser window', fn: () => openApp(state.apps.find((a) => a.id === 'app-browser') || { id: 'app-browser', kind: 'browser', name: 'Browser', icon: '🌐' }) },
+          { label: 'Home / New Tab page', fn: () => {
+            const tab = surface.tabs && surface.tabs.find((x) => x.id === surface.activeTabId);
+            if (tab) navigateTabInWin(surface, tab, 'about:home');
+          }},
+          { label: 'Reload page', fn: () => {
+            const tab = surface.tabs && surface.tabs.find((x) => x.id === surface.activeTabId);
+            if (tab) navigateTabInWin(surface, tab, tab.url, { push: false });
+          }},
+        );
+      }
+    }
+    items.push(
+      { sep: true },
+      { label: 'Brightness / color…', fn: () => {
+        openGenericEdit(isTab ? 'Tab appearance' : 'Window appearance', [
+          { key: 'brightness', label: 'Brightness (0.4–1.6)', value: String(surface.brightness != null ? surface.brightness : 1) },
+          { key: 'contrast', label: 'Contrast (0.5–1.5)', value: String(surface.contrast != null ? surface.contrast : 1) },
+          { key: 'saturate', label: 'Saturation (0–2)', value: String(surface.saturate != null ? surface.saturate : 1) },
+        ], (data) => {
+          surface.brightness = Math.min(1.6, Math.max(0.4, parseFloat(data.brightness) || 1));
+          surface.contrast = Math.min(1.5, Math.max(0.5, parseFloat(data.contrast) || 1));
+          surface.saturate = Math.min(2, Math.max(0, parseFloat(data.saturate) || 1));
+          if (isTab && surface._wrap) applySurfaceFilter(surface._wrap, surface);
+          if (!isTab && ctx.el) applySurfaceFilter(ctx.el, surface);
+          scheduleSave();
+          toast('Appearance updated');
+        });
+      }},
+      { label: 'Reset appearance', fn: () => {
+        surface.brightness = 1; surface.contrast = 1; surface.saturate = 1;
+        if (isTab && surface._wrap) applySurfaceFilter(surface._wrap, surface);
+        if (!isTab && ctx.el) applySurfaceFilter(ctx.el, surface);
+        scheduleSave();
+      }},
+      { sep: true },
+      { label: 'Glass on this surface', fn: () => {
+        surface.glass = surface.glass === false ? true : false;
+        toast(surface.glass !== false ? 'Glass enabled (global still applies)' : 'Per-surface glass flag off');
+        scheduleSave();
+      }},
+      { label: 'Desktop & glass settings…', fn: openSettings },
+      { sep: true },
+      { label: 'Fullscreen this ' + (isTab ? 'tab' : 'window'), fn: () => {
+        const target = isTab
+          ? (surface._iframe || surface._wrap)
+          : (ctx.el || surface._iframe);
+        requestFs(target);
+      }},
+      { label: 'Fullscreen entire OS', fn: () => requestFs(document.documentElement) },
+      { sep: true },
+    );
+    if (isTab) {
+      items.push(
+        { label: 'Reload', fn: () => navigateTab(surface, surface.url, { push: false }) },
+        { label: 'Install as app…', fn: () => openInstallApp(surface) },
+        { label: 'Close tab', danger: true, fn: () => closeTab(surface.id) },
+      );
+    } else {
+      items.push(
+        { label: 'Open URL in shell tab', fn: () => { const t = createTab({ url: surface.url }); activateTab(t.id); } },
+        { label: 'Install this URL as app…', fn: () => openInstallApp({ url: surface.url, title: surface.name, customFavicon: surface.icon }) },
+        { label: 'Close window', danger: true, fn: () => ctx.el && ctx.el.querySelector('.win-close').click() },
+      );
+    }
+    showContextMenu(e, items);
+  }
+
+  function requestFs(el) {
+    if (!el) el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (!req) { toast('Fullscreen not supported'); return; }
+    Promise.resolve(req.call(el)).catch((err) => toast('Fullscreen blocked: ' + (err.message || err)));
+  }
+
+  function exitFs() {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) exit.call(document).catch(() => {});
+  }
+
+  function applyDesktopBackground() {
+    const root = document.getElementById('desktop-bg');
+    if (!root) return;
+    const s = state.settings;
+    document.documentElement.style.setProperty('--desktop-fit', s.desktopFit || 'cover');
+    document.documentElement.style.setProperty('--desktop-pos', s.desktopPos || 'center');
+    document.documentElement.style.setProperty('--desktop-brightness', String(s.desktopBrightness != null ? s.desktopBrightness : 1));
+    document.documentElement.style.setProperty('--desktop-blur', (s.desktopBlur || 0) + 'px');
+    document.documentElement.style.setProperty('--desktop-dim', String(s.desktopDim != null ? s.desktopDim : 0.35));
+    let media = root.querySelector('img');
+    const url = (s.desktopBg || '').trim();
+    if (!url) {
+      if (media) media.remove();
+      root.style.background = 'var(--background-color)';
+      return;
+    }
+    if (!media) {
+      media = document.createElement('img');
+      media.alt = '';
+      media.decoding = 'async';
+      root.insertBefore(media, root.querySelector('.dim'));
+    }
+    if (media.src !== url) media.src = url;
+    root.style.background = 'var(--background-color)';
+  }
+
+  function applyGlass() {
+    const s = state.settings;
+    document.documentElement.classList.toggle('glass-on', s.glass !== false);
+    document.documentElement.style.setProperty('--glass-blur', (s.glassBlur != null ? s.glassBlur : 16) + 'px');
+    document.documentElement.style.setProperty('--glass-opacity', String(s.glassOpacity != null ? s.glassOpacity : 0.72));
+  }
+
+  function showFullscreenPrompt() {
+    if (!state.settings.promptFullscreen) return;
+    if (document.fullscreenElement) return;
+    try {
+      if (sessionStorage.getItem('n3xn_fs_prompted') === '1') return;
+    } catch {}
+    const overlay = document.createElement('div');
+    overlay.className = 'fs-prompt';
+    overlay.innerHTML = `
+      <div class="card">
+        <h2>Go fullscreen?</h2>
+        <p>Run n3xn in true fullscreen for a ChromeOS-like experience. You can also fullscreen individual tabs or app windows from their ⋮ menu.</p>
+        <div class="row">
+          <button class="btn primary" data-fs-yes>Enter fullscreen</button>
+          <button class="btn" data-fs-no>Not now</button>
+        </div>
+        <label class="chk" style="justify-content:center;margin-top:14px">
+          <input type="checkbox" data-fs-never /> Don't ask again
+        </label>
+      </div>`;
+    document.body.appendChild(overlay);
+    const finish = (enter) => {
+      const never = overlay.querySelector('[data-fs-never]').checked;
+      if (never) {
+        state.settings.promptFullscreen = false;
+        scheduleSave();
+      }
+      try { sessionStorage.setItem('n3xn_fs_prompted', '1'); } catch {}
+      overlay.remove();
+      if (enter) requestFs(document.documentElement);
+    };
+    overlay.querySelector('[data-fs-yes]').addEventListener('click', () => finish(true));
+    overlay.querySelector('[data-fs-no]').addEventListener('click', () => finish(false));
+  }
+
+  function openTabEdit(tab) {
+    state.editingTabId = tab.id;
+    document.getElementById('edit-title').value = tab.customTitle || '';
+    document.getElementById('edit-favicon').value = tab.customFavicon || '';
+    document.getElementById('edit-url').value = tab.url;
+    document.getElementById('edit-allow').value = tab.allow || '';
+    document.getElementById('edit-allowfs').checked = !!tab.allowFullscreen;
+    document.getElementById('modal-tab-edit').classList.add('open');
+  }
+
+  function openInstallApp(fromTab) {
+    let name = '';
+    let url = '';
+    let icon = '';
+    if (fromTab) {
+      name = fromTab.name || fromTab.customTitle || fromTab.title || displayTitle(fromTab) || '';
+      url = fromTab.url || '';
+      icon = fromTab.icon || fromTab.customFavicon || fromTab.favicon || '';
+    }
+    document.getElementById('inst-name').value = name;
+    document.getElementById('inst-url').value = url;
+    document.getElementById('inst-icon').value = icon;
+    document.getElementById('inst-cloak').checked = true;
+    document.getElementById('inst-shelf').checked = true;
+    document.getElementById('modal-install-app').classList.add('open');
+  }
+
+  function openMoreMenu(e) {
+    const btn = document.getElementById('btn-more');
+    const r = btn.getBoundingClientRect();
+    const fake = { clientX: r.right - 10, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} };
+    showContextMenu(fake, [
+      { label: 'New tab', fn: () => { const t = createTab(); activateTab(t.id); } },
+      { label: 'Bookmarks bar', fn: () => { state.settings.showBookmarksBar = !state.settings.showBookmarksBar; renderBookmarksBar(); scheduleSave(); } },
+      { label: 'History', fn: () => showHistory() },
+      { sep: true },
+      { label: 'Cloak this tab', fn: () => { const t = getActiveTab(); if (t) cloakTab(t); } },
+      { label: 'Edit tab…', fn: () => { const t = getActiveTab(); if (t) openTabEdit(t); } },
+      { label: 'Install page as app…', fn: () => openInstallApp(getActiveTab()) },
+      { sep: true },
+      { label: 'Settings', fn: openSettings },
+      { label: 'Fullscreen OS', fn: () => requestFs(document.documentElement) },
+      { label: 'Fullscreen active tab', fn: () => {
+        const t = getActiveTab();
+        if (t) requestFs(t._iframe || t._wrap);
+      }},
+      { label: 'Open n3xn DevTools', fn: () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F12', bubbles: true }));
+        toast('DevTools: use the floating ⚙ if injected');
+      }},
+    ]);
+  }
+
+  function refreshOpenHomePages() {
+    state.tabs.forEach((tab) => {
+      if ((tab.isHome || tab.url === 'about:home') && tab._wrap) {
+        tab._wrap.remove();
+        tab._wrap = null;
+        if (tab.id === state.activeTabId) {
+          const w = ensureFrame(tab);
+          w.classList.add('active');
+        }
+      }
+    });
+  }
+
+  function showHistory() {
+    const t = createTab({ url: 'about:home' });
+    activateTab(t.id);
+    const wrap = t._wrap;
+    if (!wrap) return;
+    const page = wrap.querySelector('.home-page') || wrap;
+    let box = page.querySelector('[data-history-panel]');
+    if (box) box.remove();
+    box = document.createElement('div');
+    box.dataset.historyPanel = '1';
+    box.style.cssText = 'max-width:700px;margin:20px auto;background:var(--surface);border:1px solid var(--border-color2);border-radius:12px;padding:12px;max-height:50vh;overflow:auto';
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600';
+    head.innerHTML = '<span>History</span>';
+    const clearBtn = document.createElement('button');
+    clearBtn.className = 'btn danger';
+    clearBtn.textContent = 'Clear all';
+    clearBtn.style.fontSize = '12px';
+    clearBtn.addEventListener('click', () => {
+      if (!confirm('Clear entire history?')) return;
+      state.history = [];
+      scheduleSave();
+      box.querySelectorAll('[data-hist-row]').forEach((n) => n.remove());
+      toast('History cleared');
+    });
+    head.appendChild(clearBtn);
+    box.appendChild(head);
+    if (!state.history.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'color:var(--muted);padding:12px;font-size:13px';
+      empty.textContent = 'No history yet.';
+      box.appendChild(empty);
+    }
+    state.history.slice(0, 80).forEach((h) => {
+      const row = document.createElement('div');
+      row.dataset.histRow = '1';
+      row.style.cssText = 'padding:8px;border-radius:6px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center';
+      const fav = document.createElement('img');
+      fav.src = faviconFor(h.url);
+      fav.width = 14; fav.height = 14;
+      fav.style.borderRadius = '2px';
+      fav.onerror = () => { fav.style.display = 'none'; };
+      const text = document.createElement('span');
+      text.style.flex = '1';
+      text.style.overflow = 'hidden';
+      text.style.textOverflow = 'ellipsis';
+      text.style.whiteSpace = 'nowrap';
+      text.textContent = (h.title || h.url) + ' — ' + h.url;
+      row.append(fav, text);
+      row.addEventListener('click', () => navigateTab(t, h.url));
+      row.addEventListener('mouseenter', () => { row.style.background = 'var(--hover-color)'; });
+      row.addEventListener('mouseleave', () => { row.style.background = ''; });
+      row.addEventListener('contextmenu', (ev) => openHistoryContext(ev, h));
+      box.appendChild(row);
+    });
+    page.appendChild(box);
+  }
+
+  /* ── Clock ── */
+  function tickClock() {
+    const el = document.getElementById('shelf-clock');
+    const d = new Date();
+    el.innerHTML = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) +
+      '<br>' + d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  /* ── Export / import ── */
+  async function exportData() {
+    await saveAll();
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings: state.settings,
+      bookmarks: state.bookmarks,
+      history: state.history,
+      apps: state.apps,
+      tabs: state.tabs.map((t) => ({
+        url: t.url, title: t.title, customTitle: t.customTitle,
+        favicon: t.favicon, customFavicon: t.customFavicon,
+        cloaked: t.cloaked, allow: t.allow, allowFullscreen: t.allowFullscreen,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'n3xn-backup-' + Date.now() + '.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Backup exported');
+  }
+
+  async function importData(file) {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (data.settings) Object.assign(state.settings, data.settings);
+    if (Array.isArray(data.bookmarks)) state.bookmarks = data.bookmarks;
+    if (Array.isArray(data.history)) state.history = data.history;
+    if (Array.isArray(data.apps)) state.apps = data.apps;
+    applyTheme(state.settings.theme);
+    renderBookmarksBar();
+    renderShelf();
+    scheduleSave();
+    toast('Backup imported');
+  }
+
+  async function clearAllData() {
+    if (!confirm('Clear ALL n3xn data (tabs, bookmarks, history, apps, settings)?')) return;
+    for (const s of STORES) await idbClear(s);
+    state.tabs.forEach((t) => { if (t._wrap) t._wrap.remove(); });
+    state.tabs = [];
+    state.bookmarks = [];
+    state.history = [];
+    state.apps = BUILTIN_APPS.map((a) => ({ ...a }));
+    state.settings = {
+      theme: '',
+      searchEngine: 'https://duckduckgo.com/?q=%s',
+      homepage: '',
+      showBookmarksBar: false,
+      cloakNewTabs: false,
+      hideUrlsPermanently: false,
+      defaultAllow: DEFAULT_ALLOW,
+      allowFullscreen: true,
+    };
+    applyTheme('');
+    const t = createTab({ url: 'about:home' });
+    activateTab(t.id);
+    renderShelf();
+    renderBookmarksBar();
+    toast('All data cleared');
+  }
+
+  /* ── Wire UI ── */
+  function wire() {
+    document.getElementById('desktop').addEventListener('dblclick', () => {
+      openApp(state.apps.find((a) => a.id === 'app-browser') || { id: 'app-browser', kind: 'browser', name: 'Browser', icon: '🌐' });
+    });
+    document.getElementById('desktop').addEventListener('contextmenu', (e) => {
+      showContextMenu(e, [
+        { label: 'Open Browser', fn: () => openApp(state.apps.find((a) => a.id === 'app-browser') || { id: 'app-browser', kind: 'browser' }) },
+        { label: 'Open launcher', fn: openLauncher },
+        { label: 'Settings', fn: openSettings },
+        { sep: true },
+        { label: 'Change wallpaper…', fn: openSettings },
+      ]);
+    });
+    document.getElementById('btn-launcher').addEventListener('click', () => {
+      if (document.getElementById('launcher').classList.contains('open')) closeLauncher();
+      else openLauncher();
+    });
+    document.getElementById('btn-launcher').addEventListener('contextmenu', (e) => {
+      showContextMenu(e, [
+        { label: 'Open launcher', fn: openLauncher },
+        { label: 'Install app…', fn: () => openInstallApp() },
+        { label: 'Settings', fn: openSettings },
+      ]);
+    });
+    document.getElementById('btn-settings').addEventListener('click', openSettings);
+    document.getElementById('btn-settings').addEventListener('contextmenu', (e) => {
+      showContextMenu(e, [
+        { label: 'Open settings', fn: openSettings },
+        { label: 'Full max tab cloaker embed (OS)', fn: () => openMaxTabCloaker(location.href) },
+        { label: 'Open OS in AB-cloaked window', fn: openOsInCloakedTab },
+        { label: 'Export backup', fn: exportData },
+        { label: 'Toggle bookmarks bar', fn: () => {
+          state.settings.showBookmarksBar = !state.settings.showBookmarksBar;
+          renderBookmarksBar(); scheduleSave();
+        }},
+      ]);
+    });
+    document.getElementById('launcher').addEventListener('click', (e) => {
+      if (e.target.id === 'launcher') closeLauncher();
+    });
+    document.getElementById('launcher-search').addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      const grid = document.getElementById('launcher-grid');
+      grid.innerHTML = '';
+      state.apps.filter((a) => a.name.toLowerCase().includes(q) || (a.url || '').toLowerCase().includes(q))
+        .forEach((app) => grid.appendChild(makeAppTile(app, () => openApp(app))));
+    });
+
+    document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeModals));
+    document.querySelectorAll('.modal-backdrop').forEach((m) => {
+      m.addEventListener('click', (e) => { if (e.target === m) closeModals(); });
+    });
+
+    document.getElementById('edit-save').addEventListener('click', () => {
+      const tab = getTab(state.editingTabId);
+      if (!tab) return;
+      const title = document.getElementById('edit-title').value.trim();
+      const fav = document.getElementById('edit-favicon').value.trim();
+      const url = document.getElementById('edit-url').value.trim();
+      const allow = document.getElementById('edit-allow').value.trim();
+      const allowfs = document.getElementById('edit-allowfs').checked;
+      tab.customTitle = title || null;
+      tab.customFavicon = fav || null;
+      tab.allow = allow || state.settings.defaultAllow;
+      tab.allowFullscreen = allowfs;
+      if (url && url !== tab.url) navigateTab(tab, url);
+      else {
+        if (tab._iframe) {
+          tab._iframe.setAttribute('allow', tab.allow);
+          if (allowfs) tab._iframe.setAttribute('allowfullscreen', '');
+          else tab._iframe.removeAttribute('allowfullscreen');
+        }
+        renderTabstrip();
+        updateOmnibox();
+        scheduleSave();
+      }
+      closeModals();
+      toast('Tab updated');
+    });
+
+    document.getElementById('inst-save').addEventListener('click', () => {
+      const name = document.getElementById('inst-name').value.trim() || 'App';
+      const url = document.getElementById('inst-url').value.trim();
+      if (!url) { toast('URL required'); return; }
+      const icon = document.getElementById('inst-icon').value.trim() || '📦';
+      const app = {
+        id: uid('app'),
+        name,
+        url: normalizeUrl(url),
+        icon,
+        cloak: document.getElementById('inst-cloak').checked,
+        shelf: document.getElementById('inst-shelf').checked,
+      };
+      state.apps.push(app);
+      renderShelf();
+      scheduleSave();
+      closeModals();
+      openApp(app);
+      toast('App installed: ' + name);
+    });
+
+    // Settings live bind on Done
+    document.querySelector('#modal-settings .btn.primary').addEventListener('click', () => {
+      state.settings.searchEngine = document.getElementById('set-search').value;
+      state.settings.homepage = document.getElementById('set-homepage').value.trim();
+      state.settings.showBookmarksBar = document.getElementById('set-bmbar').checked;
+      state.settings.cloakNewTabs = document.getElementById('set-cloak-default').checked;
+      var invEl = document.getElementById('set-invisible-default');
+      if (invEl) state.settings.invisibleNewTabs = invEl.checked;
+      var abEl = document.getElementById('set-anti-blocksi');
+      if (abEl) state.settings.antiBlocksi = abEl.checked;
+      var ctEl = document.getElementById('set-cloak-title');
+      if (ctEl) state.settings.cloakTitle = ctEl.value.trim() || DEFAULT_CLOAK_TITLE;
+      var cfEl = document.getElementById('set-cloak-favicon');
+      if (cfEl) state.settings.cloakFavicon = cfEl.value.trim() || DEFAULT_CLOAK_FAVICON;
+      var bsEl = document.getElementById('set-blocksi-src');
+      if (bsEl) state.settings.blocksiFakeSrc = bsEl.value.trim() || BLOCKSI_FAKE_SRC;
+      state.settings.hideUrlsPermanently = document.getElementById('set-hide-urls').checked;
+      state.settings.defaultAllow = document.getElementById('set-allow').value.trim() || DEFAULT_ALLOW;
+      state.settings.allowFullscreen = document.getElementById('set-allowfs').checked;
+      state.settings.glass = document.getElementById('set-glass').checked;
+      state.settings.promptFullscreen = document.getElementById('set-prompt-fs').checked;
+      state.settings.injectDevtoolsIntoFrames = document.getElementById('set-inject-dt').checked;
+      state.settings.desktopBg = document.getElementById('set-desktop-bg').value.trim();
+      state.settings.desktopFit = document.getElementById('set-desktop-fit').value;
+      state.settings.desktopPos = document.getElementById('set-desktop-pos').value;
+      state.settings.desktopBrightness = parseFloat(document.getElementById('set-desktop-brightness').value);
+      state.settings.desktopBlur = parseFloat(document.getElementById('set-desktop-blur').value);
+      state.settings.desktopDim = parseFloat(document.getElementById('set-desktop-dim').value);
+      state.settings.glassBlur = parseFloat(document.getElementById('set-glass-blur').value);
+      state.settings.glassOpacity = parseFloat(document.getElementById('set-glass-opacity').value);
+      applyDesktopBackground();
+      applyGlass();
+      renderBookmarksBar();
+      scheduleSave();
+    });
+
+    // Live preview ranges in settings
+    [
+      ['set-desktop-brightness', 'lbl-db'],
+      ['set-desktop-blur', 'lbl-dbl'],
+      ['set-desktop-dim', 'lbl-dd'],
+      ['set-glass-blur', 'lbl-gb'],
+      ['set-glass-opacity', 'lbl-go'],
+    ].forEach(([id, lbl]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        document.getElementById(lbl).textContent = el.value;
+        if (id.startsWith('set-desktop')) {
+          state.settings.desktopBrightness = parseFloat(document.getElementById('set-desktop-brightness').value);
+          state.settings.desktopBlur = parseFloat(document.getElementById('set-desktop-blur').value);
+          state.settings.desktopDim = parseFloat(document.getElementById('set-desktop-dim').value);
+          applyDesktopBackground();
+        } else {
+          state.settings.glassBlur = parseFloat(document.getElementById('set-glass-blur').value);
+          state.settings.glassOpacity = parseFloat(document.getElementById('set-glass-opacity').value);
+          applyGlass();
+        }
+      });
+    });
+    document.getElementById('set-desktop-bg').addEventListener('change', () => {
+      state.settings.desktopBg = document.getElementById('set-desktop-bg').value.trim();
+      applyDesktopBackground();
+    });
+    document.getElementById('set-glass').addEventListener('change', (e) => {
+      state.settings.glass = e.target.checked;
+      applyGlass();
+    });
+
+    document.getElementById('btn-export').addEventListener('click', exportData);
+    document.getElementById('btn-import').addEventListener('click', () => document.getElementById('import-file').click());
+    document.getElementById('import-file').addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) importData(f).catch((err) => toast('Import failed: ' + err.message));
+      e.target.value = '';
+    });
+    document.getElementById('btn-clear-data').addEventListener('click', clearAllData);
+
+    document.addEventListener('click', hideCtx);
+    document.getElementById('gen-edit-save').addEventListener('click', () => {
+      if (typeof _genEditSave === 'function') _genEditSave();
+    });
+
+    // Global OS chrome context menus — skip iframes & native inputs when intentional
+    document.addEventListener('contextmenu', (e) => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+      // Never hijack inside iframe documents (events from iframe don't bubble here anyway)
+      if (t.tagName === 'IFRAME') return;
+      // Already handled by element-specific handlers (they stopPropagation)
+      if (e.defaultPrevented) return;
+
+      if (t.closest('.bw-tabstrip')) {
+        if (!t.closest('.tab')) openTabstripEmptyContext(e);
+        return;
+      }
+      if (t.closest('.bw-omni-wrap') || t.classList.contains('bw-omni')) {
+        openOmniboxContext(e);
+        return;
+      }
+      if (t.closest('.bw-toolbar')) {
+        showContextMenu(e, [
+          { label: 'New tab', fn: () => createTab() },
+          { label: 'Bookmark page', fn: () => toggleBookmark() },
+          { sep: true },
+          { label: 'Settings', fn: openSettings },
+        ]);
+        return;
+      }
+      if (t.closest('#shelf') || t.closest('#shelf-clock')) {
+        if (!t.closest('.shelf-btn')) openShelfChromeContext(e);
+        return;
+      }
+      if (t.closest('#bookmarks-bar') && t === document.getElementById('bookmarks-bar')) {
+        return; // handled on bar itself
+      }
+      if (t.closest('#launcher')) {
+        showContextMenu(e, [
+          { label: 'Close launcher', fn: closeLauncher },
+          { label: 'Install app…', fn: () => { closeLauncher(); openInstallApp(); } },
+        ]);
+        return;
+      }
+      // App window titlebars
+      if (t.closest('.win-titlebar')) {
+        const winEl = t.closest('.app-window');
+        const wid = winEl && winEl.dataset.wid;
+        const win = state.windows.find((w) => w.id === wid);
+        if (win) {
+          showContextMenu(e, [
+            { label: win.maximized ? 'Restore' : 'Maximize', fn: () => winEl.querySelector('.win-max').click() },
+            { label: 'Minimize', fn: () => winEl.querySelector('.win-min').click() },
+            { sep: true },
+            { label: 'Copy URL', fn: () => navigator.clipboard.writeText(win.url).then(() => toast('Copied')).catch(() => {}) },
+            { label: 'Open in tab', fn: () => { const tab = createTab({ url: win.url }); activateTab(tab.id); } },
+            { sep: true },
+            { label: 'Close window', danger: true, fn: () => winEl.querySelector('.win-close').click() },
+          ]);
+        }
+        return;
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key === 't') {
+        e.preventDefault();
+        const t = createTab();
+        activateTab(t.id);
+      }
+      if (e.ctrlKey && e.key === 'w') {
+        e.preventDefault();
+        if (state.activeTabId) closeTab(state.activeTabId);
+      }
+      if (e.ctrlKey && e.key === 'l') {
+        e.preventDefault();
+        const win = getFocusedBrowser();
+        const omni = win && win._el && win._el.querySelector('.bw-omni');
+        if (omni) { omni.focus(); omni.select(); }
+        else openApp(state.apps.find((a) => a.id === 'app-browser') || { id: 'app-browser', kind: 'browser' });
+      }
+      if (e.ctrlKey && e.key === 'n') {
+        e.preventDefault();
+        openApp({ id: 'app-browser', kind: 'browser', name: 'Browser', icon: '🌐', forceNew: true });
+      }
+      if (e.key === 'Escape') {
+        closeLauncher();
+        closeModals();
+        hideCtx();
+      }
+    });
+  }
+
+  /* ── Inject n3xn DevTools (same as kbsigmaboy67AtSchool/git) ── */
+  function installConsoleCaptureOn(win) {
+    if (!win || win.__n3xnConsoleCapture) return;
+    win.__n3xnConsoleCapture = true;
+    win.__n3xnLogs = win.__n3xnLogs || [];
+    // share host log buffer when possible
+    try {
+      if (win !== window && window.__n3xnLogs) {
+        win.__n3xnLogs = window.__n3xnLogs;
+      }
+    } catch (e) {}
+    var levels = ['log', 'info', 'warn', 'error', 'debug'];
+    var orig = {};
+    levels.forEach(function (lv) {
+      var prev = win.console && win.console[lv];
+      orig[lv] = typeof prev === 'function' ? prev.bind(win.console) : function () {};
+      win.console[lv] = function () {
+        try {
+          var args = Array.prototype.slice.call(arguments);
+          var msg = args.map(function (a) {
+            try {
+              if (typeof a === 'string') return a;
+              return JSON.stringify(a);
+            } catch (e2) { return String(a); }
+          }).join(' ');
+          var row = { t: Date.now(), kind: 'console', level: lv, msg: msg };
+          win.__n3xnLogs.push(row);
+          if (win.__n3xnLogs.length > 800) win.__n3xnLogs.shift();
+          try {
+            if (window.__n3xnLogs && window.__n3xnLogs !== win.__n3xnLogs) {
+              window.__n3xnLogs.push(row);
+              if (window.__n3xnLogs.length > 800) window.__n3xnLogs.shift();
+            }
+          } catch (e3) {}
+          try {
+            if (typeof window.__n3xnOnLog === 'function') window.__n3xnOnLog(row);
+          } catch (e4) {}
+        } catch (e5) {}
+        try { return orig[lv].apply(win.console, arguments); } catch (e6) {}
+      };
+    });
+    win.addEventListener('error', function (ev) {
+      try {
+        var row = {
+          t: Date.now(), kind: 'error', level: 'error',
+          msg: (ev && (ev.message || (ev.error && ev.error.message))) || 'error'
+        };
+        win.__n3xnLogs.push(row);
+        if (window.__n3xnLogs && window.__n3xnLogs !== win.__n3xnLogs) window.__n3xnLogs.push(row);
+      } catch (e) {}
+    });
+    win.addEventListener('unhandledrejection', function (ev) {
+      try {
+        var row = {
+          t: Date.now(), kind: 'error', level: 'error',
+          msg: 'unhandledrejection: ' + String(ev && ev.reason)
+        };
+        win.__n3xnLogs.push(row);
+        if (window.__n3xnLogs && window.__n3xnLogs !== win.__n3xnLogs) window.__n3xnLogs.push(row);
+      } catch (e) {}
+    });
+  }
+
+  function ensureDevtoolsFallbackButton(doc, win) {
+    doc = doc || document;
+    win = win || window;
+    if (doc.getElementById('n3xn-dt-fab')) return;
+    var btn = doc.createElement('button');
+    btn.id = 'n3xn-dt-fab';
+    btn.type = 'button';
+    btn.title = 'n3xn Logs';
+    btn.textContent = 'DT';
+    btn.setAttribute('aria-label', 'n3xn Logs');
+    btn.style.cssText = [
+      'position:fixed', 'right:14px', 'bottom:14px', 'z-index:2147483000',
+      'width:44px', 'height:44px', 'border-radius:50%', 'border:1px solid #3c4043',
+      'background:#1e1e24', 'color:#8ab4f8', 'font:700 12px/1 system-ui,sans-serif',
+      'cursor:pointer', 'box-shadow:0 6px 20px rgba(0,0,0,.45)', 'opacity:0.92'
+    ].join(';');
+    btn.onmouseenter = function () { btn.style.opacity = '1'; };
+    btn.onmouseleave = function () { btn.style.opacity = '0.92'; };
+    btn.onclick = function (e) {
+      try { e.preventDefault(); e.stopPropagation(); } catch (err) {}
+      try {
+        if (win.openN3xnLogWindow) win.openN3xnLogWindow();
+        else if (window.openN3xnLogWindow) window.openN3xnLogWindow();
+        else openN3xnLogWindow();
+      } catch (err2) {
+        try { openLogsApp(); } catch (err3) {}
+      }
+    };
+    (doc.body || doc.documentElement).appendChild(btn);
+  }
+
+  function logsPanelHtml(logs) {
+    var rows = (logs || []).slice().reverse();
+    var body = rows.map(function (r) {
+      var col = r.level === 'error' ? '#f28b82' : (r.level === 'warn' ? '#fdd663' : '#81c995');
+      var t = new Date(r.t || Date.now()).toLocaleTimeString();
+      var msg = String(r.msg || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return '<div style="padding:4px 0;border-bottom:1px solid #222;color:' + col + '">' +
+        '<span style="color:#9aa0a6">[' + t + ']</span> ' +
+        '<span style="opacity:.75">' + (r.level || r.kind || 'log') + '</span> ' + msg + '</div>';
+    }).join('');
+    if (!body) body = '<div style="color:#9aa0a6">(no logs yet — console output will appear here)</div>';
+    return [
+      '<!DOCTYPE html><html><head><meta charset="utf-8"><title>n3xn Logs</title>',
+      '<style>html,body{margin:0;height:100%;background:#0d0d0d;color:#e8e8e8;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace}',
+      '#bar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:#16161a;border-bottom:1px solid #2a2a30;position:sticky;top:0}',
+      'button{padding:6px 10px;border-radius:8px;border:1px solid #3c4043;background:#1e1e24;color:#e8e8e8;cursor:pointer;font:12px system-ui}',
+      'button:hover{background:#2a2a30}#out{padding:12px;white-space:pre-wrap;word-break:break-word}</style></head><body>',
+      '<div id="bar"><strong style="margin-right:auto">n3xn Logs</strong>',
+      '<button id="ref">Refresh</button><button id="clr">Clear</button><button id="cpy">Copy</button></div>',
+      '<div id="out">' + body + '</div>',
+      '<script>(function(){',
+      'function paint(){var logs=(window.opener&&window.opener.__n3xnLogs)||window.__n3xnLogs||[];',
+      'var rows=logs.slice().reverse();var h="";',
+      'for(var i=0;i<rows.length;i++){var r=rows[i];var col=r.level==="error"?"#f28b82":(r.level==="warn"?"#fdd663":"#81c995");',
+      'var t=new Date(r.t||Date.now()).toLocaleTimeString();',
+      'var msg=String(r.msg||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");',
+      'h+="<div style=\\"padding:4px 0;border-bottom:1px solid #222;color:"+col+"\\">"',
+      '+"<span style=\\"color:#9aa0a6\\">["+t+"]</span> <span style=\\"opacity:.75\\">"+(r.level||r.kind||"log")+"</span> "+msg+"</div>";}',
+      'if(!h)h="<div style=\\"color:#9aa0a6\\">(no logs yet)</div>";document.getElementById("out").innerHTML=h;}',
+      'document.getElementById("ref").onclick=paint;',
+      'document.getElementById("clr").onclick=function(){try{if(window.opener)window.opener.__n3xnLogs=[];window.__n3xnLogs=[];}catch(e){}paint();};',
+      'document.getElementById("cpy").onclick=function(){var t=document.getElementById("out").innerText;navigator.clipboard.writeText(t);};',
+      'setInterval(paint,1500);',
+      '})();<\/script></body></html>'
+    ].join('');
+  }
+
+  function openN3xnLogWindow() {
+    var html = logsPanelHtml(window.__n3xnLogs || []);
+    var blob = new Blob([html], { type: 'text/html' });
+    var url = URL.createObjectURL(blob);
+    var w = window.open(url, 'n3xn_logs', 'width=720,height=520');
+    if (!w) {
+      toast('Popup blocked — opening Logs app instead');
+      openLogsApp();
+      return;
+    }
+    try { w.__n3xnLogs = window.__n3xnLogs; } catch (e) {}
+  }
+
+  function openLogsApp() {
+    // In-OS window with live log view (same style)
+    openAppWindow({
+      id: 'app-logs',
+      name: 'Logs',
+      url: 'about:logs',
+      icon: '📋',
+      kind: 'app',
+      system: true
+    });
+  }
+
+  function buildLogsPage() {
+    var page = document.createElement('div');
+    page.className = 'home-page';
+    page.style.cssText = 'padding:0;display:flex;flex-direction:column;height:100%;background:#0d0d0d;color:#e8e8e8;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace';
+    var bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;gap:8px;align-items:center;padding:10px 12px;background:#16161a;border-bottom:1px solid #2a2a30;flex-shrink:0';
+    bar.innerHTML = '<strong style="margin-right:auto">n3xn Logs</strong>';
+    var btnR = document.createElement('button');
+    btnR.className = 'btn';
+    btnR.textContent = 'Refresh';
+    var btnC = document.createElement('button');
+    btnC.className = 'btn';
+    btnC.textContent = 'Clear';
+    var btnP = document.createElement('button');
+    btnP.className = 'btn';
+    btnP.textContent = 'Pop out';
+    bar.appendChild(btnR);
+    bar.appendChild(btnC);
+    bar.appendChild(btnP);
+    var out = document.createElement('div');
+    out.style.cssText = 'padding:12px;overflow:auto;flex:1;white-space:pre-wrap;word-break:break-word';
+    function paint() {
+      var logs = window.__n3xnLogs || [];
+      var rows = logs.slice().reverse();
+      out.innerHTML = '';
+      if (!rows.length) {
+        out.innerHTML = '<div style="color:#9aa0a6">(no logs yet — console output will appear here)</div>';
+        return;
+      }
+      rows.forEach(function (r) {
+        var col = r.level === 'error' ? '#f28b82' : (r.level === 'warn' ? '#fdd663' : '#81c995');
+        var d = document.createElement('div');
+        d.style.cssText = 'padding:4px 0;border-bottom:1px solid #222;color:' + col;
+        var t = new Date(r.t || Date.now()).toLocaleTimeString();
+        d.textContent = '[' + t + '] ' + (r.level || r.kind || 'log') + ' ' + (r.msg || '');
+        out.appendChild(d);
+      });
+    }
+    btnR.onclick = paint;
+    btnC.onclick = function () { window.__n3xnLogs = []; paint(); };
+    btnP.onclick = function () { openN3xnLogWindow(); };
+    page.appendChild(bar);
+    page.appendChild(out);
+    paint();
+    page._logsTimer = setInterval(paint, 1200);
+    return page;
+  }
+
+  function injectDevTools() {
+    installConsoleCaptureOn(window);
+    // Try CDN DevTools; always ensure fallback FAB
+    try {
+      var css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.css';
+      document.head.appendChild(css);
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.js';
+      s.async = true;
+      var cdnOk = false;
+      s.onload = function () {
+        cdnOk = true;
+        window.__n3xnDtUiReady = true;
+      };
+      s.onerror = function () {
+        console.warn('n3xn DevTools CDN failed — using Logs button');
+        ensureDevtoolsFallbackButton(document, window);
+      };
+      document.head.appendChild(s);
+      setTimeout(function () {
+        if (!window.__n3xnDtUiReady) ensureDevtoolsFallbackButton(document, window);
+      }, 2500);
+    } catch (e) {
+      ensureDevtoolsFallbackButton(document, window);
+    }
+    // Expose helpers
+    window.openN3xnLogWindow = openN3xnLogWindow;
+    window.openLogsApp = openLogsApp;
+  }
+
+  /* ── Boot ── */
+  async function boot() {
+    try {
+      db = await openDB();
+      await loadAll();
+    } catch (e) {
+      console.error('n3xn IDB', e);
+    }
+    applyTheme(state.settings.theme);
+    applyDesktopBackground();
+    applyGlass();
+    wire();
+    renderShelf();
+    renderBookmarksBar();
+    tickClock();
+    setInterval(tickClock, 10000);
+
+    // ChromeOS model: start on desktop; Browser is an app (auto-open once)
+    state.tabs.forEach((t) => {
+      t._iframe = null;
+      t._wrap = null;
+      t._dtInjected = false;
+      if (t.brightness == null) t.brightness = 1;
+      if (t.contrast == null) t.contrast = 1;
+      if (t.saturate == null) t.saturate = 1;
+      t.historyStack = t.historyStack || [t.url];
+      t.historyIndex = t.historyIndex != null ? t.historyIndex : 0;
+    });
+    await loadPreinstalled();
+    renderShelf();
+    // Open Browser app like Chrome on ChromeOS login
+    openApp(state.apps.find((a) => a.id === 'app-browser') || { id: 'app-browser', kind: 'browser', name: 'Browser', icon: '🌐' });
+    injectDevTools();
+    startAntiBlocksi();
+
+    requestAnimationFrame(() => {
+      document.getElementById('boot').classList.add('done');
+      setTimeout(() => {
+        document.getElementById('boot').remove();
+        setTimeout(showFullscreenPrompt, 400);
+      }, 500);
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

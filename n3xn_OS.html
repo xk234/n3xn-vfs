@@ -1826,7 +1826,9 @@ html.glass-on .browser-chrome .bw-bookmarks {
         const actual = pageWin.location.href;
         if (actual && /^https?:/i.test(actual)) {
           const parsed = new URL(actual);
-          if (parsed.origin !== location.origin) tab.url = parsed.href;
+          const isProxyRoute = parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);
+          const isVfsBridge = parsed.origin === location.origin && parsed.pathname.startsWith('/__n3xn__/vfs/');
+          if (!isProxyRoute && !isVfsBridge) tab.url = parsed.href;
         }
       } catch (_) {}
       const title = String(pageDoc?.title || doc.title || '').trim();

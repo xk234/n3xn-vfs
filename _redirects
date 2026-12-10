@@ -1,16 +1,7 @@
-# Dexx shell alias. /dexx/ serves the shared /scramjet/ browser UI without changing the visible URL.
-# Encoded targets at /dexx/<target> or /scramjet/<target> are handled by the root service worker.
-# Legacy /dexx/proxy/* and /scramjet/proxy/* routes remain supported.
+# Dexx UI and engine files are real static files under /dexx/.
+# /scramjet/ is reserved by the root service worker for proxy routes only.
 /dexx  /dexx/  301
-/dexx/  /scramjet/  200
-/dexx/index.html  /scramjet/index.html  200
-/dexx/app.css  /scramjet/app.css  200
-/dexx/app.js  /scramjet/app.js  200
-/dexx/api.js  /scramjet/api.js  200
-/dexx/settings  /scramjet/settings.html  200
-/dexx/settings.html  /scramjet/settings.html  200
-/dexx/settings-page.js  /scramjet/settings-page.js  200
-/dexx/modules/*  /scramjet/modules/:splat  200
+/dexx/settings  /dexx/settings.html  200
 
 # Same-origin proxy for release assets (status 200 = reverse proxy on CF Pages)
 /github-assets/:tag/:file  https://github.com/kbsigmaboy67AtSchool/minecraft/releases/download/:tag/:file  200

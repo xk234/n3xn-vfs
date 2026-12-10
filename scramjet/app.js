@@ -240,7 +240,9 @@ function syncTabMetadata(tab) {
     if (actualUrl && /^https?:/i.test(actualUrl)) {
       try {
         const parsed = new URL(actualUrl);
-        if (parsed.origin !== location.origin && parsed.href !== tab.url) {
+        const isProxyRoute = parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);
+        const isVfsBridge = parsed.origin === location.origin && parsed.pathname.startsWith("/__n3xn__/vfs/");
+        if (!isProxyRoute && !isVfsBridge && parsed.href !== tab.url) {
           tab.url = parsed.href;
           changed = true;
         }

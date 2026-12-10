@@ -1,6 +1,6 @@
-# n3xn Scramjet backend
+# n3xn Dexx Proxy backend
 
-The Scramjet runtime lives under `/scramjet/`. The single root n3xn service worker owns the origin-wide fetch scope; **do not register `/scramjet/sw.js` as a second worker**. Proxy routes are isolated under `/scramjet/proxy/`, while the browser shell and runtime assets stay at `/scramjet/`.
+The Dexx Proxy runtime lives under `/scramjet/` and uses a pinned rewriting core internally. The single root n3xn service worker owns the origin-wide fetch scope; **do not register `/scramjet/sw.js` as a second worker**. Proxy routes are isolated under `/scramjet/proxy/`, while the browser shell and runtime assets stay at `/scramjet/`.
 
 ## Runtime layout
 
@@ -18,7 +18,7 @@ Open `/scramjet/`. The browser waits for the root service worker's Scramjet boot
 
 ## App API
 
-The module `/js/offline-proxy.js` exposes `window.n3xn.scramjet` and `window.n3xnOfflineProxy`:
+The module `/js/offline-proxy.js` exposes `window.n3xn.proxy` and `window.n3xnOfflineProxy`:
 
 - Import the public facade from `./api.js` (or `../scramjet/api.js` from an n3xn app).
 - `initialize({ wisp })`
@@ -34,7 +34,9 @@ The module `/js/offline-proxy.js` exposes `window.n3xn.scramjet` and `window.n3x
 Example:
 
 ```js
-import * as sj from "/scramjet/api.js";
+import * as proxy from "/scramjet/api.js";
+
+const dexx = window["$n3xn-proxy"];
 await sj.initialize();
 const frame = await sj.createFrame(document.querySelector("#app"), "https://example.com");
 sj.injectScript(frame, "window.myAppHook = true;", { id: "my-app-hook" });
@@ -52,11 +54,11 @@ Example: `vfs:///Workspaces/demo/index.html`.
 
 ## Service-worker ownership
 
-The root worker uses `/scramjet/proxy/` as Scramjet's encoded request prefix. Static backend assets at `/scramjet/*` are ordinary same-origin files. This avoids a nested worker scope conflict and preserves n3xn's existing VFS, WorkSpaces, Monaco, Eruda, and offline caches.
+The root worker uses `/scramjet/proxy/` as Dexx Proxy's encoded request prefix. Static backend assets at `/scramjet/*` are ordinary same-origin files. This avoids a nested worker scope conflict and preserves n3xn's existing VFS, WorkSpaces, Monaco, Eruda, and offline caches.
 
 ## Notes
 
-- The Scramjet and Bare-Mux assets are the exact uploaded PenguinProxy build; do not silently replace them with a different version.
+- The pinned rewriting and Bare-Mux assets are the exact uploaded PenguinProxy build; do not silently replace them with a different version.
 - A successful Bare-Mux setup only confirms local transport configuration. The remote Wisp must still accept WebSocket connections.
 - Eruda is n3xn's local bundle and is initialized by the browser shell.
 - This is the first integrated browser/backend layer. Additional browser features (downloads UI, bookmarks/history manager, permissions, app packaging, richer injection lifecycle) can build on this API.
@@ -65,7 +67,14 @@ The root worker uses `/scramjet/proxy/` as Scramjet's encoded request prefix. St
 ## URL compatibility and route shuffling
 
 - `file:///Workspaces/project/index.html` is accepted as an alias for the n3xn VFS virtual origin. It does **not** grant access to arbitrary files on the Chromebook; keep the signed-in VFS host open.
-- Scramjet proxy paths can be shuffled with the browser setting. The codec is reversible and is decoded by the root service worker before Scramjet routing. It is cosmetic URL obfuscation, not encryption or access control.
+- Dexx Proxy paths can be shuffled with the browser setting. The codec is reversible and is decoded by the rewriting engine during its native URL pipeline. It is cosmetic URL obfuscation, not encryption or access control.
 - The route codec leaves ordinary Scramjet requests unchanged when the setting is disabled and continues to decode already-shuffled routes.
 
 The root service worker records the currently active Wisp endpoint and passes it into request failover, so a failed relay can be excluded explicitly rather than relying on an implicit page-side value.
+
+
+## Dexx Proxy integration notes
+
+- The WASM shim route is handled by the proxy worker so the browser receives the expected JavaScript bootstrap (`self.WASM`) rather than raw `application/wasm` in a script tag.
+- Rewriter helper globals use the `$n3xnProxy` namespace. The engine's private worker protocol and IndexedDB storage remain internal.
+- The browser shell exposes the public API as `window.n3xn.proxy` and `window["$n3xn-proxy"]`.

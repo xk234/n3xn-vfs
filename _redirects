@@ -1,3 +1,7 @@
+# Dexx Proxy alias; canonical assets remain under /scramjet/
+/dexx  /scramjet/  301
+/dexx/*  /scramjet/:splat  200
+
 # Same-origin proxy for release assets (status 200 = reverse proxy on CF Pages)
 # Request: /github-assets/MINECRAFT/file.html → GitHub release download
 /github-assets/:tag/:file  https://github.com/kbsigmaboy67AtSchool/minecraft/releases/download/:tag/:file  200

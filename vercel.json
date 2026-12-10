@@ -153,6 +153,10 @@
     {
       "source": "/github-assets/:tag/:file",
       "destination": "https://github.com/kbsigmaboy67AtSchool/minecraft/releases/download/:tag/:file"
+    },
+    {
+      "source": "/dexx/settings",
+      "destination": "/scramjet/settings.html"
     }
   ]
 }

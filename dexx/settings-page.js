@@ -175,13 +175,10 @@ async function boot() {
   };
   const settings = createSettingsController(proxy, status);
   settings.init();
-  const saved = readSavedWisp();
-  try {
-    await proxy.initialize(saved ? { wisp: saved } : {});
-    status("Dexx transport initialized · " + (proxy.getStatus().wisp || "automatic Wisp selection"), "ready");
-  } catch (error) {
-    status("Transport initialization failed: " + (error.message || error) + " · settings can still be edited.", "failed");
-  }
+  // The settings page must remain usable even when the proxy backend or Wisp
+  // pool is temporarily unavailable. Initialize transport only when the user
+  // explicitly asks to test/apply a Wisp.
+  status("Settings loaded · transport will initialize when you test a Wisp.", "ready");
   await Promise.all([initUserScript(), initUpdateChecker()]);
 }
 boot().catch(error => {

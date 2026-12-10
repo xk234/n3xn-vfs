@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.77-beta — Dexx Proxy, per-tab Eruda bootstrap */
-const SHELL = "n3xn-shell-v4-0-78";
+const SHELL = "n3xn-shell-v4-0-79";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

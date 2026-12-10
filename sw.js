@@ -5,8 +5,8 @@ let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
-const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v4";
-const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v2";
+const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v5";
+const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v3";
 const ERUDA_PREFIX = "/eruda/";
 const ERUDA_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
@@ -1908,7 +1908,7 @@ async function monacoAssetProxy(req, url, rel) {
     return remote;
   } catch (error) {
     console.warn("[n3xn Monaco] Cache/network miss:", rel, error);
-    return new Response("Monaco 0.52.2 asset unavailable: " + rel, {
+    return new Response("Monaco " + MONACO_VERSION + " asset unavailable: " + rel, {
       status: 503,
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Monaco-Miss": "1" }
     });

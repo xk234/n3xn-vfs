@@ -1,5 +1,5 @@
 import * as proxy from "../js/offline-proxy.js";
-import { createSettingsController, readSavedWisp } from "./modules/settings.js";
+import { createSettingsController } from "./modules/settings.js";
 
 const $ = (id) => document.getElementById(id);
 const DB_NAME = "dexx.settings";

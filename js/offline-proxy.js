@@ -284,37 +284,35 @@ function timeout(promise, label, ms = 15000) {
 async function waitForServiceWorkerControl() {
   if (!("serviceWorker" in navigator)) throw new Error("Service workers are unavailable");
   const registration = await timeout(navigator.serviceWorker.ready, "n3xn service worker activation", 15000);
-  const previous = navigator.serviceWorker.controller;
-  try { await timeout(registration.update(), "n3xn service worker update check", 8000); } catch (_) {}
-  const updateWorker = registration.installing || registration.waiting;
-  if (registration.waiting) {
-    try { registration.waiting.postMessage("SKIP_WAITING"); } catch (_) {}
+  const currentController = navigator.serviceWorker.controller;
+
+  // Do not call registration.update() on every proxy startup. It can start a
+  // second install while the active worker is already serving this page,
+  // creating an avoidable activation race with Dexx/Bare-Mux initialization.
+  // If an update is already waiting, ask it to activate using a structured
+  // message: Dexx's bundled worker listener expects an object, not a string.
+  const waiting = registration.waiting;
+  if (waiting) {
+    try { waiting.postMessage({ type: "SKIP_WAITING" }); } catch (_) {}
+    try {
+      await timeout(new Promise((resolve) => {
+        const changed = () => {
+          if (waiting.state === "activated" || waiting.state === "redundant") {
+            waiting.removeEventListener("statechange", changed);
+            resolve();
+          }
+        };
+        waiting.addEventListener("statechange", changed);
+        changed();
+      }), "n3xn service worker update activation", 12000);
+    } catch (error) {
+      // An already-controlling worker is still usable. Do not take down Dexx
+      // just because a background update has not completed yet.
+      if (!currentController) throw error;
+      console.warn("[Dexx Proxy] Service worker update did not activate in time; continuing with the active controller.", error);
+    }
   }
-  if (updateWorker) {
-    const installing = updateWorker;
-    await timeout(new Promise((resolve) => {
-      const changed = () => {
-        if (installing.state === "activated" || installing.state === "redundant") {
-          installing.removeEventListener("statechange", changed);
-          resolve();
-        }
-      };
-      installing.addEventListener("statechange", changed);
-      changed();
-    }), "n3xn service worker update activation", 12000);
-  }
-  if (previous && navigator.serviceWorker.controller === previous && registration.active !== previous) {
-    await timeout(new Promise((resolve) => {
-      const changed = () => {
-        if (navigator.serviceWorker.controller && navigator.serviceWorker.controller !== previous) {
-          navigator.serviceWorker.removeEventListener("controllerchange", changed);
-          resolve();
-        }
-      };
-      navigator.serviceWorker.addEventListener("controllerchange", changed);
-      changed();
-    }), "n3xn updated service worker control", 12000);
-  }
+
   if (navigator.serviceWorker.controller) return navigator.serviceWorker.controller;
   await timeout(new Promise((resolve) => {
     const changed = () => {

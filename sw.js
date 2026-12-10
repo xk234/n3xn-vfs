@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.80-beta — dual Dexx routes, shared Eruda + pinned Monaco */
-const SHELL = "n3xn-shell-v4-0-80";
+/* n3xn VFS SW v4.0.81-beta — selectable direct Dexx/Scramjet routes */
+const SHELL = "n3xn-shell-v4-0-81";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -19,10 +19,11 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v6";
-const DEXX_PREFIX = new URL("./scramjet/proxy/", self.location.href).pathname;
-const DEXX_ROUTE_PREFIX = "/dexx/proxy/";
-const DEXX_PREFIXES = [DEXX_PREFIX, DEXX_ROUTE_PREFIX];
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v7";
+const DEXX_PREFIX = "/dexx/";
+const SCRAMJET_PREFIX = "/scramjet/";
+const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
+const DEXX_PREFIXES = [...DEXX_LEGACY_PREFIXES, DEXX_PREFIX, SCRAMJET_PREFIX];
 const DEXX_UI_ALIAS = "/dexx/";
 const DEXX_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const DEXX_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
@@ -167,6 +168,19 @@ function unshuffleRoutePayload(value) {
   if (n3xnCodecChecksum(bytes) !== match[3].toLowerCase()) throw new Error("Shuffled route integrity check failed");
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
+function isDexxProxyPath(url) {
+  if (!url || url.origin !== self.location.origin) return false;
+  const pathname = url.pathname;
+  if (DEXX_LEGACY_PREFIXES.some(prefix => pathname.startsWith(prefix))) return true;
+  const directPrefix = [DEXX_PREFIX, SCRAMJET_PREFIX].find(prefix => pathname.startsWith(prefix));
+  if (!directPrefix) return false;
+  const payload = pathname.slice(directPrefix.length);
+  // Direct route mode shares /scramjet/ with the browser shell. Only claim
+  // recognizable encoded target URLs; leave index.html, app.js, CSS, etc. alone.
+  return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~n[12]/i.test(payload) ||
+    /^(?:https?|wss?|file|vfs|n3xn)%3a/i.test(payload);
+}
+
 function dexxRouteEvent(event, worker) {
   const request = event.request;
   const url = new URL(request.url);
@@ -1478,7 +1492,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  if (url.origin === self.location.origin && DEXX_PREFIXES.some(prefix => url.pathname.startsWith(prefix))) {
+  if (url.origin === self.location.origin && isDexxProxyPath(url)) {
     event.respondWith(fetchDexxOffline(event));
     return;
   }

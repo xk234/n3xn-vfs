@@ -78,8 +78,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeAttr(initialTitle)}</title>
 <link id="n3xn-proxy-icon" rel="icon" href="${escapeAttr(fallbackIcon)}">
-<script src="${escapeAttr(shellAsset("/js/penguin-eruda.js"))}" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="${escapeAttr(shellOrigin + "/")}"${nonceAttr}></script>
-<script src="${escapeAttr(shellAsset("/js/eruda-controls.js"))}" data-n3xn-eruda-controls="1"${nonceAttr}></script>
+<!-- DevTools are loaded asynchronously by the shell controller after the page frame starts. -->
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 #n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}

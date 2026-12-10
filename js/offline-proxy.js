@@ -6,9 +6,9 @@
 export const DEFAULT_WISP = "wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/";
 const BARE_MUX_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.7/dist/index.mjs";
 const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs";
-const BASE = new URL("../dexx/", import.meta.url);
+const BASE = new URL("../scramjet/", import.meta.url);
 const PREFIX = new URL("proxy/", BASE).pathname;
-const WASM_URL = new URL("../dexx.wasm.wasm", BASE).href;
+const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
 const WASM_PATH = new URL("../dexx.wasm.wasm", BASE).pathname;
 const WISP_KEY = "n3xn_dexx_wisp";
 const URL_SHUFFLE_STORAGE_KEY = "n3xn_dexx_url_shuffle";
@@ -318,7 +318,7 @@ function loadProxyEngineBundle() {
   if (typeof window.$dexx_01 === "function") return Promise.resolve();
   return timeout(new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = new URL("dexx.all.js", BASE).href;
+    script.src = new URL("scramjet.all.js", BASE).href;
     script.async = true;
     script.onload = () => typeof window.$dexx_01 === "function"
       ? resolve()
@@ -373,8 +373,8 @@ export async function initialize({ wisp } = {}) {
         codec: { encode: dexxCodecEncode, decode: dexxCodecDecode },
         files: {
           wasm: WASM_PATH,
-          all: new URL("dexx.all.js", BASE).href,
-          sync: new URL("dexx.sync.js", BASE).href
+          all: new URL("scramjet.all.js", BASE).href,
+          sync: new URL("scramjet.sync.js", BASE).href
         },
         globals: {
           wrapfn: "$dexx_05", wrappropertybase: "$dexx_06",

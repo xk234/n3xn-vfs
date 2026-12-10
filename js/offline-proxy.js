@@ -11,14 +11,13 @@ const BASE = new URL("../dexx/", import.meta.url);
 // normalizes both prefixes only at the engine boundary.
 const UI_PREFIX = "/dexx/";
 const ROUTE_PREFIX_STORAGE_KEY = "n3xn_dexx_route_prefix";
+// Dexx's browser shell and generated proxy URLs always use /dexx/.
+// /scramjet/ remains accepted by the root SW only for legacy proxy URLs.
 function readRoutePrefix() {
-  try {
-    const saved = localStorage.getItem(ROUTE_PREFIX_STORAGE_KEY);
-    if (saved === "/dexx/" || saved === "/scramjet/") return saved;
-  } catch (_) {}
+  try { localStorage.removeItem(ROUTE_PREFIX_STORAGE_KEY); } catch (_) {}
   return UI_PREFIX;
 }
-let PREFIX = readRoutePrefix();
+let PREFIX = UI_PREFIX;
 const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
 const WASM_PATH = new URL("../scramjet.wasm.wasm", BASE).pathname;
 const WISP_KEY = "n3xn_dexx_wisp";
@@ -80,11 +79,11 @@ function dexxCodecDecode(value) {
 }
 
 export function getRoutePrefix() { return PREFIX; }
-export function setRoutePrefix(prefix, { persist = true } = {}) {
+export function setRoutePrefix(prefix) {
   const value = String(prefix || "");
-  if (value !== "/dexx/" && value !== "/scramjet/") throw new TypeError("Proxy route must be /dexx/ or /scramjet/");
-  PREFIX = value;
-  if (persist) { try { localStorage.setItem(ROUTE_PREFIX_STORAGE_KEY, value); } catch (_) {} }
+  if (value !== UI_PREFIX) throw new TypeError("Dexx browser routes are fixed to /dexx/; /scramjet/ is proxy-only.");
+  PREFIX = UI_PREFIX;
+  try { localStorage.removeItem(ROUTE_PREFIX_STORAGE_KEY); } catch (_) {}
   return PREFIX;
 }
 

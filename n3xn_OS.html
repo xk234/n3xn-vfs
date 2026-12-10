@@ -3359,9 +3359,9 @@ html.glass-on .browser-chrome .bw-bookmarks {
         const t = getActiveTab();
         if (t) requestFs(t._iframe || t._wrap);
       }},
-      { label: 'Open n3xn DevTools', fn: () => {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F12', bubbles: true }));
-        toast('DevTools: use the floating ⚙ if injected');
+      { label: 'Toggle Eruda diagnostics', fn: () => {
+        import('./js/eruda.js').then(({ toggleEruda }) => toggleEruda())
+          .catch((error) => toast('Eruda failed: ' + (error?.message || error)));
       }},
     ]);
   }

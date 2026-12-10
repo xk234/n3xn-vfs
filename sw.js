@@ -1324,6 +1324,18 @@ function unwrapDexxRoutePayload(payload) {
   let current = String(payload || "");
   for (let depth = 0; depth < 8; depth++) {
     let decoded;
+
+    // Do not decode percent escapes inside an already-absolute target URL:
+    // they may be meaningful path/query data. Only decode route wrappers.
+    try {
+      const absolute = new URL(current);
+      if (absolute.origin !== self.location.origin || !isDexxProxyPath(absolute)) return current;
+      const prefix = DEXX_PREFIXES.find(item => absolute.pathname.startsWith(item));
+      if (!prefix) return current;
+      current = absolute.pathname.slice(prefix.length) + absolute.search + absolute.hash;
+      continue;
+    } catch (_) {}
+
     try {
       decoded = /^(?:_n3|~n1|~n2\.)/i.test(current)
         ? unshuffleRoutePayload(current)
@@ -1334,16 +1346,20 @@ function unwrapDexxRoutePayload(payload) {
     if (!decoded || decoded === current) return current;
 
     let nested;
-    try { nested = new URL(decoded); }
-    catch (_) { return decoded; }
-
-    if (nested.origin !== self.location.origin || !isDexxProxyPath(nested)) {
-      return decoded;
+    try {
+      nested = new URL(decoded);
+    } catch (_) {
+      // Some shuffled payloads contain a still-percent-encoded URL. Give the
+      // next pass a chance to decode that layer instead of treating it as final.
+      current = decoded;
+      continue;
     }
+
+    if (nested.origin !== self.location.origin || !isDexxProxyPath(nested)) return decoded;
 
     const nestedPrefix = DEXX_PREFIXES.find(item => nested.pathname.startsWith(item));
     if (!nestedPrefix) return decoded;
-    current = nested.pathname.slice(nestedPrefix.length);
+    current = nested.pathname.slice(nestedPrefix.length) + nested.search + nested.hash;
   }
   return current;
 }
@@ -1391,8 +1407,8 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isTopLevelDocument 
     const nonceMatch = out.match(/<script\b[^>]*\bnonce\s*=\s*["']([^"']+)["']/i);
     const nonceAttr = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' : "";
     let tags = "";
-    if (!hasAgent) tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
-    if (!hasCloak) tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-force="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + nonceAttr + '></script>\n';
+    tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
+    tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-force="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + nonceAttr + '></script>\n';
     if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
     else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
     const headers = new Headers(response.headers);

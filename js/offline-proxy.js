@@ -6,10 +6,10 @@
 export const DEFAULT_WISP = "wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/";
 const BARE_MUX_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.9/dist/index.mjs";
 const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs";
-const BASE = new URL("../scramjet/", import.meta.url);
+const BASE = new URL("../dexx/", import.meta.url);
 // Each browser UI owns a matching visible proxy route. The shared root SW
 // normalizes both prefixes only at the engine boundary.
-const UI_PREFIX = location.pathname.startsWith("/dexx/") ? "/dexx/" : "/scramjet/";
+const UI_PREFIX = "/dexx/";
 const ROUTE_PREFIX_STORAGE_KEY = "n3xn_dexx_route_prefix";
 function readRoutePrefix() {
   try {

@@ -10,13 +10,8 @@ const BASE = new URL("../dexx/", import.meta.url);
 // Each browser UI owns a matching visible proxy route. The shared root SW
 // normalizes both prefixes only at the engine boundary.
 const UI_PREFIX = "/dexx/";
-const ROUTE_PREFIX_STORAGE_KEY = "n3xn_dexx_route_prefix";
 // Dexx's browser shell and generated proxy URLs always use /dexx/.
 // /scramjet/ remains accepted by the root SW only for legacy proxy URLs.
-function readRoutePrefix() {
-  try { localStorage.removeItem(ROUTE_PREFIX_STORAGE_KEY); } catch (_) {}
-  return UI_PREFIX;
-}
 let PREFIX = UI_PREFIX;
 const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
 const WASM_PATH = new URL("../scramjet.wasm.wasm", BASE).pathname;
@@ -36,7 +31,7 @@ let routeShuffleEnabled = (() => {
 
 function dexxCodecEncode(value) {
   if (!value) return value;
-  if (globalThis["dexx.25"] === false) return encodeURIComponent(value);
+  if (globalThis["dexx.25"] === false) return "~n0" + encodeURIComponent(String(value));
   const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
   const bytes = new Uint32Array(1);
   if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(bytes);
@@ -60,6 +55,9 @@ function dexxCodecEncode(value) {
 function dexxCodecDecode(value) {
   if (!value) return value;
   const raw = String(value);
+  if (/^~n0/i.test(raw)) {
+    try { return decodeURIComponent(raw.slice(3)); } catch (_) { return raw.slice(3); }
+  }
   const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
   const m = /^_n3([0-9a-f]{8})_/i.exec(raw);
   if (!m) { try { return decodeURIComponent(raw); } catch (_) { return raw; } }
@@ -86,7 +84,6 @@ export function setRoutePrefix(prefix) {
   const value = String(prefix || "");
   if (value !== UI_PREFIX) throw new TypeError("Dexx browser routes are fixed to /dexx/; /scramjet/ is proxy-only.");
   PREFIX = UI_PREFIX;
-  try { localStorage.removeItem(ROUTE_PREFIX_STORAGE_KEY); } catch (_) {}
   return PREFIX;
 }
 

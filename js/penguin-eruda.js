@@ -985,8 +985,8 @@ function installPenguinEruda(doc, openPanel = false) {
     // Fetching outside the proxied page and injecting a blob avoids that
     // module rewrite and keeps the debugger from breaking the site itself.
     const loadErudaBundle = () => {
-      // Cache the source text, never a Blob URL. Blob URLs are single-use
-      // per-document resources and are revoked after each successful load.
+      // Cache source text, not Blob URLs. Each target document receives a
+      // persistent Blob URL; leave it alive while the page may use the script.
       if (!window.__penguinErudaBundlePromise) {
         const assetWindow = getN3xnShellWindow(win);
         const assetUrl = new URL("/eruda/eruda.js", assetWindow.location.origin).href;
@@ -1011,8 +1011,8 @@ function installPenguinEruda(doc, openPanel = false) {
     };
 
     loadErudaBundle().then((source) => {
-      // Every target document receives a fresh URL. Reusing a revoked URL
-      // caused Eruda to silently fail on subsequent pop-out frames/pages.
+      // Give each target document its own persistent Blob URL so later
+      // frame loads and Eruda interactions never encounter a revoked resource.
       const blobOwner = getN3xnShellWindow(win);
       const bundleUrl = blobOwner.URL.createObjectURL(new blobOwner.Blob([source], { type: "text/javascript" }));
       (win.__n3xnErudaBlobUrls ||= []).push(bundleUrl);

@@ -1,5 +1,5 @@
 
-/* n3xn VFS SW v4.0.94-beta — bypass Scramjet for decoded same-origin targets */
+/* n3xn VFS SW v4.0.94-beta — Dexx files under /dexx; /scramjet is proxy-only */
 const SHELL = "n3xn-shell-v4-0-94";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
@@ -174,8 +174,7 @@ function isDexxProxyPath(url) {
   const directPrefix = [DEXX_PREFIX, SCRAMJET_PREFIX].find(prefix => pathname.startsWith(prefix));
   if (!directPrefix) return false;
   const payload = pathname.slice(directPrefix.length);
-  // Direct route mode shares /scramjet/ with the browser shell. Only claim
-  // recognizable encoded target URLs; leave index.html, app.js, CSS, etc. alone.
+  // Only claim recognizable encoded target URLs; static Dexx files live under /dexx/.
   return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~n[12]/i.test(payload) ||
     /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a)(?:\/\/|%2f%2f)/i.test(payload);
 }

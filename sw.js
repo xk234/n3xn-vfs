@@ -1371,7 +1371,7 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isTopLevelDocument 
     // attributes as proof that the runtime actually executed: strip our own
     // old tags and inject a fresh pair on every HTML document response.
     let out = String(html).replace(/^\uFEFF/, "");
-    out = out.replace(/<script\\b(?=[^>]*\\bdata-n3xn-(?:runtime-agent|proxy-cloak)=["']1["'])[^>]*>\\s*<\\/script>/gi, "");
+    out = out.replace(/<script\b(?=[^>]*\bdata-n3xn-(?:runtime-agent|proxy-cloak)=["']1["'])[^>]*>\s*<\/script>/gi, "");
     // The cloak replaces the original top-level document with a lightweight
     // shell. DevTools must NOT be injected here: the shell controller loads
     // Eruda asynchronously after the inner page frame starts.

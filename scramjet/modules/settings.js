@@ -63,9 +63,69 @@ export function createSettingsController(proxy, status) {
       : "Turn on reversible proxy URL shuffling";
   }
 
+  function setupMonacoWarm() {
+    const button = $("monaco-warm-all");
+    const output = $("monaco-warm-status");
+    if (!button || !output || button.dataset.bound === "1") return;
+    button.dataset.bound = "1";
+
+    const render = (data) => {
+      const phase = data.phase || "progress";
+      const total = Number(data.total) || 0;
+      const completed = Number(data.completed) || 0;
+      const cached = Number(data.cached) || 0;
+      const failed = Number(data.failed) || 0;
+      if (phase === "start" || phase === "progress") {
+        button.disabled = true;
+        button.textContent = "Caching Monaco…";
+        output.textContent = "Caching " + completed.toLocaleString() + "/" + total.toLocaleString() +
+          " assets · " + cached.toLocaleString() + " ready · " + failed.toLocaleString() + " failed" +
+          (data.current ? " · " + data.current : "");
+      } else if (phase === "complete") {
+        button.disabled = true;
+        button.textContent = "Monaco assets cached";
+        output.textContent = data.skipped
+          ? "All " + total.toLocaleString() + " Monaco package assets were already cached; no repeat download was needed."
+          : "Complete: " + cached.toLocaleString() + " Monaco package assets are cached for offline use.";
+      } else if (phase === "quota") {
+        button.disabled = false;
+        button.textContent = "Retry Monaco asset cache";
+        output.textContent = "Browser storage quota reached after " + cached.toLocaleString() +
+          "/" + total.toLocaleString() + " assets. Free storage, then retry.";
+      } else if (phase === "partial") {
+        button.disabled = false;
+        button.textContent = "Retry missing Monaco assets";
+        output.textContent = "Partial cache: " + cached.toLocaleString() + "/" + total.toLocaleString() +
+          " assets ready; " + failed.toLocaleString() + " failed. Retry to fetch missing assets.";
+      } else if (phase === "error") {
+        button.disabled = false;
+        button.textContent = "Retry Monaco asset cache";
+        output.textContent = "Monaco cache failed: " + (data.error || "unknown error");
+      }
+    };
+
+    navigator.serviceWorker?.addEventListener("message", (event) => {
+      const data = event.data || {};
+      if (data.type === "N3XN_MONACO_PROGRESS") render(data);
+    });
+
+    button.addEventListener("click", () => {
+      const worker = navigator.serviceWorker?.controller;
+      if (!worker) {
+        output.textContent = "The n3xn root service worker is not controlling this page yet.";
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Starting Monaco cache…";
+      output.textContent = "Checking cached files and preparing the pinned 0.52.0 package…";
+      worker.postMessage({ type: "N3XN_MONACO_WARM_ALL" });
+    });
+  }
+
   function init() {
     populateWispOptions(readSavedWisp());
     renderShuffleButton();
+    setupMonacoWarm();
 
     const shuffleButton = $("security-shuffle-toggle");
     shuffleButton?.addEventListener("click", () => {

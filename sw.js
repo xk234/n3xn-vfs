@@ -188,8 +188,10 @@ function dexxRouteEvent(event, worker) {
   const sourcePrefix = DEXX_PREFIXES.find(prefix => url.pathname.startsWith(prefix));
   if (!sourcePrefix) return event;
   const payload = url.pathname.slice(sourcePrefix.length);
-  let normalizedPayload = payload;
-  if (payload.startsWith("_n3") || payload.startsWith("~n1") || payload.startsWith("~n2.")) normalizedPayload = unshuffleRoutePayload(payload);
+  // Unwrap nested same-origin proxy URLs before handing the request to
+  // Scramjet. A single decode can otherwise leave a /dexx/ or /scramjet/
+  // URL pointing back at this origin, which Scramjet correctly rejects.
+  const normalizedPayload = unwrapDexxRoutePayload(payload);
   // The browser UI chooses its own visible route prefix. The shared engine
   // worker may currently hold either prefix, so normalize incoming requests
   // to its active config without changing the URL shown in the browser.
@@ -1316,14 +1318,42 @@ async function initializeDexxWorkerConfig(worker) {
   return worker.config;
 }
 
+// Decode a route payload and unwrap any same-origin proxy route nested inside it.
+// This prevents Scramjet from receiving a URL that points back at this proxy origin.
+function unwrapDexxRoutePayload(payload) {
+  let current = String(payload || "");
+  for (let depth = 0; depth < 8; depth++) {
+    let decoded;
+    try {
+      decoded = /^(?:_n3|~n1|~n2\.)/i.test(current)
+        ? unshuffleRoutePayload(current)
+        : decodeURIComponent(current);
+    } catch (_) {
+      return current;
+    }
+    if (!decoded || decoded === current) return current;
+
+    let nested;
+    try { nested = new URL(decoded); }
+    catch (_) { return decoded; }
+
+    if (nested.origin !== self.location.origin || !isDexxProxyPath(nested)) {
+      return decoded;
+    }
+
+    const nestedPrefix = DEXX_PREFIXES.find(item => nested.pathname.startsWith(item));
+    if (!nestedPrefix) return decoded;
+    current = nested.pathname.slice(nestedPrefix.length);
+  }
+  return current;
+}
+
 function dexxTargetUrlFromRoute(requestUrl) {
   try {
     const url = new URL(requestUrl);
     const prefix = DEXX_PREFIXES.find(item => url.pathname.startsWith(item));
     if (!prefix) return "";
-    let payload = url.pathname.slice(prefix.length);
-    if (/^(?:_n3|~n1|~n2\.)/i.test(payload)) payload = unshuffleRoutePayload(payload);
-    else payload = decodeURIComponent(payload);
+    const payload = unwrapDexxRoutePayload(url.pathname.slice(prefix.length));
     return /^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(payload) ? payload : "";
   } catch (_) {
     return "";

@@ -1246,6 +1246,32 @@
 .welcome-shortcuts { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; color: #858585; font: 11px system-ui, sans-serif; }
 .welcome-shortcuts kbd { border: 1px solid #4a4a4a; border-radius: 3px; padding: 2px 5px; color: #ccc; background: #2d2d2d; }
 
+/* The welcome view is a real overlay above Monaco, not a transparent click-through.
+   Monaco stays mounted for fast startup but cannot steal focus or pointer input. */
+#editor-split { isolation: isolate; }
+#monaco-container { z-index: 0; }
+#empty-editor {
+  z-index: 20;
+  pointer-events: auto;
+  background: #1e1e1e;
+  cursor: default;
+}
+#empty-editor .welcome-content { pointer-events: auto; }
+#empty-editor a,
+#empty-editor button,
+#empty-editor [role="button"] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#empty-editor a { display: inline-flex; align-items: center; }
+#empty-editor a:focus-visible,
+#empty-editor button:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 3px;
+}
+#empty-editor.hidden { display: none !important; }
+
+
 
 /* N3XN Security Review */
 .n3xn-security-overlay{position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}

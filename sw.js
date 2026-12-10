@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.77-beta — Dexx Proxy, per-tab Eruda bootstrap */
-const SHELL = "n3xn-shell-v4-0-79";
+/* n3xn VFS SW v4.0.80-beta — dual Dexx routes, shared Eruda + pinned Monaco */
+const SHELL = "n3xn-shell-v4-0-80";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -10,15 +10,18 @@ const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v2";
 const ERUDA_PREFIX = "/eruda/";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
-const MONACO_VERSION = "0.52.2";
+const MONACO_VERSION = "0.52.0";
 const JSPAINT_CACHE = "xkpaint-shell-v3";
 const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONACO_VERSION + "/";
 const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco-editor@" + MONACO_VERSION + "/flat";
 const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_manifest_" + MONACO_VERSION + ".json";
+const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
+let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
 const DEXX_CACHE = "n3xn-dexx-proxy-offline-v5";
 const DEXX_PREFIX = new URL("./scramjet/proxy/", self.location.href).pathname;
 const DEXX_ALIAS_PREFIX = "/dexx/proxy/";
+const DEXX_PREFIXES = [DEXX_PREFIX, DEXX_ALIAS_PREFIX];
 const DEXX_UI_ALIAS = "/dexx/";
 const DEXX_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const DEXX_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
@@ -163,17 +166,23 @@ function unshuffleRoutePayload(value) {
   if (n3xnCodecChecksum(bytes) !== match[3].toLowerCase()) throw new Error("Shuffled route integrity check failed");
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
-function dexxRouteEvent(event) {
+function dexxRouteEvent(event, worker) {
   const request = event.request;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return event;
-  const alias = url.pathname.startsWith(DEXX_ALIAS_PREFIX);
-  if (!alias && !url.pathname.startsWith(DEXX_PREFIX)) return event;
-  const payload = url.pathname.slice(alias ? DEXX_ALIAS_PREFIX.length : DEXX_PREFIX.length);
+  const sourcePrefix = DEXX_PREFIXES.find(prefix => url.pathname.startsWith(prefix));
+  if (!sourcePrefix) return event;
+  const payload = url.pathname.slice(sourcePrefix.length);
   let normalizedPayload = payload;
   if (payload.startsWith("~n1") || payload.startsWith("~n2.")) normalizedPayload = unshuffleRoutePayload(payload);
-  url.pathname = DEXX_PREFIX + normalizedPayload;
-  if (!alias && normalizedPayload === payload) return event;
+  // The browser UI chooses its own visible route prefix. The shared engine
+  // worker may currently hold either prefix, so normalize incoming requests
+  // to its active config without changing the URL shown in the browser.
+  const activePrefix = DEXX_PREFIXES.includes(worker?.config?.prefix)
+    ? worker.config.prefix
+    : DEXX_PREFIX;
+  url.pathname = activePrefix + normalizedPayload;
+  if (url.href === request.url) return event;
   const wrapRequest = original => new Proxy(original, {
     get(target, property) {
       if (property === "url") return url.href;
@@ -752,73 +761,99 @@ async function warmMonaco() {
 // comprehensive; browser storage quota is reported instead of silently claiming
 // the package is complete.
 async function warmMonacoPackage() {
-  const cache = await caches.open(MONACO_CDN_CACHE);
-  const send = async (detail) => {
-    try {
-      const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const client of clients) client.postMessage({ type: "N3XN_MONACO_PROGRESS", version: MONACO_VERSION, ...detail });
-    } catch (_) {}
-  };
-  let manifest = null;
-  const savedManifest = await cache.match(MONACO_PACKAGE_MANIFEST_KEY);
-  if (savedManifest) {
-    try { manifest = await savedManifest.json(); } catch (_) {}
-  }
-  if (!manifest) {
-    const response = await fetch(MONACO_PACKAGE_LIST_URL, { mode: "cors", credentials: "omit", cache: "no-cache" });
-    if (!response.ok) throw new Error("jsDelivr package index HTTP " + response.status);
-    manifest = await response.json();
-    if (!Array.isArray(manifest.files)) throw new Error("jsDelivr package index has no files array");
-    await cache.put(MONACO_PACKAGE_MANIFEST_KEY, new Response(JSON.stringify(manifest), {
-      headers: { "Content-Type": "application/json" }
-    }));
-  }
-  const paths = manifest.files
-    .map(file => file.name.replace(/^\/+/, ""))
-    .filter((path, index, all) => path && all.indexOf(path) === index);
-  let completed = 0;
-  let cached = 0;
-  let failed = 0;
-  let cursor = 0;
-  let quotaFailure = null;
-  await send({ phase: "start", total: paths.length, completed, cached, failed });
-  const worker = async () => {
-    while (cursor < paths.length && !quotaFailure) {
-      const path = paths[cursor++];
-      const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + path;
+  if (monacoPackageWarmPromise) return monacoPackageWarmPromise;
+  monacoPackageWarmPromise = (async () => {
+    const cache = await caches.open(MONACO_CDN_CACHE);
+    const savedComplete = await cache.match(MONACO_PACKAGE_COMPLETE_KEY);
+    if (savedComplete) {
       try {
-        if (await cache.match(localUrl)) {
-          cached++;
-        } else {
-          const response = await fetch(MONACO_PACKAGE_BASE + path, {
-            mode: "cors", credentials: "omit", redirect: "follow"
-          });
-          const type = (response.headers.get("content-type") || "").toLowerCase();
-          if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
-          await cache.put(localUrl, response.clone());
-          cached++;
+        const marker = await savedComplete.json();
+        if (marker.complete === true && marker.version === MONACO_VERSION && marker.total > 0) {
+          const result = { ...marker, phase: "complete", skipped: true };
+          console.info("[n3xn Monaco] Full package already cached; skipping repeat warm:", result);
+          return result;
         }
-      } catch (error) {
-        failed++;
-        if (error && (error.name === "QuotaExceededError" || /quota/i.test(error.message || ""))) {
-          quotaFailure = error;
-        } else {
-          console.warn("[n3xn Monaco] Package asset failed:", path, error);
-        }
-      }
-      completed++;
-      if (completed % 20 === 0 || completed === paths.length || quotaFailure) {
-        await send({ phase: quotaFailure ? "quota" : "progress", total: paths.length, completed, cached, failed, current: path, error: quotaFailure ? String(quotaFailure.message || quotaFailure) : undefined });
-      }
+      } catch (_) {}
     }
-  };
-  await Promise.all([worker(), worker(), worker()]);
-  const result = { phase: quotaFailure ? "quota" : failed ? "partial" : "complete", version: MONACO_VERSION, total: paths.length, completed, cached, failed, error: quotaFailure ? String(quotaFailure.message || quotaFailure) : undefined };
-  await send(result);
-  console.info("[n3xn Monaco] Full package cache result:", result);
-  return result;
+    const send = async (detail) => {
+      try {
+        const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        for (const client of clients) client.postMessage({ type: "N3XN_MONACO_PROGRESS", version: MONACO_VERSION, ...detail });
+      } catch (_) {}
+    };
+    let manifest = null;
+    const savedManifest = await cache.match(MONACO_PACKAGE_MANIFEST_KEY);
+    if (savedManifest) {
+      try { manifest = await savedManifest.json(); } catch (_) {}
+    }
+    if (!manifest) {
+      const response = await fetch(MONACO_PACKAGE_LIST_URL, { mode: "cors", credentials: "omit", cache: "no-cache" });
+      if (!response.ok) throw new Error("jsDelivr package index HTTP " + response.status);
+      manifest = await response.json();
+      if (!Array.isArray(manifest.files)) throw new Error("jsDelivr package index has no files array");
+      await cache.put(MONACO_PACKAGE_MANIFEST_KEY, new Response(JSON.stringify(manifest), {
+        headers: { "Content-Type": "application/json" }
+      }));
+    }
+    const paths = manifest.files
+      .map(file => String(file.name || "").replace(/^\/+/, ""))
+      .filter((path, index, all) => path && all.indexOf(path) === index);
+    if (!paths.length) throw new Error("Monaco package manifest is empty");
+    let completed = 0, cached = 0, failed = 0, cursor = 0, quotaFailure = null;
+    await send({ phase: "start", total: paths.length, completed, cached, failed });
+    const worker = async () => {
+      while (cursor < paths.length && !quotaFailure) {
+        const path = paths[cursor++];
+        const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + path;
+        try {
+          if (await cache.match(localUrl)) {
+            cached++;
+          } else {
+            const response = await fetch(MONACO_PACKAGE_BASE + path, {
+              mode: "cors", credentials: "omit", redirect: "follow"
+            });
+            const type = (response.headers.get("content-type") || "").toLowerCase();
+            if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
+            await cache.put(localUrl, response.clone());
+            cached++;
+          }
+        } catch (error) {
+          failed++;
+          if (error && (error.name === "QuotaExceededError" || /quota/i.test(error.message || ""))) {
+            quotaFailure = error;
+          } else {
+            console.warn("[n3xn Monaco] Package asset failed:", path, error);
+          }
+        }
+        completed++;
+        if (completed % 20 === 0 || completed === paths.length || quotaFailure) {
+          await send({ phase: quotaFailure ? "quota" : "progress", total: paths.length, completed, cached, failed, current: path, error: quotaFailure ? String(quotaFailure.message || quotaFailure) : undefined });
+        }
+      }
+    };
+    // A small bounded pool avoids hundreds of simultaneous requests on
+    // memory-constrained Chromebooks while still warming faster than serial IO.
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    const result = {
+      phase: quotaFailure ? "quota" : failed ? "partial" : "complete",
+      version: MONACO_VERSION, total: paths.length, completed, cached, failed,
+      error: quotaFailure ? String(quotaFailure.message || quotaFailure) : undefined
+    };
+    if (result.phase === "complete") {
+      await cache.put(MONACO_PACKAGE_COMPLETE_KEY, new Response(JSON.stringify({
+        complete: true, version: MONACO_VERSION, total: paths.length, cached,
+        completedAt: Date.now()
+      }), { headers: { "Content-Type": "application/json" } }));
+    }
+    await send(result);
+    console.info("[n3xn Monaco] Full package cache result:", result);
+    return result;
+  })().catch(error => {
+    monacoPackageWarmPromise = null;
+    throw error;
+  });
+  return monacoPackageWarmPromise;
 }
-
 
 async function warmMinecraftOffline() {
   const cache = await caches.open(SHELL);
@@ -1181,14 +1216,14 @@ async function waitForDexxConfig(worker, timeoutMs = 15000) {
     }
     const config = worker.config;
     if (config && typeof config.prefix === "string" &&
-        config.prefix === DEXX_PREFIX &&
+        DEXX_PREFIXES.includes(config.prefix) &&
         config.files && typeof config.files.wasm === "string") {
       return config;
     }
     await new Promise(resolve => setTimeout(resolve, 75));
   }
   const detail = lastError ? " (" + (lastError.message || String(lastError)) + ")" : "";
-  throw new Error("Dexx controller config is not ready in dexx.01 IndexedDB; expected prefix " + DEXX_PREFIX + detail);
+  throw new Error("Dexx controller config is not ready in dexx.01 IndexedDB; expected one of " + DEXX_PREFIXES.join(" or ") + detail);
 }
 
 async function initializeDexxWorkerConfig(worker) {
@@ -1206,7 +1241,7 @@ async function initializeDexxWorkerConfig(worker) {
 
   const initialized = worker.config;
   if (!initialized || typeof initialized.prefix !== "string" ||
-      initialized.prefix !== DEXX_PREFIX ||
+      !DEXX_PREFIXES.includes(initialized.prefix) ||
       !initialized.files || typeof initialized.files.wasm !== "string") {
     throw new Error("Dexx's internal config initialization did not restore a valid worker config");
   }
@@ -1277,7 +1312,7 @@ async function fetchDexxOffline(event) {
     // before route()/fetch(). A controller message alone only sets this.config.
     const config = await initializeDexxWorkerConfig(worker);
     pinDexxConfig(worker, config);
-    const routedEvent = dexxRouteEvent(event);
+    const routedEvent = dexxRouteEvent(event, worker);
     if (!worker.route(routedEvent)) return new Response("Not a Dexx Proxy route", { status: 404 });
     let response = await worker.fetch(routedEvent);
     if (event.request.method !== "HEAD") response = await injectN3xnErudaIntoDexxHtml(response, requestUrl.href);
@@ -1399,7 +1434,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_ALIAS_PREFIX)) {
+  if (url.origin === self.location.origin && DEXX_PREFIXES.some(prefix => url.pathname.startsWith(prefix))) {
     event.respondWith(fetchDexxOffline(event));
     return;
   }
@@ -1422,11 +1457,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Dexx must receive non-GET requests too (forms and application APIs).
-  if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_PREFIX)) {
-    event.respondWith(fetchDexxOffline(event));
-    return;
-  }
 
   // vfs:// browser URLs are backed by the logged-in n3xn filesystem host page.
   if (url.origin === self.location.origin && url.pathname.startsWith("/__n3xn__/vfs/")) {
@@ -1455,11 +1485,6 @@ self.addEventListener("fetch", (event) => {
     // Dexx requests this path as a classic script. Its own SW handler
     // wraps the binary as JavaScript and installs self.WASM; raw WASM here
     // triggers strict MIME rejection in the browser.
-    event.respondWith(fetchDexxOffline(event));
-    return;
-  }
-
-  if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_PREFIX)) {
     event.respondWith(fetchDexxOffline(event));
     return;
   }
@@ -1845,7 +1870,7 @@ async function monacoAssetProxy(req, url, rel) {
 
 async function monacoProxy(req, url) {
   let rel = url.pathname.slice(PREFIX.length);
-  const legacyPrefix = "npm/monaco-editor@0.52.2/min/";
+  const legacyPrefix = "npm/monaco-editor@0.52.0/min/";
   if (rel.startsWith(legacyPrefix)) rel = rel.slice(legacyPrefix.length);
   const localUrl = new URL(MONACO_LOCAL_PREFIX + rel + url.search, self.location.origin);
   const localRequest = new Request(localUrl.href, req);
@@ -1969,6 +1994,10 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
   const data = event.data;
   if (!data || typeof data !== "object") return;
+  if (data.type === "N3XN_URL_SHUFFLE") {
+    self["dexx.25"] = data.enabled !== false;
+    return;
+  }
   if (data.type === "N3XN_PROXY_WISP_ACTIVE") {
     if (typeof data.wisp === "string" && /^wss?:\/\//i.test(data.wisp)) dexxActiveWisp = data.wisp;
     return;

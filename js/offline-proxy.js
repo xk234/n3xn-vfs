@@ -19,7 +19,7 @@ let routeShuffleEnabled = (() => {
 })();
 
 
-function n3xnScramjetCodecEncode(value) {
+function dexxCodecEncode(value) {
   if (!value) return value;
   if (globalThis.__N3XN_URL_SHUFFLE_ENABLED === false) return encodeURIComponent(value);
   const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
@@ -42,7 +42,7 @@ function n3xnScramjetCodecEncode(value) {
   }
   return "_n3" + nonce.toString(16).padStart(8, "0") + "_" + out;
 }
-function n3xnScramjetCodecDecode(value) {
+function dexxCodecDecode(value) {
   if (!value) return value;
   const raw = String(value);
   const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
@@ -165,7 +165,7 @@ async function probeCurrentTunnel(ms = 8000) {
       if (result.ok) resolve(result);
       else reject(new Error(result.error || ("Wisp HTTP probe failed: " + (result.status ?? "no response"))));
     };
-    serviceWorker.postMessage({ type: "N3XN_SCRAMJET_PROBE" }, [channel.port2]);
+    serviceWorker.postMessage({ type: "N3XN_PROXY_PROBE" }, [channel.port2]);
   }), "Wisp end-to-end probe", ms + 500);
 }
 export function getWispPool() { return BUILTIN_WISPS.slice(); }
@@ -231,7 +231,7 @@ async function rotateWisp(failedWisp) {
 if (typeof navigator !== "undefined" && navigator.serviceWorker) {
   navigator.serviceWorker.addEventListener("message", event => {
     const data = event.data || {};
-    if (data.type !== "N3XN_SCRAMJET_FAILOVER" || !event.ports?.[0]) return;
+    if (data.type !== "N3XN_PROXY_FAILOVER" || !event.ports?.[0]) return;
     const port = event.ports[0];
     rotateWisp(data.failedWisp || activeWisp).then(
       wisp => { port.postMessage({ ok: true, wisp }); port.close(); },
@@ -274,7 +274,7 @@ async function waitForServiceWorkerControl() {
   return navigator.serviceWorker.controller;
 }
 
-async function waitForScramjetWorkerBootstrap(serviceWorker) {
+async function waitForProxyWorkerBootstrap(serviceWorker) {
   return timeout(new Promise((resolve, reject) => {
     const channel = new MessageChannel();
     const timer = setTimeout(() => {
@@ -288,12 +288,12 @@ async function waitForScramjetWorkerBootstrap(serviceWorker) {
       if (result.ready) resolve(result);
       else reject(new Error(result.error || "Dexx Proxy service-worker initialization failed."));
     };
-    try { serviceWorker.postMessage({ type: "N3XN_SCRAMJET_BOOTSTRAP" }, [channel.port2]); }
+    try { serviceWorker.postMessage({ type: "N3XN_PROXY_BOOTSTRAP" }, [channel.port2]); }
     catch (error) { clearTimeout(timer); channel.port1.close(); reject(error); }
   }), "Dexx Proxy worker bootstrap", 13000);
 }
 
-function loadScramjetBundle() {
+function loadProxyEngineBundle() {
   if (typeof window.$n3xnProxyLoadController === "function") return Promise.resolve();
   return timeout(new Promise((resolve, reject) => {
     const script = document.createElement("script");
@@ -317,7 +317,7 @@ async function configureTransport(wisp) {
   );
   activeWisp = wisp;
   try { localStorage.setItem(WISP_KEY, wisp); } catch (_) {}
-  try { navigator.serviceWorker.controller?.postMessage({ type: "N3XN_SCRAMJET_WISP_ACTIVE", wisp }); } catch (_) {}
+  try { navigator.serviceWorker.controller?.postMessage({ type: "N3XN_PROXY_WISP_ACTIVE", wisp }); } catch (_) {}
   return activeWisp;
 }
 
@@ -338,10 +338,10 @@ export async function initialize({ wisp } = {}) {
       try { serviceWorker.postMessage({ type: "N3XN_URL_SHUFFLE", enabled: routeShuffleEnabled }); } catch (_) {}
       stage = "checking-proxy-worker-database";
       reportInit(stage);
-      await waitForScramjetWorkerBootstrap(serviceWorker);
+      await waitForProxyWorkerBootstrap(serviceWorker);
       stage = "loading-controller-bundle";
       reportInit(stage);
-      await loadScramjetBundle();
+      await loadProxyEngineBundle();
 
       const { ScramjetController } = window.$n3xnProxyLoadController();
       if (typeof ScramjetController !== "function") throw new Error("Dexx Proxy controller is unavailable");
@@ -349,7 +349,7 @@ export async function initialize({ wisp } = {}) {
       reportInit(stage, "Using the n3xn root service worker and /scramjet/proxy/ route");
       controller = new ScramjetController({
         prefix: PREFIX,
-        codec: { encode: n3xnScramjetCodecEncode, decode: n3xnScramjetCodecDecode },
+        codec: { encode: dexxCodecEncode, decode: dexxCodecDecode },
         files: {
           wasm: WASM_PATH,
           all: new URL("scramjet.all.js", BASE).href,
@@ -380,7 +380,7 @@ export async function initialize({ wisp } = {}) {
 
       window.__n3xnProxyReady = true;
       window.__n3xnProxyPrefix = PREFIX;
-      reportInit("ready", "Scramjet controller, root SW, and Bare-Mux are connected");
+      reportInit("ready", "Dexx Proxy engine, root worker, and Bare-Mux are connected");
       return controller;
     } catch (error) {
       initError = error?.stack || error?.message || String(error);

@@ -1366,14 +1366,15 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isTopLevelDocument 
   if (!contentType.includes("text/html")) return Promise.resolve(response);
   return response.clone().text().then(html => {
     if (!html) return response;
-    const hasAgent = /data-n3xn-runtime-agent=["']1["']/.test(html);
-    const hasCloak = /data-n3xn-proxy-cloak=["']1["']/.test(html);
-    // The cloak replaces the original top-level document with a lightweight
-    // shell. DevTools must NOT be injected here: doing so loads Eruda into the
-    // document that is immediately discarded, then loads it a second time in
-    // the shell. The shell controller loads DevTools asynchronously instead.
-    if (hasAgent && hasCloak) return response;
+    // Cached HTML may already contain marker scripts from an earlier attempt
+    // that were blocked by CSP or failed during startup. Never treat marker
+    // attributes as proof that the runtime actually executed: strip our own
+    // old tags and inject a fresh pair on every HTML document response.
     let out = String(html).replace(/^\uFEFF/, "");
+    out = out.replace(/<script\\b(?=[^>]*\\bdata-n3xn-(?:runtime-agent|proxy-cloak)=["']1["'])[^>]*>\\s*<\\/script>/gi, "");
+    // The cloak replaces the original top-level document with a lightweight
+    // shell. DevTools must NOT be injected here: the shell controller loads
+    // Eruda asynchronously after the inner page frame starts.
     if (typeof out.toWellFormed === "function") out = out.toWellFormed();
     if (!/<html(?:\s[^>]*)?>/i.test(out)) {
       out = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>" + out + "</body></html>";

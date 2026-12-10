@@ -210,25 +210,34 @@ function syncTabMetadata(tab) {
     const inner = frameDoc.querySelector("#n3xn-proxy-page");
     const pageWindow = inner?.contentWindow || frameWindow;
     const pageDoc = inner?.contentDocument || frameDoc;
+    let changed = false;
     let actualUrl = "";
     try { actualUrl = pageWindow.location.href; } catch (_) {}
     if (actualUrl && /^https?:/i.test(actualUrl)) {
       try {
         const parsed = new URL(actualUrl);
-        if (parsed.origin !== location.origin) tab.url = parsed.href;
+        if (parsed.origin !== location.origin && parsed.href !== tab.url) {
+          tab.url = parsed.href;
+          changed = true;
+        }
       } catch (_) {}
     }
     const title = String(pageDoc?.title || frameDoc.title || "").trim().slice(0, 300);
-    if (title && title !== tab.title) tab.title = title;
+    if (title && title !== tab.title) { tab.title = title; changed = true; }
     const icon = pageDoc?.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');
     if (icon) {
       try {
         const href = new URL(icon.getAttribute("href") || icon.href, pageWindow.location.href).href;
-        if (/^(https?:|data:|blob:)/i.test(href)) tab.favicon = href;
+        if (/^(https?:|data:|blob:)/i.test(href) && href !== tab.favicon) {
+          tab.favicon = href;
+          changed = true;
+        }
       } catch (_) {}
     }
+    if (!changed) return;
     if (tab.historyIndex >= 0 && tab.url) tab.history[tab.historyIndex] = tab.url;
     if (tab.id === activeId) updateControls();
+    addVisit(tab.url, tab.title);
     renderTabs();
     persistState();
   } catch (error) {

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.81-beta — selectable direct Dexx/Scramjet routes */
-const SHELL = "n3xn-shell-v4-0-81";
+/* n3xn VFS SW v4.0.82-beta — selectable direct Dexx/Scramjet routes */
+const SHELL = "n3xn-shell-v4-0-82";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -463,6 +463,7 @@ let offlineCdn = true;
 const SHELL_URLS = [
   "./",
   "./index.html",
+  "./preinstalled.json",
   "./theme/",
   "./theme/index.html",
   "./theme/theme.css",

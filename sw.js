@@ -17,10 +17,10 @@ const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco
 const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_manifest_" + MONACO_VERSION + ".json";
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
 const DEXX_CACHE = "n3xn-dexx-proxy-offline-v4";
-const DEXX_PREFIX = new URL("./dexx/proxy/", self.location.href).pathname;
+const DEXX_PREFIX = new URL("./scramjet/proxy/", self.location.href).pathname;
 const DEXX_ALIAS_PREFIX = "/dexx/proxy/";
 const DEXX_UI_ALIAS = "/dexx/";
-const SCRAMJET_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const DEXX_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 let dexxActiveWisp = null;
 
 function n3xnCodecRandom(seed) {
@@ -140,20 +140,20 @@ function unshuffleRoutePayload(value) {
     const shuffled = raw.slice(3);
     let base64 = "";
     for (let i = 0; i < shuffled.length; i++) {
-      const value = SCRAMJET_ROUTE_ALPHABET.indexOf(shuffled[i]);
+      const value = DEXX_ROUTE_ALPHABET.indexOf(shuffled[i]);
       if (value < 0) throw new Error("Invalid legacy shuffled Dexx route");
-      base64 += SCRAMJET_ROUTE_ALPHABET[(((value - (i * 17 + 29)) * 13) % 64 + 64) % 64];
+      base64 += DEXX_ROUTE_ALPHABET[(((value - (i * 17 + 29)) * 13) % 64 + 64) % 64];
     }
     return new TextDecoder().decode(n3xnCodecB64ToBytes(base64));
   }
   const match = /^~n2\.([0-9a-f]{8})\.([A-Za-z0-9_-]*)\.([0-9a-f]{8})$/i.exec(raw);
   if (!match) throw new Error("Unknown or malformed n3xn shuffled route");
   const nonce = parseInt(match[1], 16) >>> 0;
-  const chars = Array.from(match[2], ch => SCRAMJET_ROUTE_ALPHABET.indexOf(ch));
+  const chars = Array.from(match[2], ch => DEXX_ROUTE_ALPHABET.indexOf(ch));
   if (chars.some(index => index < 0)) throw new Error("Invalid shuffled route alphabet");
   n3xnCodecTransform(chars, nonce, true);
   n3xnCodecShuffle(chars, nonce, true);
-  const bytes = n3xnCodecXor(n3xnCodecB64ToBytes(chars.map(index => SCRAMJET_ROUTE_ALPHABET[index]).join("")), nonce);
+  const bytes = n3xnCodecXor(n3xnCodecB64ToBytes(chars.map(index => DEXX_ROUTE_ALPHABET[index]).join("")), nonce);
   if (n3xnCodecChecksum(bytes) !== match[3].toLowerCase()) throw new Error("Shuffled route integrity check failed");
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
@@ -185,19 +185,19 @@ function dexxRouteEvent(event) {
     }
   });
 }
-const SCRAMJET_WASM_LOCAL = new URL("./dexx.wasm.wasm", self.location.href).href;
-const SCRAMJET_WASM_REMOTE = "https://raw.githubusercontent.com/xk234/PenguinProxy/432cc044eacb13b20d004cf7c5ca46ecff545f15/dexx.wasm.wasm";
+const DEXX_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
+const DEXX_WASM_REMOTE = "https://raw.githubusercontent.com/xk234/PenguinProxy/432cc044eacb13b20d004cf7c5ca46ecff545f15/scramjet.wasm.wasm";
 let dexxWorker = null;
 let dexxWorkerError = null;
 let dexxWorkerReady = Promise.resolve(null);
-const SCRAMJET_DB_STORES = ["config", "cookies", "redirectTrackers", "referrerPolicies", "publicSuffixList"];
+const DEXX_DB_STORES = ["config", "cookies", "redirectTrackers", "referrerPolicies", "publicSuffixList"];
 
 function openDexxDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("dexx.01", 1);
     request.onupgradeneeded = () => {
       const db = request.result;
-      for (const name of SCRAMJET_DB_STORES) {
+      for (const name of DEXX_DB_STORES) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
       }
     };
@@ -222,18 +222,18 @@ function deleteDexxDatabase() {
 
 async function ensureDexxDatabase() {
   let db = await openDexxDatabase();
-  let missing = SCRAMJET_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
+  let missing = DEXX_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
   if (missing.length) {
     console.warn("[n3xn sw] Repairing incomplete $dexx database; missing stores:", missing);
     db.close();
     await deleteDexxDatabase();
     db = await openDexxDatabase();
-    missing = SCRAMJET_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
+    missing = DEXX_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
   }
   const version = db.version;
   db.close();
   if (missing.length) throw new Error("$dexx database repair incomplete; missing: " + missing.join(", "));
-  return { version, stores: SCRAMJET_DB_STORES.slice() };
+  return { version, stores: DEXX_DB_STORES.slice() };
 }
 
 async function requestDexxWispFailover(reason, failedWisp) {
@@ -313,10 +313,10 @@ function installDexxRequestHandler(worker) {
 try {
   self.$n3xnProxyCore = self.$n3xnProxyCore || {};
   self.$n3xnProxyCore.files = {
-    wasm: SCRAMJET_WASM_LOCAL,
-    sync: new URL("./dexx/dexx.sync.js", self.location.href).href
+    wasm: DEXX_WASM_LOCAL,
+    sync: new URL("./scramjet/scramjet.sync.js", self.location.href).href
   };
-  importScripts("./dexx/dexx.all.js");
+  importScripts("./scramjet/scramjet.all.js");
   const { DexxServiceWorker } = self.$n3xnProxyLoadWorker();
   dexxWorkerReady = ensureDexxDatabase().then(database => {
     // DexxServiceWorker's bundled constructor takes no options; it loads
@@ -427,18 +427,18 @@ const SHELL_URLS = [
   "./js/version.js",
   "./js/compress.js",
   "./js/offline-proxy.js",
-  "./dexx/index.html",
-  "./dexx/README.md",
-  "./dexx/app.css",
-  "./dexx/app.js",
-  "./dexx/api.js",
-  "./dexx/penguinproxy-sw.reference.js",
-  "./dexx/penguinproxy-script.reference.js",
-  "./dexx/dexx.all.js",
-  "./dexx/dexx.sync.js",
-  "./dexx/dexx.sync.js.map",
-  "./dexx/bareworker.js",
-  "./dexx.wasm.wasm",
+  "./scramjet/index.html",
+  "./scramjet/README.md",
+  "./scramjet/app.css",
+  "./scramjet/app.js",
+  "./scramjet/api.js",
+  "./scramjet/penguinproxy-sw.reference.js",
+  "./scramjet/penguinproxy-script.reference.js",
+  "./scramjet/scramjet.all.js",
+  "./scramjet/scramjet.sync.js",
+  "./scramjet/scramjet.sync.js.map",
+  "./scramjet/bareworker.js",
+  "./scramjet.wasm.wasm",
   "./js/themes-catalog.js",
   "./js/settings-app.js",
   "./js/connectors-app.js",
@@ -1050,14 +1050,14 @@ async function warmJsZip() {
 
 async function warmDexxWasm() {
   const cache = await caches.open(SHELL);
-  if (await cache.match(SCRAMJET_WASM_LOCAL)) return true;
+  if (await cache.match(DEXX_WASM_LOCAL)) return true;
   try {
-    let response = await fetch(SCRAMJET_WASM_LOCAL, { cache: "no-store" });
-    if (!response.ok) response = await fetch(SCRAMJET_WASM_REMOTE, { mode: "cors", credentials: "omit", cache: "reload" });
+    let response = await fetch(DEXX_WASM_LOCAL, { cache: "no-store" });
+    if (!response.ok) response = await fetch(DEXX_WASM_REMOTE, { mode: "cors", credentials: "omit", cache: "reload" });
     if (!response.ok) throw new Error("Dexx Proxy WASM HTTP " + response.status);
     const bytes = await response.arrayBuffer();
     if (bytes.byteLength < 100000) throw new Error("Dexx Proxy WASM was incomplete");
-    await cache.put(SCRAMJET_WASM_LOCAL, new Response(bytes, {
+    await cache.put(DEXX_WASM_LOCAL, new Response(bytes, {
       status: 200,
       headers: { "Content-Type": "application/wasm", "Cache-Control": "public, max-age=31536000, immutable" }
     }));
@@ -1393,7 +1393,7 @@ self.addEventListener("fetch", (event) => {
 
   if (req.method !== "GET") return;
 
-  if (url.origin === self.location.origin && url.href === SCRAMJET_WASM_LOCAL) {
+  if (url.origin === self.location.origin && url.href === DEXX_WASM_LOCAL) {
     // Dexx requests this path as a classic script. Its own SW handler
     // wraps the binary as JavaScript and installs self.WASM; raw WASM here
     // triggers strict MIME rejection in the browser.

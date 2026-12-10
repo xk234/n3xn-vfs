@@ -80,11 +80,11 @@ function dexxCodecDecode(value) {
 }
 
 export function getRoutePrefix() { return PREFIX; }
-export function setRoutePrefix(prefix) {
+export function setRoutePrefix(prefix, { persist = true } = {}) {
   const value = String(prefix || "");
   if (value !== "/dexx/" && value !== "/scramjet/") throw new TypeError("Proxy route must be /dexx/ or /scramjet/");
   PREFIX = value;
-  try { localStorage.setItem(ROUTE_PREFIX_STORAGE_KEY, value); } catch (_) {}
+  if (persist) { try { localStorage.setItem(ROUTE_PREFIX_STORAGE_KEY, value); } catch (_) {} }
   return PREFIX;
 }
 

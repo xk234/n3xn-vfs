@@ -1635,14 +1635,14 @@ html.glass-on .browser-chrome .bw-bookmarks {
           dexx.setRoutePrefix('/dexx/', { persist: false });
           await dexx.initialize(state.settings.dexxWisp ? { wisp: state.settings.dexxWisp } : {});
           dexx.setUrlShuffleEnabled(state.settings.dexxShuffle !== false);
-          const proxyFrame = await dexx.createFrame(wrap, '', {
+          const proxyFrame = await dexx.createFrame(wrap, tab.url, {
             title: 'n3xn OS browser tab',
-            allow: tab.allow || state.settings.defaultAllow || DEFAULT_ALLOW
+            allow: tab.allow || state.settings.defaultAllow || DEFAULT_ALLOW,
+            sandbox: state.settings.defaultSandbox || DEFAULT_SANDBOX,
+            allowFullscreen: tab.allowFullscreen !== false && (tab.allowFullscreen || state.settings.allowFullscreen),
+            proxyTopLevel: true
           });
           const iframe = proxyFrame.frame;
-          iframe.dataset.n3xnProxyTopLevel = '1';
-          iframe.setAttribute('sandbox', state.settings.defaultSandbox || DEFAULT_SANDBOX);
-          if (tab.allowFullscreen !== false && (tab.allowFullscreen || state.settings.allowFullscreen)) iframe.setAttribute('allowfullscreen', '');
           iframe.setAttribute('referrerpolicy', 'no-referrer');
           iframe.loading = 'eager';
           const fakeSrc = state.settings.blocksiFakeSrc || BLOCKSI_FAKE_SRC;
@@ -1659,7 +1659,6 @@ html.glass-on .browser-chrome .bw-bookmarks {
             if (win._el) renderBrowserUI(win, win._el);
           });
           iframe.addEventListener('error', () => wrap.classList.remove('loading'));
-          proxyFrame.go(tab.url);
         } catch (error) {
           wrap.classList.remove('loading');
           loading.textContent = 'Dexx Proxy failed: ' + (error?.message || error);

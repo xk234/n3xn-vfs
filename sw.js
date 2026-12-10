@@ -6,7 +6,7 @@ let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v5";
-const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v3";
+const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v4";
 const ERUDA_PREFIX = "/eruda/";
 const ERUDA_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
@@ -801,6 +801,10 @@ async function warmMonaco() {
       });
       const type = (remote.headers.get("content-type") || "").toLowerCase();
       if (!remote.ok || type.includes("text/html")) throw new Error("HTTP " + remote.status + " / invalid content type " + type);
+      if (rel === "min/vs/loader.js") {
+        const source = await remote.clone().text();
+        if (!/requirejs|require\s*=|define\s*=/.test(source)) throw new Error("Invalid Monaco AMD loader source");
+      }
       await cache.put(localUrl, remote.clone());
       return true;
     } catch (error) {
@@ -1642,9 +1646,21 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(Response.redirect(new URL("/dexx/", self.location.origin), 308));
     return;
   }
+  if (url.origin === self.location.origin && /^\/scramjet\/settings\/?$/i.test(url.pathname)) {
+    const target = new URL("/scramjet/settings.html" + url.search, self.location.origin);
+    event.respondWith(fetch(target.href, {
+      method: req.method,
+      cache: req.cache === "only-if-cached" ? "force-cache" : req.cache,
+      mode: "same-origin",
+      credentials: "same-origin",
+      redirect: "follow"
+    }));
+    return;
+  }
   if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_UI_ALIAS)) {
     const target = new URL(url.href);
-    target.pathname = "/scramjet/" + url.pathname.slice(DEXX_UI_ALIAS.length);
+    const dexxUiPath = url.pathname.slice(DEXX_UI_ALIAS.length);
+    target.pathname = /^settings\/?$/i.test(dexxUiPath) ? "/scramjet/settings.html" : "/scramjet/" + dexxUiPath;
     event.respondWith(fetch(target.href, {
       method: req.method,
       // "only-if-cached" is only legal with mode:"same-origin". Use
@@ -2022,7 +2038,14 @@ async function localVendorProxy(req, url, prefix, cacheName, label) {
 async function monacoAssetProxy(req, url, rel) {
   const cache = await caches.open(MONACO_CDN_CACHE);
   const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel + url.search;
-  const hit = await cache.match(localUrl);
+  let hit = await cache.match(localUrl);
+  if (hit && rel === "min/vs/loader.js") {
+    const source = await hit.clone().text();
+    if (!/requirejs|require\s*=|define\s*=/.test(source)) {
+      await cache.delete(localUrl);
+      hit = null;
+    }
+  }
   if (hit) return hit;
 
   // The hand-maintained language manifest is a repository asset, not part of
@@ -2047,7 +2070,9 @@ async function monacoAssetProxy(req, url, rel) {
     try {
       const candidate = await fetch(req, { cache: "no-cache" });
       const type = (candidate.headers.get("content-type") || "").toLowerCase();
-      if (candidate.ok && !type.includes("text/html")) local = candidate;
+      if (candidate.ok && !type.includes("text/html")) {
+        if (rel !== "min/vs/loader.js" || /requirejs|require\s*=|define\s*=/.test(await candidate.clone().text())) local = candidate;
+      }
     } catch (_) {}
     if (local) {
       await cache.put(localUrl, local.clone());
@@ -2060,6 +2085,9 @@ async function monacoAssetProxy(req, url, rel) {
     const type = (remote.headers.get("content-type") || "").toLowerCase();
     if (!remote.ok || type.includes("text/html")) {
       throw new Error("HTTP " + remote.status + " / invalid content type " + type);
+    }
+    if (rel === "min/vs/loader.js" && !/requirejs|require\s*=|define\s*=/.test(await remote.clone().text())) {
+      throw new Error("Invalid Monaco AMD loader source from pinned package");
     }
     await cache.put(localUrl, remote.clone());
     return remote;

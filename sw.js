@@ -1659,8 +1659,10 @@ self.addEventListener("fetch", (event) => {
   }
   if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_UI_ALIAS)) {
     const target = new URL(url.href);
-    const dexxUiPath = url.pathname.slice(DEXX_UI_ALIAS.length);
-    target.pathname = /^settings\/?$/i.test(dexxUiPath) ? "/scramjet/settings.html" : "/scramjet/" + dexxUiPath;
+    const dexxUiPath = url.pathname.slice(DEXX_UI_ALIAS.length).replace(/^\\/+/, "");
+    target.pathname = /^settings(?:\\.html)?\\/?$/i.test(dexxUiPath)
+      ? "/scramjet/settings.html"
+      : "/scramjet/" + dexxUiPath;
     event.respondWith(fetch(target.href, {
       method: req.method,
       // "only-if-cached" is only legal with mode:"same-origin". Use

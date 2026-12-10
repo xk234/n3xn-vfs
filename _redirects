@@ -1,9 +1,14 @@
-# Dexx Proxy alias; canonical assets remain under /scramjet/
-/dexx  /scramjet/  301
-/dexx/*  /scramjet/:splat  200
+# Dexx UI alias. Keep the visible /dexx/ URL while serving shared shell assets.
+# Do not catch /dexx/proxy/* here: the root service worker owns that distinct endpoint.
+/dexx  /dexx/  301
+/dexx/  /scramjet/  200
+/dexx/index.html  /scramjet/index.html  200
+/dexx/app.css  /scramjet/app.css  200
+/dexx/app.js  /scramjet/app.js  200
+/dexx/api.js  /scramjet/api.js  200
+/dexx/modules/*  /scramjet/modules/:splat  200
 
 # Same-origin proxy for release assets (status 200 = reverse proxy on CF Pages)
-# Request: /github-assets/MINECRAFT/file.html → GitHub release download
 /github-assets/:tag/:file  https://github.com/kbsigmaboy67AtSchool/minecraft/releases/download/:tag/:file  200
 
 # Never SPA-fallback these

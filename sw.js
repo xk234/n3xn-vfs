@@ -175,7 +175,7 @@ function dexxRouteEvent(event, worker) {
   if (!sourcePrefix) return event;
   const payload = url.pathname.slice(sourcePrefix.length);
   let normalizedPayload = payload;
-  if (payload.startsWith("~n1") || payload.startsWith("~n2.")) normalizedPayload = unshuffleRoutePayload(payload);
+  if (payload.startsWith("_n3") || payload.startsWith("~n1") || payload.startsWith("~n2.")) normalizedPayload = unshuffleRoutePayload(payload);
   // The browser UI chooses its own visible route prefix. The shared engine
   // worker may currently hold either prefix, so normalize incoming requests
   // to its active config without changing the URL shown in the browser.

@@ -18,7 +18,14 @@
   } catch (_) {}
   if (!isTabRoot || document.contentType !== "text/html" || !/^https?:$/.test(location.protocol)) return;
 
-  const targetUrl = location.href;
+  const bootstrapScript = document.currentScript;
+  const proxyRoute = bootstrapScript?.dataset?.n3xnProxyUrl || "";
+  let targetUrl = proxyRoute;
+  if (!targetUrl) {
+    try { targetUrl = window.frameElement?.getAttribute("src") || ""; } catch (_) {}
+  }
+  if (!targetUrl) targetUrl = location.href;
+  try { targetUrl = new URL(targetUrl, location.href).href; } catch (_) { targetUrl = location.href; }
   const initialTitle = document.title || "n3xn";
   const fallbackIcon = new URL("/icons/icon-192.png", location.origin).href;
   const escapeAttr = (value) => String(value).replace(/[&<>"']/g, (ch) => ({

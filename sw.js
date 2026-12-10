@@ -1652,35 +1652,32 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Serve settings HTML directly for both the canonical path and old bookmarks.
-  // Do not return Response.redirect() from a navigation fetch handler: Chrome
-  // rejects redirected responses when the navigation request uses redirect=manual.
-  if (url.origin === self.location.origin && /^\/(?:dexx|scramjet)\/settings\/?$/i.test(url.pathname)) {
+  // /dexx/settings is the browser's own internal settings view. Return the
+  // exact Dexx index document at this URL; its app reads location.pathname and
+  // opens the embedded dialog. No standalone settings HTML or redirect exists.
+  if (url.origin === self.location.origin && /^\/dexx\/settings\/?$/i.test(url.pathname)) {
     if (req.method !== "GET" && req.method !== "HEAD") {
       event.respondWith(new Response("Method not allowed", { status: 405, headers: { "Allow": "GET, HEAD" } }));
       return;
     }
-    const target = new URL("/dexx/settings.html", self.location.origin);
     event.respondWith((async () => {
       try {
-        const settingsRequest = new Request(target.href, {
+        const target = new URL("/dexx/index.html", self.location.origin);
+        const response = await fetch(new Request(target.href, {
           method: req.method,
           headers: req.headers,
           mode: "same-origin",
           credentials: "same-origin",
           cache: "no-store",
           redirect: "follow"
-        });
-        const response = await fetch(settingsRequest);
-        if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
-          throw new Error("The static /dexx/settings.html asset redirected instead of returning HTML.");
-        }
+        }));
+        if (!response.ok) throw new Error("Dexx browser index returned HTTP " + response.status);
         return response;
       } catch (error) {
-        console.error("[n3xn sw] Dexx settings fetch failed:", error);
-        return new Response("Dexx settings could not be loaded: " + (error?.message || error), {
+        console.error("[n3xn sw] Embedded Dexx settings document failed:", error);
+        return new Response("Dexx browser could not load its embedded settings view: " + (error?.message || error), {
           status: 503,
-          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-N3XN-Dexx-Settings-Error": "static-fetch-failed" }
+          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-N3XN-Dexx-Settings-Error": "browser-index-fetch-failed" }
         });
       }
     })());

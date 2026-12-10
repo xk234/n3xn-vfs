@@ -431,7 +431,12 @@ async function restoreSession() {
 async function boot() {
   const settings = createSettingsController(proxy, status);
   settings.init();
-  initSettingsExtras().catch(error => {\n    const output = $("userscript-status");\n    if (output) output.textContent = "Settings tools failed to initialize: " + (error.message || error);\n    console.error("[Dexx settings] embedded settings initialization failed:", error);\n  });\n  setupSettingsNavigation();
+  initSettingsExtras().catch(error => {
+    const output = $("userscript-status");
+    if (output) output.textContent = "Settings tools failed to initialize: " + (error.message || error);
+    console.error("[Dexx settings] embedded settings initialization failed:", error);
+  });
+  setupSettingsNavigation();
   $("devtools").addEventListener("click", async () => {
     try { await toggleEruda(); }
     catch (error) { status("Eruda failed: " + (error.message || error), "failed"); console.error(error); }

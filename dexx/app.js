@@ -1,6 +1,7 @@
 import * as proxy from "../js/offline-proxy.js";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js";
 import { toggleEruda } from "../js/eruda.js";
+import { initSettingsExtras } from "./settings-page.js";
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "n3xn_dexx_browser_state_v1";
@@ -369,6 +370,34 @@ function showHome() {
   $("welcome").hidden = false;
   updateControls(); renderTabs(); status("New tab", "ready"); persistState();
 }
+function openSettings({ syncUrl = true } = {}) {
+  const dialog = $("settings");
+  if (!dialog) return;
+  if (!dialog.open) dialog.showModal();
+  if (syncUrl && location.pathname !== "/dexx/settings") {
+    history.pushState({ dexxSettings: true }, "", "/dexx/settings");
+  }
+}
+function closeSettings() {
+  const dialog = $("settings");
+  if (dialog?.open) dialog.close();
+}
+function setupSettingsNavigation() {
+  const dialog = $("settings");
+  $("settings-open")?.addEventListener("click", () => openSettings());
+  $("active-wisp")?.addEventListener("click", () => openSettings());
+  $("settings-close")?.addEventListener("click", closeSettings);
+  dialog?.addEventListener("close", () => {
+    if (location.pathname === "/dexx/settings") {
+      history.replaceState({}, "", "/dexx/");
+    }
+  });
+  window.addEventListener("popstate", () => {
+    if (location.pathname === "/dexx/settings") openSettings({ syncUrl: false });
+    else if (dialog?.open) dialog.close();
+  });
+  if (/^\/dexx\/settings\/?$/i.test(location.pathname)) openSettings({ syncUrl: false });
+}
 function setupKeyboardShortcuts() {
   document.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
@@ -402,6 +431,7 @@ async function restoreSession() {
 async function boot() {
   const settings = createSettingsController(proxy, status);
   settings.init();
+  initSettingsExtras().catch(error => {\n    const output = $("userscript-status");\n    if (output) output.textContent = "Settings tools failed to initialize: " + (error.message || error);\n    console.error("[Dexx settings] embedded settings initialization failed:", error);\n  });\n  setupSettingsNavigation();
   $("devtools").addEventListener("click", async () => {
     try { await toggleEruda(); }
     catch (error) { status("Eruda failed: " + (error.message || error), "failed"); console.error(error); }

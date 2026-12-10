@@ -7,7 +7,10 @@ export const DEFAULT_WISP = "wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/
 const BARE_MUX_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.7/dist/index.mjs";
 const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs";
 const BASE = new URL("../scramjet/", import.meta.url);
-const PREFIX = new URL("proxy/", BASE).pathname;
+// Each browser UI owns a matching visible proxy route. The shared root SW
+// normalizes both prefixes only at the engine boundary.
+const UI_PREFIX = location.pathname.startsWith("/dexx/") ? "/dexx/" : "/scramjet/";
+const PREFIX = UI_PREFIX + "proxy/";
 const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
 const WASM_PATH = new URL("../scramjet.wasm.wasm", BASE).pathname;
 const WISP_KEY = "n3xn_dexx_wisp";
@@ -380,7 +383,7 @@ export async function initialize({ wisp } = {}) {
       const { DexxController } = window.$dexx_01();
       if (typeof DexxController !== "function") throw new Error("Dexx Proxy controller is unavailable");
       stage = "initializing-controller";
-      reportInit(stage, "Using the n3xn root service worker and /dexx/proxy/ route");
+      reportInit(stage, "Using the n3xn root service worker and " + PREFIX + " route");
       controller = new DexxController({
         prefix: PREFIX,
         codec: { encode: dexxCodecEncode, decode: dexxCodecDecode },
@@ -547,7 +550,7 @@ export function getStatus() {
     prefix: PREFIX,
     controllerAssets: new URL(".", BASE).href,
     wasm: WASM_URL,
-    offlineCache: "n3xn-dexx-proxy-offline-v4",
+    offlineCache: "n3xn-dexx-proxy-offline-v6",
     wispPool: BUILTIN_WISPS.length,
     wispHealth: { ...wispHealth }
   };

@@ -264,19 +264,35 @@ function timeout(promise, label, ms = 15000) {
 async function waitForServiceWorkerControl() {
   if (!("serviceWorker" in navigator)) throw new Error("Service workers are unavailable");
   const registration = await timeout(navigator.serviceWorker.ready, "n3xn service worker activation", 15000);
+  const previous = navigator.serviceWorker.controller;
   try { await timeout(registration.update(), "n3xn service worker update check", 8000); } catch (_) {}
   if (registration.waiting) {
     try { registration.waiting.postMessage("SKIP_WAITING"); } catch (_) {}
   }
-  const active = registration.active;
-  if (active && active.state !== "activated") {
+  const installing = registration.installing;
+  if (installing) {
     await timeout(new Promise((resolve) => {
-      const done = () => {
-        if (active.state === "activated") { active.removeEventListener("statechange", done); resolve(); }
+      const changed = () => {
+        if (installing.state === "activated" || installing.state === "redundant") {
+          installing.removeEventListener("statechange", changed);
+          resolve();
+        }
       };
-      active.addEventListener("statechange", done);
-      done();
-    }), "n3xn service worker activation", 8000);
+      installing.addEventListener("statechange", changed);
+      changed();
+    }), "n3xn service worker update activation", 12000);
+  }
+  if (previous && navigator.serviceWorker.controller === previous && registration.active !== previous) {
+    await timeout(new Promise((resolve) => {
+      const changed = () => {
+        if (navigator.serviceWorker.controller && navigator.serviceWorker.controller !== previous) {
+          navigator.serviceWorker.removeEventListener("controllerchange", changed);
+          resolve();
+        }
+      };
+      navigator.serviceWorker.addEventListener("controllerchange", changed);
+      changed();
+    }), "n3xn updated service worker control", 12000);
   }
   if (navigator.serviceWorker.controller) return navigator.serviceWorker.controller;
   await timeout(new Promise((resolve) => {
@@ -565,5 +581,5 @@ if (typeof window !== "undefined") {
   window.n3xn = window.n3xn || {};
   window.n3xn.proxy = api;
   window["$n3xn-proxy"] = api;
-  try { delete window.n3xn.dexx; } catch (_) {}
+  try { delete window.n3xn.scramjet; } catch (_) {}
 }

@@ -67,7 +67,7 @@
       <input id="wisp-custom" type="url" placeholder="wss://your-wisp.example/" hidden>
       <div class="setting-action"><button id="security-shuffle-toggle" type="button" class="primary" aria-pressed="true">Disable Security Shuffling</button></div>
       <p>Security Shuffling changes the visible Dexx Proxy route using a reversible local codec. It is URL obfuscation, not encryption or a substitute for browser security. <code>file:///</code> paths are treated as virtual n3xn VFS paths, not direct access to the Chromebook disk.</p>
-      <div class="setting-action"><button id="monaco-warm-all" type="button">Cache all Monaco assets offline</button></div>
+      <div class="setting-action"><button id="monaco-warm-all" type="button" class="primary">Cache all Monaco assets offline</button></div>
       <p id="monaco-warm-status">Full package cache is on demand (about 94 MB). Completed assets are skipped on later runs.</p>
       <p>Dexx Proxy checks the WebSocket and then sends a real HTTP request through the tunnel. Failed relays are cooled down and requests can trigger automatic failover.</p>
       <button id="apply-wisp" value="apply" class="primary">Apply transport</button>

@@ -1445,7 +1445,7 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
     const nonceAttr = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' : "";
     let tags = "";
     tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
-    tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-force="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + nonceAttr + '></script>\n';
+    tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + nonceAttr + '></script>\n';
     const userScript = await readDexxUserScript();
     if (userScript) {
       const code = userScript.code.replace(/<\/script/gi, "<\\/script");

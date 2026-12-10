@@ -178,7 +178,7 @@ function isDexxProxyPath(url) {
   // Direct route mode shares /scramjet/ with the browser shell. Only claim
   // recognizable encoded target URLs; leave index.html, app.js, CSS, etc. alone.
   return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~n[12]/i.test(payload) ||
-    /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a):?\/\//i.test(payload);
+    /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a)(?:\/\/|%2f%2f)/i.test(payload);
 }
 
 function dexxRouteEvent(event, worker) {

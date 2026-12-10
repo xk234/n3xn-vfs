@@ -31,6 +31,8 @@
   const escapeAttr = (value) => String(value).replace(/[&<>"']/g, (ch) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[ch]);
+  const nonce = bootstrapScript?.nonce || "";
+  const nonceAttr = nonce ? ' nonce="' + escapeAttr(nonce) + '"' : "";
   const shell = `<!doctype html>
 <html lang="en" data-n3xn-proxy-shell="1">
 <head>
@@ -38,8 +40,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeAttr(initialTitle)}</title>
 <link id="n3xn-proxy-icon" rel="icon" href="${escapeAttr(fallbackIcon)}">
-<script src="/js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="${escapeAttr(location.origin + "/")}"></script>
-<script src="/js/eruda-controls.js" data-n3xn-eruda-controls="1"></script>
+<script src="/js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="${escapeAttr(location.origin + "/")}"${nonceAttr}></script>
+<script src="/js/eruda-controls.js" data-n3xn-eruda-controls="1"${nonceAttr}></script>
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 #n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}

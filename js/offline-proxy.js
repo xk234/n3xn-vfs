@@ -23,7 +23,7 @@ let routeShuffleEnabled = (() => {
 
 function dexxCodecEncode(value) {
   if (!value) return value;
-  if (globalThis.__N3XN_URL_SHUFFLE_ENABLED === false) return encodeURIComponent(value);
+  if (globalThis["dexx.25"] === false) return encodeURIComponent(value);
   const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
   const bytes = new Uint32Array(1);
   if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(bytes);
@@ -71,7 +71,7 @@ function dexxCodecDecode(value) {
 export function isUrlShuffleEnabled() { return routeShuffleEnabled; }
 export function setUrlShuffleEnabled(enabled) {
   routeShuffleEnabled = !!enabled;
-  globalThis.__N3XN_URL_SHUFFLE_ENABLED = routeShuffleEnabled;
+  globalThis["dexx.25"] = routeShuffleEnabled;
   try { navigator.serviceWorker?.controller?.postMessage({ type: "N3XN_URL_SHUFFLE", enabled: routeShuffleEnabled }); } catch (_) {}
   try { localStorage.setItem(URL_SHUFFLE_STORAGE_KEY, routeShuffleEnabled ? "1" : "0"); } catch (_) {}
   return routeShuffleEnabled;
@@ -269,8 +269,10 @@ async function waitForServiceWorkerControl() {
   if (registration.waiting) {
     try { registration.waiting.postMessage("SKIP_WAITING"); } catch (_) {}
   }
-  const installing = registration.installing;
-  if (installing) {
+  const updateWorker = registration.installing || registration.waiting;
+  if (updateWorker) {
+    if (registration.waiting) { try { registration.waiting.postMessage("SKIP_WAITING"); } catch (_) {} }
+    const installing = updateWorker;
     await timeout(new Promise((resolve) => {
       const changed = () => {
         if (installing.state === "activated" || installing.state === "redundant") {
@@ -373,7 +375,7 @@ export async function initialize({ wisp } = {}) {
     try {
       reportInit(stage);
       const serviceWorker = await waitForServiceWorkerControl();
-      globalThis.__N3XN_URL_SHUFFLE_ENABLED = routeShuffleEnabled;
+      globalThis["dexx.25"] = routeShuffleEnabled;
       try { serviceWorker.postMessage({ type: "N3XN_URL_SHUFFLE", enabled: routeShuffleEnabled }); } catch (_) {}
       stage = "checking-proxy-worker-database";
       reportInit(stage);

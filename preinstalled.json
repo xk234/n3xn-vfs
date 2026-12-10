@@ -1,0 +1,11 @@
+{
+  "apps": [
+    {
+      "id": "app-dexx-browser",
+      "name": "Dexx Browser (Beta)",
+      "url": "/dexx/",
+      "icon": "🌐",
+      "shelf": true
+    }
+  ]
+}

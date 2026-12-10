@@ -1006,19 +1006,43 @@ function installPenguinEruda(doc, openPanel = false) {
       if (!window.__penguinErudaBundlePromise) {
         const assetWindow = getN3xnShellWindow(win);
         const assetUrl = new URL("/eruda/eruda.js", assetWindow.location.origin).href;
-        window.__penguinErudaBundlePromise = assetWindow.fetch.call(assetWindow, assetUrl, {
-          mode: "cors",
-          credentials: "omit",
-          cache: "force-cache"
-        }).then((response) => {
+        window.__penguinErudaBundlePromise = (async () => {
+          // The SW warms the official Eruda bundle into this same-origin cache
+          // during install. Read CacheStorage first: parent.fetch may be the
+          // Scramjet-wrapped fetch and can mistake this shell asset for a
+          // same-origin target request, returning a synthetic HTTP 500.
+          try {
+            const storage = assetWindow.caches || win.caches;
+            if (storage && typeof storage.open === "function") {
+              const cache = await storage.open("n3xn-local-vendor-v5");
+              const cached = await cache.match(assetUrl);
+              if (cached && cached.ok) {
+                const type = (cached.headers.get("content-type") || "").toLowerCase();
+                if (!type.includes("text/html")) {
+                  const cachedSource = await cached.text();
+                  if (cachedSource && cachedSource.length >= 10000 && !/^\\s*</.test(cachedSource)) {
+                    console.info("[Penguin Pop Out] Eruda bundle loaded from the local vendor cache.");
+                    return cachedSource;
+                  }
+                }
+              }
+            }
+          } catch (cacheError) {
+            console.debug("[Penguin Pop Out] Eruda cache read unavailable; trying shell fetch:", cacheError);
+          }
+          const response = await assetWindow.fetch.call(assetWindow, assetUrl, {
+            mode: "cors",
+            credentials: "omit",
+            cache: "force-cache"
+          });
           if (!response.ok) throw new Error("Local /eruda/eruda.js returned HTTP " + response.status);
           if ((response.headers.get("content-type") || "").toLowerCase().includes("text/html"))
             throw new Error("Local Eruda URL returned HTML, not JavaScript");
-          return response.text();
-        }).then((source) => {
-          if (!source || source.length < 10000 || /^\s*</.test(source)) throw new Error("Eruda bundle response was empty, HTML, or incomplete");
+          const source = await response.text();
+          if (!source || source.length < 10000 || /^\\s*</.test(source))
+            throw new Error("Eruda bundle response was empty, HTML, or incomplete");
           return source;
-        }).catch((error) => {
+        })().catch((error) => {
           window.__penguinErudaBundlePromise = null;
           throw error;
         });

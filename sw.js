@@ -1316,6 +1316,20 @@ async function initializeDexxWorkerConfig(worker) {
   return worker.config;
 }
 
+function dexxTargetUrlFromRoute(requestUrl) {
+  try {
+    const url = new URL(requestUrl);
+    const prefix = DEXX_PREFIXES.find(item => url.pathname.startsWith(item));
+    if (!prefix) return "";
+    let payload = url.pathname.slice(prefix.length);
+    if (/^(?:_n3|~n1|~n2\\.)/i.test(payload)) payload = unshuffleRoutePayload(payload);
+    else payload = decodeURIComponent(payload);
+    return /^(?:https?|wss?|file|vfs|n3xn):\\/\\//i.test(payload) ? payload : "";
+  } catch (_) {
+    return "";
+  }
+}
+
 function injectN3xnRuntimeIntoDexxHtml(response, requestUrl) {
   if (!response || response.status === 204 || response.status === 304) return Promise.resolve(response);
   const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
@@ -1337,11 +1351,13 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl) {
     const cloakUrl = new URL("/js/proxy-page-shell.js", self.location.origin).href;
     const proxyRoute = String(requestUrl || "");
     const proxyRouteAttr = proxyRoute.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    const targetUrl = dexxTargetUrlFromRoute(proxyRoute);
+    const targetUrlAttr = targetUrl.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
     const nonceMatch = out.match(/<script\b[^>]*\bnonce\s*=\s*["']([^"']+)["']/i);
     const nonceAttr = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' : "";
     let tags = "";
     if (!hasAgent) tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
-    if (!hasCloak) tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-url="' + proxyRouteAttr + '"' + nonceAttr + '></script>\n';
+    if (!hasCloak) tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + nonceAttr + '></script>\n';
     if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
     else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
     const headers = new Headers(response.headers);

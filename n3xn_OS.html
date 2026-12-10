@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<meta name="description" content="n3xn Virtual Operating System — ChromeOS-style browser OS with Seraph theme, IndexedDB persistence, cloaking, apps, and n3xn DevTools" />
+<meta name="description" content="n3xn Virtual Operating System — ChromeOS-style browser OS with Seraph theme, IndexedDB persistence, Dexx proxy, and Eruda diagnostics" />
 <title>n3xn</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121820'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-size='28' font-family='system-ui' fill='%238ab4f8'%3En3%3C/text%3E%3C/svg%3E" />
 <style>
@@ -1121,7 +1121,13 @@ html.glass-on .browser-chrome .bw-bookmarks {
       <label class="chk"><input type="checkbox" id="set-allowfs" checked /> allowfullscreen on iframes</label>
       <label class="chk"><input type="checkbox" id="set-glass" checked /> Glassmorphism UI</label>
       <label class="chk"><input type="checkbox" id="set-prompt-fs" checked /> Prompt for OS fullscreen on load</label>
-      <label class="chk"><input type="checkbox" id="set-inject-dt" checked /> Inject DevTools into same-origin iframes (unblocker)</label>
+      <label class="chk"><input type="checkbox" id="set-inject-dt" checked /> Inject the n3xn Eruda runtime into same-origin frames</label>
+      <div class="field">
+        <label>Dexx Wisp endpoint (blank = automatic pool)</label>
+        <input id="set-dexx-wisp" type="url" placeholder="wss://your-wisp.example/" />
+      </div>
+      <label class="chk"><input type="checkbox" id="set-dexx-shuffle" checked /> Dexx Security URL Shuffling</label>
+      <p style="grid-column:1/-1;color:var(--muted);font-size:12px">The legacy Browser window routes web tabs through <code>/dexx/</code>. Shuffling is reversible URL obfuscation, not encryption. Wisp selection is stored for this n3xn OS profile.</p>
       <div class="field">
         <label>Desktop background URL (image / GIF)</label>
         <input id="set-desktop-bg" type="text" placeholder="https://…/wallpaper.gif or leave blank" />
@@ -1343,6 +1349,8 @@ html.glass-on .browser-chrome .bw-bookmarks {
       desktopDim: 0.35,
       promptFullscreen: true,
       injectDevtoolsIntoFrames: true,
+      dexxWisp: '',
+      dexxShuffle: true,
       globalBrightness: 1,
       globalContrast: 1,
       globalSaturate: 1,
@@ -1620,30 +1628,45 @@ html.glass-on .browser-chrome .bw-bookmarks {
     } else if (isAbout(tab.url)) {
       wrap.appendChild(buildAboutPage(tab));
     } else {
-      const iframe = document.createElement('iframe');
-      iframe.setAttribute('allow', tab.allow || state.settings.defaultAllow || DEFAULT_ALLOW);
-      iframe.setAttribute('sandbox', state.settings.defaultSandbox || DEFAULT_SANDBOX);
-      if (tab.allowFullscreen !== false && (tab.allowFullscreen || state.settings.allowFullscreen)) {
-        iframe.setAttribute('allowfullscreen', '');
-      }
-      iframe.setAttribute('referrerpolicy', 'no-referrer');
-      iframe.loading = 'eager';
-      const fakeSrc = state.settings.blocksiFakeSrc || BLOCKSI_FAKE_SRC;
-      const fakeProc = state.settings.blocksiProcessed || BLOCKSI_PROC;
-      iframe.setAttribute('data-blocksi-src', fakeSrc);
-      iframe.setAttribute('data-blocksi-processed', fakeProc);
-      iframe.src = tab.url;
       wrap.classList.add('loading');
-      iframe.addEventListener('load', () => {
-        wrap.classList.remove('loading');
-        tryUpdateTabMeta(tab, iframe);
-        tryInjectDevtoolsIntoFrame(iframe, tab);
-        injectAntiBlocksiIntoFrame(iframe); // immediate inside frame document
-        if (win._el) renderBrowserUI(win, win._el);
-      });
-      iframe.addEventListener('error', () => wrap.classList.remove('loading'));
-      tab._iframe = iframe;
-      wrap.appendChild(iframe);
+      const openThroughDexx = async () => {
+        try {
+          const dexx = await import('./js/offline-proxy.js');
+          dexx.setRoutePrefix('/dexx/', { persist: false });
+          await dexx.initialize(state.settings.dexxWisp ? { wisp: state.settings.dexxWisp } : {});
+          dexx.setUrlShuffleEnabled(state.settings.dexxShuffle !== false);
+          const proxyFrame = await dexx.createFrame(wrap, '', {
+            title: 'n3xn OS browser tab',
+            allow: tab.allow || state.settings.defaultAllow || DEFAULT_ALLOW
+          });
+          const iframe = proxyFrame.frame;
+          iframe.dataset.n3xnProxyTopLevel = '1';
+          iframe.setAttribute('sandbox', state.settings.defaultSandbox || DEFAULT_SANDBOX);
+          if (tab.allowFullscreen !== false && (tab.allowFullscreen || state.settings.allowFullscreen)) iframe.setAttribute('allowfullscreen', '');
+          iframe.setAttribute('referrerpolicy', 'no-referrer');
+          iframe.loading = 'eager';
+          const fakeSrc = state.settings.blocksiFakeSrc || BLOCKSI_FAKE_SRC;
+          const fakeProc = state.settings.blocksiProcessed || BLOCKSI_PROC;
+          iframe.setAttribute('data-blocksi-src', fakeSrc);
+          iframe.setAttribute('data-blocksi-processed', fakeProc);
+          tab._iframe = iframe;
+          tab._dexxFrame = proxyFrame;
+          iframe.addEventListener('load', () => {
+            wrap.classList.remove('loading');
+            tryUpdateTabMeta(tab, iframe);
+            tryInjectDevtoolsIntoFrame(iframe, tab);
+            injectAntiBlocksiIntoFrame(iframe);
+            if (win._el) renderBrowserUI(win, win._el);
+          });
+          iframe.addEventListener('error', () => wrap.classList.remove('loading'));
+          proxyFrame.go(tab.url);
+        } catch (error) {
+          wrap.classList.remove('loading');
+          loading.textContent = 'Dexx Proxy failed: ' + (error?.message || error);
+          console.error('[n3xn OS] Dexx frame startup failed:', error);
+        }
+      };
+      openThroughDexx();
     }
     applySurfaceFilter(wrap, tab);
     tab._wrap = wrap;
@@ -1766,62 +1789,66 @@ html.glass-on .browser-chrome .bw-bookmarks {
     try {
       const doc = iframe.contentDocument;
       const win = iframe.contentWindow;
-      if (!doc || !win) return;
-      if (doc.getElementById('n3xn-dt-injected')) return;
-      const mark = doc.createElement('meta');
-      mark.id = 'n3xn-dt-injected';
-      (doc.head || doc.documentElement).appendChild(mark);
-
-      // Always inject console capture into same-origin frames (proxy)
+      if (!doc || !win || !doc.documentElement) return;
+      if (doc.querySelector('script[data-n3xn-runtime-devtools="1"]')) {
+        if (surface) surface._dtInjected = true;
+        return;
+      }
       installConsoleCaptureOn(win);
-
-      // Try CDN DevTools; on failure show Logs button inside the frame
-      const css = doc.createElement('link');
-      css.rel = 'stylesheet';
-      css.href = 'https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.css';
-      (doc.head || doc.documentElement).appendChild(css);
-      const s = doc.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.js';
-      s.async = true;
-      s.onerror = function () {
-        try { ensureDevtoolsFallbackButton(doc, win); } catch (e) {}
+      const addScript = (src, attrs) => {
+        const script = doc.createElement('script');
+        script.src = new URL(src, location.origin).href;
+        script.async = false;
+        Object.entries(attrs || {}).forEach(([key, value]) => script.setAttribute(key, value));
+        (doc.head || doc.documentElement).appendChild(script);
+        return script;
       };
-      (doc.head || doc.documentElement).appendChild(s);
-      // If CDN is slow/blocked, still offer button after a short wait
-      setTimeout(function () {
-        try {
-          if (!win.__n3xnDtUiReady) ensureDevtoolsFallbackButton(doc, win);
-        } catch (e) {}
-      }, 2500);
+      addScript('/js/penguin-eruda.js', {
+        'data-n3xn-runtime-devtools': '1',
+        'data-n3xn-asset-base': location.origin + '/'
+      });
+      addScript('/js/eruda-controls.js', { 'data-n3xn-eruda-controls': '1' });
       if (surface) surface._dtInjected = true;
-    } catch (e) {
-      // cross-origin outside proxy
+    } catch (error) {
+      // Outside-origin frames cannot be instrumented by the OS shell.
     }
   }
 
   function tryUpdateTabMeta(tab, iframe) {
-    // Cross-origin: limited. Poll title/favicon via document when same-origin.
     try {
+      const win = iframe.contentWindow;
       const doc = iframe.contentDocument;
-      if (doc) {
-        const t = doc.title;
-        if (t && !tab.customTitle) {
-          tab.title = t;
-          renderTabstrip();
-          updateOmnibox();
+      if (!doc || !win) return;
+      const inner = doc.querySelector('#n3xn-proxy-page');
+      const pageWin = inner?.contentWindow || win;
+      const pageDoc = inner?.contentDocument || doc;
+      try {
+        const actual = pageWin.location.href;
+        if (actual && /^https?:/i.test(actual)) {
+          const parsed = new URL(actual);
+          if (parsed.origin !== location.origin && !tab.customTitle) tab.url = parsed.href;
         }
-        const link = doc.querySelector('link[rel*="icon"]');
-        if (link && link.href && !tab.customFavicon) {
-          tab.favicon = link.href;
-          renderTabstrip();
-        }
+      } catch (_) {}
+      const title = String(pageDoc?.title || doc.title || '').trim();
+      if (title && !tab.customTitle && title !== tab.title) tab.title = title.slice(0, 300);
+      const link = pageDoc?.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');
+      if (link && !tab.customFavicon) {
+        try {
+          const href = new URL(link.getAttribute('href') || link.href, pageWin.location.href).href;
+          if (/^(https?:|data:|blob:)/i.test(href)) tab.favicon = href;
+        } catch (_) {}
       }
-    } catch {
-      // cross-origin — keep URL-based favicon/title
-      if (!tab.title) {
-        try { tab.title = new URL(tab.url).hostname; } catch {}
-        renderTabstrip();
+      if (!tab._metaObserver && pageDoc?.documentElement && pageWin.MutationObserver) {
+        tab._metaObserver = new pageWin.MutationObserver(() => {
+          tryUpdateTabMeta(tab, iframe);
+        });
+        tab._metaObserver.observe(pageDoc.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
       }
+      renderTabstrip();
+      updateOmnibox();
+    } catch (_) {
+      // Cross-origin fallback: retain the last known URL/title/icon.
+      if (!tab.title) { try { tab.title = new URL(tab.url).hostname; } catch {} }
     }
     addHistory(tab.url, displayTitle(tab));
     scheduleSave();
@@ -2566,6 +2593,8 @@ html.glass-on .browser-chrome .bw-bookmarks {
     document.getElementById('set-glass').checked = s.glass !== false;
     document.getElementById('set-prompt-fs').checked = s.promptFullscreen !== false;
     document.getElementById('set-inject-dt').checked = s.injectDevtoolsIntoFrames !== false;
+    document.getElementById('set-dexx-wisp').value = s.dexxWisp || '';
+    document.getElementById('set-dexx-shuffle').checked = s.dexxShuffle !== false;
     document.getElementById('set-desktop-bg').value = s.desktopBg || '';
     document.getElementById('set-desktop-fit').value = s.desktopFit || 'cover';
     document.getElementById('set-desktop-pos').value = s.desktopPos || 'center';
@@ -3597,6 +3626,18 @@ html.glass-on .browser-chrome .bw-bookmarks {
       state.settings.glass = document.getElementById('set-glass').checked;
       state.settings.promptFullscreen = document.getElementById('set-prompt-fs').checked;
       state.settings.injectDevtoolsIntoFrames = document.getElementById('set-inject-dt').checked;
+      state.settings.dexxWisp = document.getElementById('set-dexx-wisp').value.trim();
+      state.settings.dexxShuffle = document.getElementById('set-dexx-shuffle').checked;
+      try {
+        localStorage.setItem('n3xn_dexx_os_wisp', state.settings.dexxWisp);
+        localStorage.setItem('n3xn_dexx_os_shuffle', state.settings.dexxShuffle ? '1' : '0');
+        import('./js/offline-proxy.js').then(async (dexx) => {
+          dexx.setRoutePrefix('/dexx/', { persist: false });
+          dexx.setUrlShuffleEnabled(state.settings.dexxShuffle);
+          if (state.settings.dexxWisp) await dexx.setWisp(state.settings.dexxWisp);
+          else await dexx.initialize();
+        }).catch((error) => console.warn('[n3xn OS] Dexx settings apply failed:', error));
+      } catch (error) { console.warn('[n3xn OS] Could not save Dexx settings:', error); }
       state.settings.desktopBg = document.getElementById('set-desktop-bg').value.trim();
       state.settings.desktopFit = document.getElementById('set-desktop-fit').value;
       state.settings.desktopPos = document.getElementById('set-desktop-pos').value;
@@ -3953,32 +3994,21 @@ html.glass-on .browser-chrome .bw-bookmarks {
 
   function injectDevTools() {
     installConsoleCaptureOn(window);
-    // Try CDN DevTools; always ensure fallback FAB
-    try {
-      var css = document.createElement('link');
-      css.rel = 'stylesheet';
-      css.href = 'https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.css';
-      document.head.appendChild(css);
-      var s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/gh/kbsigmaboy67AtSchool/git@main/public/devtools.js';
-      s.async = true;
-      var cdnOk = false;
-      s.onload = function () {
-        cdnOk = true;
-        window.__n3xnDtUiReady = true;
+    if (!document.querySelector('script[data-n3xn-runtime-devtools="1"]')) {
+      const script = document.createElement('script');
+      script.src = new URL('/js/penguin-eruda.js', location.origin).href;
+      script.dataset.n3xnRuntimeDevtools = '1';
+      script.dataset.n3xnAssetBase = location.origin + '/';
+      script.onload = () => {
+        if (!document.querySelector('script[data-n3xn-eruda-controls="1"]')) {
+          const controls = document.createElement('script');
+          controls.src = new URL('/js/eruda-controls.js', location.origin).href;
+          controls.dataset.n3xnErudaControls = '1';
+          document.head.appendChild(controls);
+        }
       };
-      s.onerror = function () {
-        console.warn('n3xn DevTools CDN failed — using Logs button');
-        ensureDevtoolsFallbackButton(document, window);
-      };
-      document.head.appendChild(s);
-      setTimeout(function () {
-        if (!window.__n3xnDtUiReady) ensureDevtoolsFallbackButton(document, window);
-      }, 2500);
-    } catch (e) {
-      ensureDevtoolsFallbackButton(document, window);
+      document.head.appendChild(script);
     }
-    // Expose helpers
     window.openN3xnLogWindow = openN3xnLogWindow;
     window.openLogsApp = openLogsApp;
   }

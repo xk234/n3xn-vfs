@@ -1,15 +1,12 @@
 # n3xn Dexx Proxy backend
 
-The Dexx Proxy engine is shared by two browser entry points:
+The Dexx browser UI and all static engine files live at **/dexx/**. The root service worker reserves **/scramjet/** for proxy traffic only; it is not a browser-shell or static-asset directory.
 
-- /dexx/ uses /dexx/.
-- /dexx/ uses /dexx/.
-
-These are distinct visible route prefixes, not two UI aliases that both generate Scramjet URLs. The root n3xn service worker owns the origin-wide fetch scope and normalizes requests to the currently initialized engine config at the final routing boundary. **Do not register a second service worker under either browser path.**
+Proxy URLs can use either /dexx/ or /scramjet/ as their visible route prefix. The root n3xn service worker owns the origin-wide fetch scope and normalizes proxy requests to the currently initialized engine config at the final routing boundary. **Do not register a second service worker under either path.**
 
 ## Modular browser layout
 
-- index.html, app.css: shared browser shell and styling, served through either UI path.
+- index.html, app.css: browser shell and styling, served directly from /dexx/.
 - app.js: browser orchestration and tab lifecycle.
 - modules/settings.js: transport selection and Security Shuffling controls.
 - ../js/offline-proxy.js: controller, Wisp/Bare-Mux transport, route codec, and frame API.

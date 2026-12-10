@@ -118,7 +118,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   function mapPackagePath(name){
     if(!name.startsWith("package/") || name.includes("\\") || name.split("/").includes("..")) return null;
     const mappings=[
-      ["package/min/","monaco/"],
+      ["package/min/","monaco/min/"],
       ["package/dev/","monaco/dev/"],
       ["package/esm/","monaco/esm/"],
       ["package/min-maps/","monaco/min-maps/"]
@@ -234,7 +234,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       if(!packageInfo || packageInfo.name!=="monaco-editor" || packageInfo.version!=="0.52.0"){
         throw new Error("This is not the expected official monaco-editor 0.52.0 npm package archive. No branch commit was made.");
       }
-      const required=["monaco/vs/loader.js","monaco/vs/editor/editor.main.js","monaco/dev/vs/editor/editor.main.js","monaco/esm/vs/editor/editor.main.js"];
+      const required=["monaco/min/vs/loader.js","monaco/min/vs/editor/editor.main.js","monaco/dev/vs/editor/editor.main.js","monaco/esm/vs/editor/editor.main.js"];
       const got=new Set(entries.map(e=>e.path));
       for(const path of required)if(!got.has(path))throw new Error("Archive is missing required distribution file: "+path);
       if(entries.length!==1467)throw new Error("Expected all 1,467 Monaco 0.52.0 package files, but mapped "+entries.length+" (archive entries: "+seen+"). No branch commit was made.");
@@ -263,7 +263,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         body:JSON.stringify({sha:newCommit.sha,force:false})
       },"Update branch");
       progress(100);
-      status("SUCCESS — Monaco Editor 0.52.0 is committed.\nPackage files: "+packageFileCount+"\nBuilt-in language registrations: "+languageManifest.length+"\nSkipped non-package entries: "+skipped+"\nCommit: "+newCommit.sha+"\nRuntime: /monaco/vs/loader.js\nOther distributions: /monaco/dev/, /monaco/esm/, /monaco/min-maps/\n\nYou can now close this tab. The token has been cleared.");
+      status("SUCCESS — Monaco Editor 0.52.0 is committed.\nPackage files: "+packageFileCount+"\nBuilt-in language registrations: "+languageManifest.length+"\nSkipped non-package entries: "+skipped+"\nCommit: "+newCommit.sha+"\nRuntime: /monaco/min/vs/loader.js\nOther distributions: /monaco/dev/, /monaco/esm/, /monaco/min-maps/\n\nYou can now close this tab. The token has been cleared.");
     }catch(error){
       status("UPLOAD STOPPED\n"+(error&&error.message?error.message:String(error))+"\n\nNo branch commit is made unless the final Git tree/commit/ref steps all succeed. Any already-uploaded blobs that were not committed are unreachable Git objects.");
       $("status").className="bad";

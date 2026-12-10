@@ -15,7 +15,7 @@
     <div class="top-actions">
       <span id="engine-status" class="status"><i></i> Starting backend</span>
       <button id="devtools" class="tool-button" title="Open n3xn Eruda">⌘ DevTools</button>
-      <button id="settings-open" class="tool-button" type="button" title="Open Dexx browser settings">⚙ Settings</button>
+      <a id="settings-open" class="tool-button" href="./settings.html" title="Open full Dexx settings">⚙ Settings</a>
       <a class="tool-button" href="../" title="Return to n3xn VFS">VFS ↗</a>
     </div>
   </header>
@@ -55,34 +55,7 @@
       <p class="beta-note">VERY BETA · Not a replacement for your regular browser. Some sites, downloads, sign-ins, and media may fail.</p>
     </section>
   </main>
-  <footer class="statusbar"><span id="status-text">Preparing Dexx Proxy…</span><button id="active-wisp" class="tool-button" type="button" title="Configure Wisp transport">Wisp: —</button></footer>
-  <dialog id="settings">
-    <form method="dialog" class="settings-panel">
-      <div class="dialog-head"><b>Dexx Proxy settings</b><button value="cancel" aria-label="Close">×</button></div>
-      <label for="wisp-select">Wisp transport</label>
-      <select id="wisp-select">
-        <option value="wss://wisp.mercurywork.shop/">Mercury Workshop</option>
-        <option value="wss://anura.pro/">Anura</option>
-        <option value="wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/">Reeyuki</option>
-        <option value="wss://reeyukiwisp.onrender.com/">Reeyuki 2</option>
-        <option value="custom">Custom…</option>
-      </select>
-      <input id="wisp-custom" type="url" placeholder="wss://your-wisp.example/" hidden>
-      <label for="proxy-route-prefix">Proxy URL route</label>
-      <select id="proxy-route-prefix">
-        <option value="/dexx/">/dexx/ — Dexx route</option>
-        <option value="/scramjet/">/scramjet/ — Scramjet route</option>
-      </select>
-      <p>Choose which visible path is used for proxied URLs. The Dexx home page at <code>/dexx/</code> still opens this browser; encoded target URLs use the selected route. Existing Scramjet shell assets remain available.</p>
-      <div class="setting-action"><button id="apply-route-prefix" type="button" class="primary">Apply proxy route</button></div>
-      <div class="setting-action"><button id="security-shuffle-toggle" type="button" class="primary" aria-pressed="true">Disable Security Shuffling</button></div>
-      <p>Security Shuffling changes the visible Dexx Proxy route using a reversible local codec. It is URL obfuscation, not encryption or a substitute for browser security. <code>file:///</code> paths are treated as virtual n3xn VFS paths, not direct access to the Chromebook disk.</p>
-      <div class="setting-action"><button id="monaco-warm-all" type="button" class="primary">Cache all Monaco assets offline</button></div>
-      <p id="monaco-warm-status">Full package cache is on demand (about 94 MB). Completed assets are skipped on later runs.</p>
-      <p>Dexx Proxy checks the WebSocket and then sends a real HTTP request through the tunnel. Failed relays are cooled down and requests can trigger automatic failover.</p>
-      <button id="apply-wisp" value="apply" class="primary">Apply transport</button>
-    </form>
-  </dialog>
+  <footer class="statusbar"><span id="status-text">Preparing Dexx Proxy…</span><a id="active-wisp" class="tool-button" href="./settings.html" title="Open Dexx settings">Wisp: —</a></footer>
   <script type="module">
     import { activatePenguinStyleCloakShell } from "../n3xn-cloak-privacy-tools/cloak-shell.js";
     import "./api.js";

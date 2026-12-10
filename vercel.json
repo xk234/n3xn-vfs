@@ -119,44 +119,16 @@
       "destination": "/dexx/"
     },
     {
-      "source": "/dexx/",
-      "destination": "/scramjet/"
-    },
-    {
-      "source": "/dexx/index.html",
-      "destination": "/scramjet/index.html"
-    },
-    {
-      "source": "/dexx/app.css",
-      "destination": "/scramjet/app.css"
-    },
-    {
-      "source": "/dexx/app.js",
-      "destination": "/scramjet/app.js"
-    },
-    {
-      "source": "/dexx/api.js",
-      "destination": "/scramjet/api.js"
-    },
-    {
-      "source": "/dexx/settings.html",
-      "destination": "/scramjet/settings.html"
-    },
-    {
-      "source": "/dexx/settings-page.js",
-      "destination": "/scramjet/settings-page.js"
-    },
-    {
-      "source": "/dexx/modules/:path*",
-      "destination": "/scramjet/modules/:path*"
-    },
-    {
       "source": "/github-assets/:tag/:file",
       "destination": "https://github.com/kbsigmaboy67AtSchool/minecraft/releases/download/:tag/:file"
     },
     {
       "source": "/dexx/settings",
-      "destination": "/scramjet/settings.html"
+      "destination": "/dexx/settings.html"
+    },
+    {
+      "source": "/dexx/settings/",
+      "destination": "/dexx/settings.html"
     }
   ]
 }

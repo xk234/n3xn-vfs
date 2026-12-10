@@ -9,6 +9,7 @@
 /dexx/api.js  /scramjet/api.js  200
 /dexx/settings  /scramjet/settings.html  200
 /dexx/settings.html  /scramjet/settings.html  200
+/scramjet/settings  /scramjet/settings.html  200
 /dexx/settings-page.js  /scramjet/settings-page.js  200
 /dexx/modules/*  /scramjet/modules/:splat  200
 

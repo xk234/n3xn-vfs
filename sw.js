@@ -1316,7 +1316,7 @@ async function initializeDexxWorkerConfig(worker) {
   return worker.config;
 }
 
-function injectN3xnErudaIntoDexxHtml(response, requestUrl) {
+function injectN3xnRuntimeIntoDexxHtml(response, requestUrl) {
   if (!response || response.status === 204 || response.status === 304) return Promise.resolve(response);
   const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
   if (!contentType.includes("text/html")) return Promise.resolve(response);
@@ -1362,7 +1362,7 @@ async function fetchDexxOffline(event) {
   const privateRequest = event.request.headers.has("Authorization") || /[?&](?:token|access_token|auth|signature|sig|key)=/i.test(requestUrl.search);
   if (isGet && !privateRequest) {
     const hit = await cache.match(event.request);
-    if (hit) return event.request.method === "HEAD" ? hit : await injectN3xnErudaIntoDexxHtml(hit, requestUrl.href);
+    if (hit) return event.request.method === "HEAD" ? hit : await injectN3xnRuntimeIntoDexxHtml(hit, requestUrl.href);
   }
   try {
     const worker = dexxWorker || await dexxWorkerReady;
@@ -1377,7 +1377,7 @@ async function fetchDexxOffline(event) {
     const routedEvent = dexxRouteEvent(event, worker);
     if (!worker.route(routedEvent)) return new Response("Not a Dexx Proxy route", { status: 404 });
     let response = await worker.fetch(routedEvent);
-    if (event.request.method !== "HEAD") response = await injectN3xnErudaIntoDexxHtml(response, requestUrl.href);
+    if (event.request.method !== "HEAD") response = await injectN3xnRuntimeIntoDexxHtml(response, requestUrl.href);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
     const cacheControl = response.headers.get("Cache-Control") || "";
     const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm)/i.test(contentType);

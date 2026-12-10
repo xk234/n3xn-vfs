@@ -1,0 +1,158 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": null,
+  "installCommand": null,
+  "outputDirectory": ".",
+  "cleanUrls": false,
+  "trailingSlash": true,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-transform"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/javascript; charset=utf-8"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-transform"
+        }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-transform"
+        }
+      ]
+    },
+    {
+      "source": "/(.*).js",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/javascript; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-transform"
+        }
+      ]
+    },
+    {
+      "source": "/(.*).css",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/css; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-transform"
+        }
+      ]
+    },
+    {
+      "source": "/(.*).html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-transform"
+        }
+      ]
+    },
+    {
+      "source": "/__monaco__/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, no-transform"
+        }
+      ]
+    },
+    {
+      "source": "/__pyodide__/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, no-transform"
+        }
+      ]
+    },
+    {
+      "source": "/__cdn__/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, no-transform"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/dexx",
+      "destination": "/dexx/"
+    },
+    {
+      "source": "/dexx/",
+      "destination": "/scramjet/"
+    },
+    {
+      "source": "/dexx/index.html",
+      "destination": "/scramjet/index.html"
+    },
+    {
+      "source": "/dexx/app.css",
+      "destination": "/scramjet/app.css"
+    },
+    {
+      "source": "/dexx/app.js",
+      "destination": "/scramjet/app.js"
+    },
+    {
+      "source": "/dexx/api.js",
+      "destination": "/scramjet/api.js"
+    },
+    {
+      "source": "/dexx/settings.html",
+      "destination": "/scramjet/settings.html"
+    },
+    {
+      "source": "/dexx/settings-page.js",
+      "destination": "/scramjet/settings-page.js"
+    },
+    {
+      "source": "/dexx/modules/:path*",
+      "destination": "/scramjet/modules/:path*"
+    },
+    {
+      "source": "/github-assets/:tag/:file",
+      "destination": "https://github.com/kbsigmaboy67AtSchool/minecraft/releases/download/:tag/:file"
+    }
+  ]
+}

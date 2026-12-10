@@ -218,6 +218,37 @@ function dexxRouteEvent(event, worker) {
   });
 }
 
+function readDexxUserScript() {
+  return new Promise(resolve => {
+    let request;
+    try {
+      request = indexedDB.open("dexx.settings", 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains("scripts")) request.result.createObjectStore("scripts");
+      };
+      request.onerror = () => resolve(null);
+      request.onsuccess = () => {
+        const db = request.result;
+        try {
+          const tx = db.transaction("scripts", "readonly");
+          const get = tx.objectStore("scripts").get("main");
+          get.onsuccess = () => {
+            const value = get.result;
+            db.close();
+            resolve(value && value.enabled === true && typeof value.code === "string" && value.code.trim() ? value : null);
+          };
+          get.onerror = () => { db.close(); resolve(null); };
+        } catch (_) {
+          db.close();
+          resolve(null);
+        }
+      };
+    } catch (_) {
+      resolve(null);
+    }
+  });
+}
+
 function openDexxDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("dexx.01", 1);
@@ -515,6 +546,8 @@ const SHELL_URLS = [
   "./scramjet/app.css",
   "./scramjet/app.js",
   "./scramjet/modules/settings.js",
+  "./scramjet/settings.html",
+  "./scramjet/settings-page.js",
   "./scramjet/api.js",
   "./scramjet/penguinproxy-sw.reference.js",
   "./scramjet/penguinproxy-script.reference.js",
@@ -1387,7 +1420,7 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isTopLevelDocument 
     // attributes as proof that the runtime actually executed: strip our own
     // old tags and inject a fresh pair on every HTML document response.
     let out = String(html).replace(/^\uFEFF/, "");
-    out = out.replace(/<script\b(?=[^>]*\bdata-n3xn-(?:runtime-agent|proxy-cloak)=["']1["'])[^>]*>\s*<\/script>/gi, "");
+    out = out.replace(/<script\b(?=[^>]*\bdata-n3xn-(?:runtime-agent|proxy-cloak|userscript)=["']1["'])[^>]*>[\s\S]*?<\/script>/gi, "");
     // The cloak replaces the original top-level document with a lightweight
     // shell. DevTools must NOT be injected here: the shell controller loads
     // Eruda asynchronously after the inner page frame starts.
@@ -1409,6 +1442,11 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isTopLevelDocument 
     let tags = "";
     tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
     tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-force="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + nonceAttr + '></script>\n';
+    const userScript = await readDexxUserScript();
+    if (userScript) {
+      const code = userScript.code.replace(/<\/script/gi, "<\\/script");
+      tags += '<script data-n3xn-userscript="1"' + nonceAttr + '>' + code + '</script>\n';
+    }
     if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
     else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
     const headers = new Headers(response.headers);

@@ -2,13 +2,14 @@
 
 All n3xn surfaces use the same Eruda 3.4.3 integration:
 
-- /js/penguin-eruda.js captures early diagnostics, initializes the full n3xn tool set, installs the Sources/Console Monaco editors, and adds n3xn enhancements.
-- /js/eruda-controls.js handles the shell toolbar and pointer-based floating-entry drag behavior.
-- /eruda/eruda.js is the official Eruda 3.4.3 browser bundle.
-- /eruda/n3xn-eruda.css is the n3xn theme/context-menu styling.
+- /eruda/eruda.js — committed official Eruda 3.4.3 browser bundle (the bundle banner identifies v3.4.3).
+- /eruda/n3xn-eruda.css — n3xn theme/context-menu styling.
+- /js/penguin-eruda.js — early diagnostic capture, full n3xn tool initialization, Sources/Console Monaco editors, and proxy-safe blob injection.
+- /js/eruda-controls.js — shell toolbar and pointer-based floating-entry drag behavior.
+- /js/eruda.js — shared public open/toggle API and pinned optional Eruda plugins.
 
-The root service worker first checks the repository/cache for /eruda/eruda.js, then retrieves the exact pinned package entry https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js, validates it as JavaScript, and caches it at the same-origin path. This keeps proxy pages on the same blob-injection path as ordinary n3xn HTML previews and prevents Scramjet from rewriting Eruda's bundle internals.
+The root service worker serves the committed same-origin bundle first, validates and caches it, and falls back to the exact pinned package URL https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js only if the local asset is unavailable. Proxied HTML responses load the same penguin-eruda.js integration as ordinary n3xn HTML previews. That integration fetches the bundle through the trusted shell, creates a persistent blob: URL, and executes it inside the page frame so Scramjet does not rewrite Eruda's bundled modules.
 
-For reliable first-use offline operation, install/update the root service worker while online so it can warm Eruda 3.4.3 and its pinned plugins. The repository currently contains the n3xn CSS and integration scripts; the vendor bundle is supplied by the pinned CDN fallback unless it is later committed directly.
+For first-use offline readiness, install/update the root service worker while online so it can warm the Eruda bundle and its pinned plugins.
 
-Keep the upstream Eruda license and package attribution with any vendored bundle.
+Keep the upstream Eruda license and package attribution with the vendored bundle.

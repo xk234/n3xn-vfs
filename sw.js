@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.87-beta — shared Dexx/Scramjet shell and tab runtime */
-const SHELL = "n3xn-shell-v4-0-87";
+/* n3xn VFS SW v4.0.88-beta — SW-level Eruda + forced top-level cloak injection */
+const SHELL = "n3xn-shell-v4-0-88";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v9";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v10";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -1339,7 +1339,12 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl) {
     if (!html) return response;
     const hasAgent = /data-n3xn-runtime-agent=["']1["']/.test(html);
     const hasCloak = /data-n3xn-proxy-cloak=["']1["']/.test(html);
-    if (hasAgent && hasCloak) return response;
+    const hasEruda = /data-n3xn-proxy-eruda=["']1["']/.test(html);
+    const hasErudaControls = /data-n3xn-proxy-eruda-controls=["']1["']/.test(html);
+    // Older cached responses may have the cloak markers but predate direct
+    // Eruda injection. Only treat a response as complete when all four
+    // runtime components are present.
+    if (hasAgent && hasCloak && hasEruda && hasErudaControls) return response;
     let out = String(html).replace(/^\uFEFF/, "");
     if (typeof out.toWellFormed === "function") out = out.toWellFormed();
     if (!/<html(?:\s[^>]*)?>/i.test(out)) {
@@ -1350,6 +1355,8 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl) {
     const runtimeId = "dexx@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
     const agentUrl = new URL("/js/runtime-agent.js", self.location.origin).href;
     const cloakUrl = new URL("/js/proxy-page-shell.js", self.location.origin).href;
+    const erudaUrl = new URL("/js/penguin-eruda.js", self.location.origin).href;
+    const erudaControlsUrl = new URL("/js/eruda-controls.js", self.location.origin).href;
     const proxyRoute = String(requestUrl || "");
     const proxyRouteAttr = proxyRoute.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
     const targetUrl = dexxTargetUrlFromRoute(proxyRoute);
@@ -1358,7 +1365,12 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl) {
     const nonceAttr = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' : "";
     let tags = "";
     if (!hasAgent) tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
-    if (!hasCloak) tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + nonceAttr + '></script>\n';
+    // These scripts are injected by the SW itself, not only by the outer
+    // cloak shell. That makes direct /dexx/<encoded-target> navigations
+    // receive the same Eruda runtime as tabs opened inside Dexx.
+    if (!hasEruda) tags += '<script src="' + erudaUrl + '" data-n3xn-proxy-eruda="1" data-n3xn-asset-base="' + self.location.origin + '/"' + nonceAttr + '></script>\n';
+    if (!hasErudaControls) tags += '<script src="' + erudaControlsUrl + '" data-n3xn-proxy-eruda-controls="1"' + nonceAttr + '></script>\n';
+    if (!hasCloak) tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-force="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + nonceAttr + '></script>\n';
     if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
     else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
     const headers = new Headers(response.headers);

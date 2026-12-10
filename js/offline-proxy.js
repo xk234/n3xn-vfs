@@ -522,6 +522,10 @@ export async function createFrame(container, url = "", options = {}) {
   if (options.sandbox) iframe.setAttribute("sandbox", String(options.sandbox));
   if (options.allowFullscreen) iframe.setAttribute("allowfullscreen", "");
   if (options.proxyTopLevel) iframe.dataset.n3xnProxyTopLevel = "1";
+  for (const [name, value] of Object.entries(options.attributes || {})) {
+    if (value != null) iframe.setAttribute(name, String(value));
+  }
+  iframe.loading = options.loading || "eager";
   attachFrameHooks(frame);
   container.appendChild(iframe);
   if (url) {

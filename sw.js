@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.91-beta — aligned Bare-Mux transport + stable Dexx startup */
-const SHELL = "n3xn-shell-v4-0-91";
+/* n3xn VFS SW v4.0.92-beta — inline Eruda bundle and cloak diagnostics */
+const SHELL = "n3xn-shell-v4-0-92";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v13";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v14";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];

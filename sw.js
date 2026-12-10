@@ -202,7 +202,7 @@ function openDexxDatabase() {
       }
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error("Could not open $dexx IndexedDB"));
+    request.onerror = () => reject(request.error || new Error("Could not open dexx.01 IndexedDB"));
   });
 }
 
@@ -210,13 +210,13 @@ function deleteDexxDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase("dexx.01");
     request.onblocked = () => {
-      console.warn("[n3xn sw] Waiting for old $dexx database connections to close");
+      console.warn("[n3xn sw] Waiting for old dexx.01 database connections to close");
       self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
         for (const client of clients) client.postMessage({ type: "N3XN_PROXY_DB_RESET" });
       }).catch(() => {});
     };
     request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error || new Error("Could not reset damaged $dexx database"));
+    request.onerror = () => reject(request.error || new Error("Could not reset damaged dexx.01 database"));
   });
 }
 
@@ -224,7 +224,7 @@ async function ensureDexxDatabase() {
   let db = await openDexxDatabase();
   let missing = DEXX_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
   if (missing.length) {
-    console.warn("[n3xn sw] Repairing incomplete $dexx database; missing stores:", missing);
+    console.warn("[n3xn sw] Repairing incomplete dexx.01 database; missing stores:", missing);
     db.close();
     await deleteDexxDatabase();
     db = await openDexxDatabase();
@@ -232,7 +232,7 @@ async function ensureDexxDatabase() {
   }
   const version = db.version;
   db.close();
-  if (missing.length) throw new Error("$dexx database repair incomplete; missing: " + missing.join(", "));
+  if (missing.length) throw new Error("dexx.01 database repair incomplete; missing: " + missing.join(", "));
   return { version, stores: DEXX_DB_STORES.slice() };
 }
 
@@ -311,16 +311,16 @@ function installDexxRequestHandler(worker) {
 }
 
 try {
-  self.$n3xnProxyCore = self.$n3xnProxyCore || {};
+  self["dexx.18"] = self.$n3xnProxyCore || {};
   self.$n3xnProxyCore.files = {
     wasm: DEXX_WASM_LOCAL,
     sync: new URL("./scramjet/scramjet.sync.js", self.location.href).href
   };
   importScripts("./scramjet/scramjet.all.js");
-  const { DexxServiceWorker } = self.$n3xnProxyLoadWorker();
+  const { DexxServiceWorker } = self.$dexx_03();
   dexxWorkerReady = ensureDexxDatabase().then(database => {
     // DexxServiceWorker's bundled constructor takes no options; it loads
-    // the controller's canonical config from the shared $dexx IndexedDB.
+    // the controller's canonical config from the shared dexx.01 IndexedDB.
     dexxWorker = new DexxServiceWorker();
     installDexxRequestHandler(dexxWorker);
     console.info("[n3xn sw] Dexx Proxy database ready:", database.version, database.stores);
@@ -1138,7 +1138,7 @@ async function waitForDexxConfig(worker, timeoutMs = 15000) {
     await new Promise(resolve => setTimeout(resolve, 75));
   }
   const detail = lastError ? " (" + (lastError.message || String(lastError)) + ")" : "";
-  throw new Error("Dexx controller config is not ready in $dexx IndexedDB; expected prefix " + DEXX_PREFIX + detail);
+  throw new Error("Dexx controller config is not ready in dexx.01 IndexedDB; expected prefix " + DEXX_PREFIX + detail);
 }
 
 async function initializeDexxWorkerConfig(worker) {
@@ -1939,7 +1939,7 @@ self.addEventListener("message", (event) => {
     })());
     return;
   }
-  if (data.type === "N3XN_PROXY_BOOTSTRAP" || data.type === "N3XN_SCRAMJET_BOOTSTRAP") {
+  if (data.type === "N3XN_PROXY_BOOTSTRAP" || data.type === "N3XN_DEXX_BOOTSTRAP_OLD") {
     const port = event.ports && event.ports[0];
     if (port) event.waitUntil(dexxWorkerReady.then(worker => {
       port.postMessage(worker

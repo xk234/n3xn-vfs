@@ -57,12 +57,17 @@
   </main>
   <footer class="statusbar"><span id="status-text">Preparing Dexx Proxy…</span><a id="active-wisp" class="tool-button" href="/dexx/settings" title="Open Dexx settings">Wisp: —</a></footer>
   <script type="module">
+    import { cloakShellResult } from "../n3xn-cloak-privacy-tools/cloak-shell.js";
     import "./api.js";
-    import("./app.js?v=dexx-browser-5").catch(error => {
-      console.error("[Dexx Proxy] Browser UI startup failed:", error);
-      const status = document.getElementById("status-text");
-      if (status) status.textContent = "Browser UI failed: " + (error.message || error);
-    });
+    // Match the main n3xn shell: once the installed-app cloak has taken over,
+    // let the nested HTTPS Dexx document boot the browser UI exactly once.
+    if (!cloakShellResult.activated) {
+      import("./app.js?v=dexx-browser-6").catch(error => {
+        console.error("[Dexx Proxy] Browser UI startup failed:", error);
+        const status = document.getElementById("status-text");
+        if (status) status.textContent = "Browser UI failed: " + (error.message || error);
+      });
+    }
   </script>
 </body>
 </html>

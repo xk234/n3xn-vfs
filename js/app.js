@@ -110,7 +110,7 @@ function installN3xnVfsBrowserBridge() {
   try { navigator.serviceWorker?.controller?.postMessage({ type:"N3XN_VFS_BRIDGE_HOST_READY" }); } catch (_) {}
 }
 try { installN3xnVfsBrowserBridge(); } catch(error) {
-  workspaceBootLog("scramjet.vfs-bridge.install.failed",{name:error.name,message:error.message,stack:error.stack},"error");
+  workspaceBootLog("dexx.vfs-bridge.install.failed",{name:error.name,message:error.message,stack:error.stack},"error");
 }
 
 try { htmlEditorHost.installHtmlEditorHost(); workspaceBootLog("html-editor.host.installed",{api:!!window.n3xn?.htmlEditor}); } catch(error) { workspaceBootLog("html-editor.host.install.failed",{name:error.name,message:error.message,stack:error.stack},"error"); }

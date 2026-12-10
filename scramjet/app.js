@@ -148,9 +148,9 @@ async function newTab(url = "") {
       const nonce = doc.querySelector("script[nonce]")?.nonce;
       if (nonce) script.nonce = nonce;
       (doc.head || doc.documentElement).appendChild(script);
-      console.info("[n3xn Scramjet] Eruda bootstrap attached to tab", id);
+      console.info("[Dexx Proxy] Eruda bootstrap attached to tab", id);
     } catch (error) {
-      console.debug("[n3xn Scramjet] tab Eruda fallback unavailable", id, error);
+      console.debug("[Dexx Proxy] tab Eruda fallback unavailable", id, error);
     }
   });
   const tab = { id, frame, url: "", title: "New tab", history: [], historyIndex: -1, localUrl: false };
@@ -189,7 +189,7 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
     status("Loading " + url, "ready");
   } catch (error) {
     status(error.message || String(error), "failed");
-    console.error("[n3xn Scramjet Browser] navigation failed:", error);
+    console.error("[Dexx Proxy Browser] navigation failed:", error);
   }
 }
 function closeTab(id) {
@@ -225,7 +225,7 @@ function showHome() {
   updateControls(); renderTabs(); status("New tab", "ready");
 }
 function setupEruda() {
-  if (!window.eruda) { console.warn("[n3xn Scramjet] Local Eruda bundle missing"); return; }
+  if (!window.eruda) { console.warn("[Dexx Proxy] Local Eruda bundle missing"); return; }
   try {
     window.eruda.init({ tool: ["console","elements","network","resources","sources","info","snippets"], useShadowDom: true, autoScale: true, defaults: { theme: "AMOLED", displaySize: 46, transparency: .88 } });
     const root = window.eruda._$el?.get?.(0);
@@ -235,7 +235,7 @@ function setupEruda() {
       link.rel = "stylesheet"; link.href = "../eruda/n3xn-eruda.css"; link.dataset.n3xnErudaTheme = "1";
       styleRoot.appendChild(link);
     }
-  } catch (error) { console.error("[n3xn Scramjet] Eruda init failed:", error); }
+  } catch (error) { console.error("[Dexx Proxy] Eruda init failed:", error); }
 }
 async function boot() {
   setupEruda();
@@ -272,21 +272,21 @@ async function boot() {
   });
   $("active-wisp").addEventListener("click", () => $("settings").showModal());
   try {
-    status("Initializing Scramjet…");
+    status("Initializing Dexx Proxy…");
     const preferredWisp = localStorage.getItem(WISP_KEY);
     await proxy.initialize(preferredWisp ? { wisp: preferredWisp } : {});
     initialized = true;
-    status("Scramjet ready", "ready");
+    status("Dexx Proxy ready", "ready");
     await newTab();
-    window.n3xnScramjetBrowser = { tabs, navigate: (url) => navigate(activeTab(), url), newTab, getStatus: proxy.getStatus };
+    window.n3xnProxyBrowser = { tabs, navigate: (url) => navigate(activeTab(), url), newTab, getStatus: proxy.getStatus };
     window.n3xn = window.n3xn || {};
-    window.n3xn.scramjetBrowser = window.n3xnScramjetBrowser;
+    window.n3xn.proxyBrowser = window.n3xnProxyBrowser;
   } catch (error) {
     status("Backend failed: " + (error.message || error), "failed");
-    console.error("[n3xn Scramjet] startup failed:", error);
+    console.error("[Dexx Proxy] startup failed:", error);
     $("welcome").hidden = false;
     const p = $("welcome").querySelector(".sub");
-    if (p) p.textContent = "Scramjet could not start: " + (error.message || error) + " · Open n3xn Eruda for details.";
+    if (p) p.textContent = "Dexx Proxy could not start: " + (error.message || error) + " · Open n3xn Eruda for details.";
   }
 }
 boot();

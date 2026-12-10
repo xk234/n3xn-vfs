@@ -31,6 +31,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeAttr(initialTitle)}</title>
 <link id="n3xn-proxy-icon" rel="icon" href="${escapeAttr(fallbackIcon)}">
+<script src="/js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="${escapeAttr(location.origin + "/")}"></script>
+<script src="/js/eruda-controls.js" data-n3xn-eruda-controls="1"></script>
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 #n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}

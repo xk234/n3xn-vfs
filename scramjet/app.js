@@ -192,13 +192,38 @@ async function newTab(url = "", options = {}) {
     localUrl: false
   };
   const syncMetadata = () => syncTabMetadata(tab);
-  frame.frame.addEventListener("load", syncMetadata);
+  frame.frame.addEventListener("load", () => {
+    syncMetadata();
+    injectErudaIntoTab(tab);
+  });
   tab._metadataTimer = window.setInterval(syncMetadata, 900);
   tabs.push(tab);
   switchTab(id);
   if (url) await navigate(tab, url, { history: !options.restore });
   else persistState();
   return tab;
+}
+function injectErudaIntoTab(tab) {
+  try {
+    const doc = tab?.frame?.frame?.contentDocument;
+    if (!doc?.documentElement || doc.querySelector('script[data-n3xn-runtime-devtools="1"]')) return;
+    const nonce = doc.querySelector("script[nonce]")?.nonce || "";
+    const add = (src, attrs = {}) => {
+      const script = doc.createElement("script");
+      script.src = new URL(src, location.origin).href;
+      script.async = false;
+      if (nonce) script.nonce = nonce;
+      Object.entries(attrs).forEach(([key, value]) => script.setAttribute(key, value));
+      (doc.head || doc.documentElement).appendChild(script);
+    };
+    add("/js/penguin-eruda.js", {
+      "data-n3xn-runtime-devtools": "1",
+      "data-n3xn-asset-base": location.origin + "/"
+    });
+    add("/js/eruda-controls.js", { "data-n3xn-eruda-controls": "1" });
+  } catch (_) {
+    // A truly cross-origin document cannot be instrumented by the browser shell.
+  }
 }
 function syncTabMetadata(tab) {
   if (!tab?.frame?.frame) return;

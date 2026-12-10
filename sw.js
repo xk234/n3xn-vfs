@@ -1935,6 +1935,7 @@ self.addEventListener("message", (event) => {
   }
   if (data.type === "N3XN_PROXY_BOOTSTRAP") {
     const port = event.ports && event.ports[0];
+    console.debug("[n3xn sw] Dexx bootstrap ping:", { workerReady: !!dexxWorker, workerError: dexxWorkerError?.message || null, ports: event.ports?.length || 0 });
     if (port) {
       if (dexxWorker) { port.postMessage({ ready: true }); port.close(); return; }
       event.waitUntil(dexxWorkerReady.then(worker => {

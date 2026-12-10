@@ -12,15 +12,47 @@
   if (typeof window === "undefined" || typeof document === "undefined") return;
   if (document.documentElement?.hasAttribute("data-n3xn-proxy-shell")) return;
 
+  const bootstrapScript = document.currentScript;
+  const proxyRoute = bootstrapScript?.dataset?.n3xnProxyUrl || "";
+  const initialTargetUrl = bootstrapScript?.dataset?.n3xnTargetUrl || "";
   let isTabRoot = window.top === window;
   try {
     isTabRoot = isTabRoot || !!window.frameElement?.hasAttribute("data-n3xn-proxy-top-level");
   } catch (_) {}
-  if (!isTabRoot || document.contentType !== "text/html" || !/^https?:$/.test(location.protocol)) return;
+  if (document.contentType !== "text/html" || !/^https?:$/.test(location.protocol)) return;
 
-  const bootstrapScript = document.currentScript;
-  const proxyRoute = bootstrapScript?.dataset?.n3xnProxyUrl || "";
-  const initialTargetUrl = bootstrapScript?.dataset?.n3xnTargetUrl || "";
+  if (!isTabRoot) {
+    let insideProxyShell = false;
+    try {
+      insideProxyShell = window.parent !== window &&
+        window.parent.document.documentElement?.getAttribute("data-n3xn-proxy-shell") === "1";
+    } catch (_) {}
+    if (!insideProxyShell) return;
+    let lastReport = "";
+    const reportRoute = () => {
+      try {
+        const current = location.href;
+        const parsed = new URL(current);
+        const isProxyRoute = parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);
+        const url = (!isProxyRoute && /^https?:/i.test(current)) ? current : initialTargetUrl;
+        const icon = document.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');
+        const iconUrl = icon ? new URL(icon.getAttribute("href") || icon.href, location.href).href : "";
+        const report = JSON.stringify({ url, title: document.title || "", iconUrl });
+        if (report === lastReport) return;
+        lastReport = report;
+        window.parent.postMessage({ type: "n3xn-proxy-page-route", url, title: document.title || "", iconUrl }, "*");
+      } catch (_) {}
+    };
+    document.addEventListener("DOMContentLoaded", reportRoute, { once: true });
+    window.addEventListener("load", reportRoute, { once: true });
+    window.addEventListener("popstate", reportRoute);
+    window.addEventListener("hashchange", reportRoute);
+    if (typeof MutationObserver !== "undefined" && document.documentElement) {
+      new MutationObserver(reportRoute).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+    }
+    reportRoute();
+    return;
+  }
   let targetUrl = proxyRoute;
   if (!targetUrl) {
     try { targetUrl = window.frameElement?.getAttribute("src") || ""; } catch (_) {}
@@ -55,6 +87,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
   const page=document.getElementById("n3xn-proxy-page");
   const icon=document.getElementById("n3xn-proxy-icon");
   let observer=null;
+  let currentTargetUrl=initialTargetUrl;
   function sync(){
     try{
       const doc=page.contentDocument;
@@ -62,19 +95,35 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
       const title=doc.title||"n3xn";
       document.title=title;
       page.title=title;
+      const href=page.contentWindow.location.href;
+      try{
+        const parsed=new URL(href);
+        const isProxyRoute=parsed.origin===location.origin&&/^\/(?:dexx|scramjet)\//i.test(parsed.pathname);
+        if(!isProxyRoute&&/^https?:/i.test(href))currentTargetUrl=href;
+      }catch(_){}
+      document.documentElement.dataset.n3xnTargetUrl=currentTargetUrl||"";
       const link=doc.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');
       if(link){
-        const href=new URL(link.getAttribute("href")||link.href,page.contentWindow.location.href);
-        if(["https:","http:","data:","blob:"].includes(href.protocol))icon.href=href.href;
+        const iconHref=new URL(link.getAttribute("href")||link.href,page.contentWindow.location.href);
+        if(["https:","http:","data:","blob:"].includes(iconHref.protocol))icon.href=iconHref.href;
       }
       if(observer)observer.disconnect();
       if(doc.documentElement&&typeof MutationObserver!=="undefined"){
         observer=new MutationObserver(sync);
         observer.observe(doc.documentElement,{subtree:true,childList:true,attributes:true,characterData:true});
       }
-      try{window.parent.postMessage({type:"n3xn-proxy-page-chrome",title,iconUrl:icon.href,url:page.contentWindow.location.href||initialTargetUrl},"*");}catch(_){}
+      try{window.parent.postMessage({type:"n3xn-proxy-page-chrome",title,iconUrl:icon.href,url:currentTargetUrl},"*");}catch(_){}
     }catch(_){}
   }
+  window.addEventListener("message",event=>{
+    if(event.source!==page.contentWindow||event.data?.type!=="n3xn-proxy-page-route")return;
+    const data=event.data;
+    if(data.url)currentTargetUrl=data.url;
+    if(data.title)document.title=data.title;
+    if(data.iconUrl&&/^(https?:|data:|blob:)/i.test(data.iconUrl))icon.href=data.iconUrl;
+    document.documentElement.dataset.n3xnTargetUrl=currentTargetUrl||"";
+    try{window.parent.postMessage({type:"n3xn-proxy-page-chrome",title:document.title,iconUrl:icon.href,url:currentTargetUrl},"*");}catch(_){}
+  });
   page.addEventListener("load",sync);
   sync();
 })();

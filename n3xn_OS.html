@@ -1768,7 +1768,10 @@ html.glass-on .browser-chrome .bw-bookmarks {
     const idx = win.tabs.findIndex((t) => t.id === id);
     if (idx < 0) return;
     const tab = win.tabs[idx];
-    if (tab._wrap) { tab._wrap.remove(); tab._wrap = null; tab._iframe = null; }
+    try { tab._metaObserver?.disconnect(); } catch (_) {}
+    tab._metaObserver = null;
+    tab._metaObserverDocument = null;
+    if (tab._wrap) { tab._wrap.remove(); tab._wrap = null; tab._iframe = null; tab._dexxFrame = null; }
     win.tabs.splice(idx, 1);
     if (!win.tabs.length) {
       const t = createTabForWin(win, { url: 'about:home' });
@@ -1823,7 +1826,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
         const actual = pageWin.location.href;
         if (actual && /^https?:/i.test(actual)) {
           const parsed = new URL(actual);
-          if (parsed.origin !== location.origin && !tab.customTitle) tab.url = parsed.href;
+          if (parsed.origin !== location.origin) tab.url = parsed.href;
         }
       } catch (_) {}
       const title = String(pageDoc?.title || doc.title || '').trim();
@@ -2317,10 +2320,14 @@ html.glass-on .browser-chrome .bw-bookmarks {
     tab.isHome = url === 'about:home';
     if (!tab.customTitle) tab.title = '';
     if (!tab.customFavicon) tab.favicon = faviconFor(url);
+    try { tab._metaObserver?.disconnect(); } catch (_) {}
+    tab._metaObserver = null;
+    tab._metaObserverDocument = null;
     if (tab._wrap) {
       tab._wrap.remove();
       tab._wrap = null;
       tab._iframe = null;
+      tab._dexxFrame = null;
       tab._dtInjected = false;
     }
     if (push) {
@@ -3789,7 +3796,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
     });
   }
 
-  /* ── Inject n3xn DevTools (same as kbsigmaboy67AtSchool/git) ── */
+  /* ── Shared Eruda runtime and console capture ── */
   function installConsoleCaptureOn(win) {
     if (!win || win.__n3xnConsoleCapture) return;
     win.__n3xnConsoleCapture = true;
@@ -3852,36 +3859,6 @@ html.glass-on .browser-chrome .bw-bookmarks {
     });
   }
 
-  function ensureDevtoolsFallbackButton(doc, win) {
-    doc = doc || document;
-    win = win || window;
-    if (doc.getElementById('n3xn-dt-fab')) return;
-    var btn = doc.createElement('button');
-    btn.id = 'n3xn-dt-fab';
-    btn.type = 'button';
-    btn.title = 'n3xn Logs';
-    btn.textContent = 'DT';
-    btn.setAttribute('aria-label', 'n3xn Logs');
-    btn.style.cssText = [
-      'position:fixed', 'right:14px', 'bottom:14px', 'z-index:2147483000',
-      'width:44px', 'height:44px', 'border-radius:50%', 'border:1px solid #3c4043',
-      'background:#1e1e24', 'color:#8ab4f8', 'font:700 12px/1 system-ui,sans-serif',
-      'cursor:pointer', 'box-shadow:0 6px 20px rgba(0,0,0,.45)', 'opacity:0.92'
-    ].join(';');
-    btn.onmouseenter = function () { btn.style.opacity = '1'; };
-    btn.onmouseleave = function () { btn.style.opacity = '0.92'; };
-    btn.onclick = function (e) {
-      try { e.preventDefault(); e.stopPropagation(); } catch (err) {}
-      try {
-        if (win.openN3xnLogWindow) win.openN3xnLogWindow();
-        else if (window.openN3xnLogWindow) window.openN3xnLogWindow();
-        else openN3xnLogWindow();
-      } catch (err2) {
-        try { openLogsApp(); } catch (err3) {}
-      }
-    };
-    (doc.body || doc.documentElement).appendChild(btn);
-  }
 
   function logsPanelHtml(logs) {
     var rows = (logs || []).slice().reverse();

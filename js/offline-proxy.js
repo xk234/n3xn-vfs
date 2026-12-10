@@ -1,17 +1,17 @@
 /**
- * n3xn Scramjet runtime bridge.
- * The root n3xn service worker owns fetch interception; /scramjet/ owns the
+ * n3xn Dexx runtime bridge.
+ * The root n3xn service worker owns fetch interception; /dexx/ owns the
  * controller assets, Bare-Mux worker, browser UI, and app-facing APIs.
  */
 export const DEFAULT_WISP = "wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/";
 const BARE_MUX_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.7/dist/index.mjs";
 const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs";
-const BASE = new URL("../scramjet/", import.meta.url);
+const BASE = new URL("../dexx/", import.meta.url);
 const PREFIX = new URL("proxy/", BASE).pathname;
-const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
-const WASM_PATH = new URL("../scramjet.wasm.wasm", BASE).pathname;
-const WISP_KEY = "n3xn_scramjet_wisp";
-const URL_SHUFFLE_STORAGE_KEY = "n3xn_scramjet_url_shuffle";
+const WASM_URL = new URL("../dexx.wasm.wasm", BASE).href;
+const WASM_PATH = new URL("../dexx.wasm.wasm", BASE).pathname;
+const WISP_KEY = "n3xn_dexx_wisp";
+const URL_SHUFFLE_STORAGE_KEY = "n3xn_dexx_url_shuffle";
 const ROUTE_SHUFFLE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 let routeShuffleEnabled = (() => {
   try { return localStorage.getItem(URL_SHUFFLE_STORAGE_KEY) !== "0"; }
@@ -109,7 +109,7 @@ const BUILTIN_WISPS = [...new Set([
   "wss://thoughts.forwardersoft.com/wisp/",
   "wss://wisp.mercurywork.shop/"
 ])];
-const WISP_HEALTH_KEY = "n3xn_scramjet_wisp_health";
+const WISP_HEALTH_KEY = "n3xn_dexx_wisp_health";
 const WISP_FAILURE_COOLDOWN = 2 * 60 * 1000;
 const wispHealth = (() => {
   try { return JSON.parse(localStorage.getItem(WISP_HEALTH_KEY) || "{}"); }
@@ -245,7 +245,7 @@ function reportInit(phase, detail = null, level = "info") {
   if (phase !== "failed") initError = null;
   const payload = { phase, detail: detail == null ? null : String(detail), at: Date.now() };
   if (typeof window !== "undefined") {
-    window.__n3xnProxyStatus = { ...payload, ready: phase === "ready", error: initError };
+    window["dexx.18"] = { ...payload, ready: phase === "ready", error: initError };
   }
   try { window.__n3xnRuntimeMonitor?.push("proxy-init", payload, "proxy"); } catch (_) {}
   try { (console[level] || console.info).call(console, "[Dexx Proxy]", phase, detail || ""); } catch (_) {}
@@ -261,7 +261,21 @@ function timeout(promise, label, ms = 15000) {
 
 async function waitForServiceWorkerControl() {
   if (!("serviceWorker" in navigator)) throw new Error("Service workers are unavailable");
-  await timeout(navigator.serviceWorker.ready, "n3xn service worker activation", 15000);
+  const registration = await timeout(navigator.serviceWorker.ready, "n3xn service worker activation", 15000);
+  try { await timeout(registration.update(), "n3xn service worker update check", 8000); } catch (_) {}
+  if (registration.waiting) {
+    try { registration.waiting.postMessage("SKIP_WAITING"); } catch (_) {}
+  }
+  const active = registration.active;
+  if (active && active.state !== "activated") {
+    await timeout(new Promise((resolve) => {
+      const done = () => {
+        if (active.state === "activated") { active.removeEventListener("statechange", done); resolve(); }
+      };
+      active.addEventListener("statechange", done);
+      done();
+    }), "n3xn service worker activation", 8000);
+  }
   if (navigator.serviceWorker.controller) return navigator.serviceWorker.controller;
   await timeout(new Promise((resolve) => {
     const changed = () => {
@@ -270,36 +284,43 @@ async function waitForServiceWorkerControl() {
       resolve();
     };
     navigator.serviceWorker.addEventListener("controllerchange", changed);
-  }), "n3xn service worker control", 15000);
+  }), "n3xn service worker control", 12000);
   return navigator.serviceWorker.controller;
 }
 
 async function waitForProxyWorkerBootstrap(serviceWorker) {
-  return timeout(new Promise((resolve, reject) => {
+  const request = (type) => new Promise((resolve, reject) => {
     const channel = new MessageChannel();
     const timer = setTimeout(() => {
       channel.port1.close();
-      reject(new Error("Timed out waiting for the root service worker's proxy bootstrap."));
-    }, 12000);
+      reject(new Error("No response to " + type));
+    }, 6500);
     channel.port1.onmessage = (event) => {
       clearTimeout(timer);
       channel.port1.close();
-      const result = event.data || {};
-      if (result.ready) resolve(result);
-      else reject(new Error(result.error || "Dexx Proxy service-worker initialization failed."));
+      resolve(event.data || {});
     };
-    try { serviceWorker.postMessage({ type: "N3XN_PROXY_BOOTSTRAP" }, [channel.port2]); }
+    channel.port1.start?.();
+    try { serviceWorker.postMessage({ type }, [channel.port2]); }
     catch (error) { clearTimeout(timer); channel.port1.close(); reject(error); }
-  }), "Dexx Proxy worker bootstrap", 13000);
+  });
+  const replies = await Promise.allSettled([
+    request("N3XN_PROXY_BOOTSTRAP"),
+    request("N3XN_SCRAMJET_BOOTSTRAP")
+  ]);
+  const ready = replies.find(item => item.status === "fulfilled" && item.value?.ready);
+  if (ready) return ready.value;
+  const detail = replies.map(item => item.status === "fulfilled" ? item.value?.error : item.reason?.message).filter(Boolean).join("; ");
+  throw new Error(detail || "The root service worker did not answer the Dexx Proxy bootstrap handshake.");
 }
 
 function loadProxyEngineBundle() {
-  if (typeof window.$n3xnProxyLoadController === "function") return Promise.resolve();
+  if (typeof window.$dexx_01 === "function") return Promise.resolve();
   return timeout(new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = new URL("scramjet.all.js", BASE).href;
+    script.src = new URL("dexx.all.js", BASE).href;
     script.async = true;
-    script.onload = () => typeof window.$n3xnProxyLoadController === "function"
+    script.onload = () => typeof window.$dexx_01 === "function"
       ? resolve()
       : reject(new Error("Dexx Proxy bundle did not expose its controller loader"));
     script.onerror = () => reject(new Error("Could not load " + script.src));
@@ -343,28 +364,28 @@ export async function initialize({ wisp } = {}) {
       reportInit(stage);
       await loadProxyEngineBundle();
 
-      const { ScramjetController } = window.$n3xnProxyLoadController();
-      if (typeof ScramjetController !== "function") throw new Error("Dexx Proxy controller is unavailable");
+      const { DexxController } = window.$dexx_01();
+      if (typeof DexxController !== "function") throw new Error("Dexx Proxy controller is unavailable");
       stage = "initializing-controller";
-      reportInit(stage, "Using the n3xn root service worker and /scramjet/proxy/ route");
-      controller = new ScramjetController({
+      reportInit(stage, "Using the n3xn root service worker and /dexx/proxy/ route");
+      controller = new DexxController({
         prefix: PREFIX,
         codec: { encode: dexxCodecEncode, decode: dexxCodecDecode },
         files: {
           wasm: WASM_PATH,
-          all: new URL("scramjet.all.js", BASE).href,
-          sync: new URL("scramjet.sync.js", BASE).href
+          all: new URL("dexx.all.js", BASE).href,
+          sync: new URL("dexx.sync.js", BASE).href
         },
         globals: {
-          wrapfn: "$n3xnProxy$wrap", wrappropertybase: "$n3xnProxy__",
-          wrappropertyfn: "$n3xnProxy$prop", cleanrestfn: "$n3xnProxy$clean",
-          importfn: "$n3xnProxy$import", rewritefn: "$n3xnProxy$rewrite",
-          metafn: "$n3xnProxy$meta", setrealmfn: "$n3xnProxy$setrealm",
-          pushsourcemapfn: "$n3xnProxy$pushsourcemap", trysetfn: "$n3xnProxy$tryset",
-          templocid: "$n3xnProxy$temploc", tempunusedid: "$n3xnProxy$tempunused"
+          wrapfn: "$dexx_05", wrappropertybase: "$dexx_06",
+          wrappropertyfn: "$dexx_07", cleanrestfn: "$dexx_08",
+          importfn: "$dexx_09", rewritefn: "$dexx_10",
+          metafn: "$dexx_11", setrealmfn: "$dexx_12",
+          pushsourcemapfn: "$dexx_13", trysetfn: "$dexx_14",
+          templocid: "$dexx_15", tempunusedid: "$dexx_16"
         }
       });
-      window.__n3xnProxyController = controller;
+      window["dexx.17"] = controller;
       await timeout(controller.init(), "Dexx Proxy engine initialization", 25000);
 
       stage = "loading-bare-mux";
@@ -378,8 +399,8 @@ export async function initialize({ wisp } = {}) {
       reportInit(stage, desiredWisp || "automatic pool selection");
       await selectWorkingWisp(desiredWisp);
 
-      window.__n3xnProxyReady = true;
-      window.__n3xnProxyPrefix = PREFIX;
+      window["dexx.19"] = true;
+      window["dexx.20"] = PREFIX;
       reportInit("ready", "Dexx Proxy engine, root worker, and Bare-Mux are connected");
       return controller;
     } catch (error) {
@@ -393,8 +414,8 @@ export async function initialize({ wisp } = {}) {
     controller = null;
     bareMuxConnection = null;
     activeWisp = null;
-    window.__n3xnProxyController = null;
-    window.__n3xnProxyReady = false;
+    window["dexx.17"] = null;
+    window["dexx.19"] = false;
     throw error;
   });
   return initPromise;
@@ -542,5 +563,5 @@ if (typeof window !== "undefined") {
   window.n3xn = window.n3xn || {};
   window.n3xn.proxy = api;
   window["$n3xn-proxy"] = api;
-  try { delete window.n3xn.scramjet; } catch (_) {}
+  try { delete window.n3xn.dexx; } catch (_) {}
 }

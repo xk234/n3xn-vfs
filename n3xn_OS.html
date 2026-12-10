@@ -1644,25 +1644,19 @@ html.glass-on .browser-chrome .bw-bookmarks {
             attributes: {
               'data-blocksi-src': state.settings.blocksiFakeSrc || BLOCKSI_FAKE_SRC,
               'data-blocksi-processed': state.settings.blocksiProcessed || BLOCKSI_PROC
-            }
+            },
+            onLoad: ({ iframe }) => {
+              wrap.classList.remove('loading');
+              tryUpdateTabMeta(tab, iframe);
+              tryInjectDevtoolsIntoFrame(iframe, tab);
+              injectAntiBlocksiIntoFrame(iframe);
+              if (win._el) renderBrowserUI(win, win._el);
+            },
+            onError: () => wrap.classList.remove('loading')
           });
           const iframe = proxyFrame.frame;
-          iframe.setAttribute('referrerpolicy', 'no-referrer');
-          iframe.loading = 'eager';
-          const fakeSrc = state.settings.blocksiFakeSrc || BLOCKSI_FAKE_SRC;
-          const fakeProc = state.settings.blocksiProcessed || BLOCKSI_PROC;
-          iframe.setAttribute('data-blocksi-src', fakeSrc);
-          iframe.setAttribute('data-blocksi-processed', fakeProc);
           tab._iframe = iframe;
           tab._dexxFrame = proxyFrame;
-          iframe.addEventListener('load', () => {
-            wrap.classList.remove('loading');
-            tryUpdateTabMeta(tab, iframe);
-            tryInjectDevtoolsIntoFrame(iframe, tab);
-            injectAntiBlocksiIntoFrame(iframe);
-            if (win._el) renderBrowserUI(win, win._el);
-          });
-          iframe.addEventListener('error', () => wrap.classList.remove('loading'));
         } catch (error) {
           wrap.classList.remove('loading');
           loading.textContent = 'Dexx Proxy failed: ' + (error?.message || error);

@@ -134,6 +134,10 @@ function loadN3xnMonaco(win, doc) {
   })().catch(error => { win.__n3xnMonacoLoaderPromise = null; throw error; });
   return win.__n3xnMonacoLoaderPromise;
 }
+function getN3xnShellWindow(win) {
+  try { const parent = win && win.parent; if (parent && parent !== win && parent.location && parent.location.origin !== "null" && typeof parent.fetch === "function") return parent; } catch (_) {}
+  return win || window;
+}
 const N3XN_VENDOR_BASE = (() => {
   const bootScript = document.currentScript ||
     document.querySelector('script[data-n3xn-runtime-devtools],script[src*="penguin-eruda.js"]');
@@ -224,17 +228,24 @@ function definePenguinMonacoTheme(win) {
 
 function installN3xnErudaEnhancements(win, doc) {
   if (!win || !doc || !win.eruda || win.__n3xnErudaUiInstalled) return;
-  // Load n3xn's theme into Eruda's shadow tree so it remains isolated from
-  // the inspected page's CSS and works in injected blob/srcdoc documents.
+  // Fetch theme CSS through the trusted parent shell, then inline it into
+  // Eruda's shadow tree so Scramjet cannot rewrite the stylesheet URL.
   const erudaRoot = win.eruda._$el?.get?.(0);
   const styleRoot = erudaRoot?.shadowRoot || erudaRoot;
   try {
     if (styleRoot && !styleRoot.querySelector("[data-n3xn-eruda-theme]")) {
-      const link = doc.createElement("link");
-      link.rel = "stylesheet";
-      link.href = new URL("eruda/n3xn-eruda.css", N3XN_VENDOR_BASE).href;
-      link.dataset.n3xnErudaTheme = "1";
-      styleRoot.appendChild(link);
+      const shell = getN3xnShellWindow(win);
+      const themeUrl = new URL("/eruda/n3xn-eruda.css", shell.location.origin).href;
+      shell.fetch.call(shell, themeUrl, { cache: "force-cache", credentials: "same-origin" })
+        .then(response => { if (!response.ok) throw new Error("Theme stylesheet HTTP " + response.status); return response.text(); })
+        .then(css => {
+          if (styleRoot.querySelector("[data-n3xn-eruda-theme]")) return;
+          const style = doc.createElement("style");
+          style.dataset.n3xnErudaTheme = "1";
+          style.textContent = css;
+          styleRoot.appendChild(style);
+        })
+        .catch(error => console.warn("[n3xn Eruda] Theme stylesheet:", error));
     }
   } catch (error) { console.warn("[n3xn Eruda] Theme stylesheet:", error); }
 
@@ -977,7 +988,9 @@ function installPenguinEruda(doc, openPanel = false) {
       // Cache the source text, never a Blob URL. Blob URLs are single-use
       // per-document resources and are revoked after each successful load.
       if (!window.__penguinErudaBundlePromise) {
-        window.__penguinErudaBundlePromise = window.fetch(new URL("eruda/eruda.js", N3XN_VENDOR_BASE).href, {
+        const assetWindow = getN3xnShellWindow(win);
+        const assetUrl = new URL("/eruda/eruda.js", assetWindow.location.origin).href;
+        window.__penguinErudaBundlePromise = assetWindow.fetch.call(assetWindow, assetUrl, {
           mode: "cors",
           credentials: "omit",
           cache: "force-cache"
@@ -1000,7 +1013,9 @@ function installPenguinEruda(doc, openPanel = false) {
     loadErudaBundle().then((source) => {
       // Every target document receives a fresh URL. Reusing a revoked URL
       // caused Eruda to silently fail on subsequent pop-out frames/pages.
-      const bundleUrl = window.URL.createObjectURL(new window.Blob([source], { type: "text/javascript" }));
+      const blobOwner = getN3xnShellWindow(win);
+      const bundleUrl = blobOwner.URL.createObjectURL(new blobOwner.Blob([source], { type: "text/javascript" }));
+      (win.__n3xnErudaBlobUrls ||= []).push(bundleUrl);
       const script = doc.createElement("script");
       script.async = true;
       const bootNonce = doc.querySelector('script[data-n3xn-runtime-devtools][nonce],script[data-n3xn-runtime-devtools][data-nonce]');
@@ -1008,24 +1023,20 @@ function installPenguinEruda(doc, openPanel = false) {
         doc.querySelector("script[nonce]")?.nonce;
       if (inheritedNonce) script.nonce = inheritedNonce;
       script.src = bundleUrl;
-      const releaseBundleUrl = () => window.URL.revokeObjectURL(bundleUrl);
       script.onload = () => {
         win.__penguinErudaLoading = false;
         if (!initializeErudaHidden()) {
           console.warn("[Penguin Pop Out] Eruda loaded, but did not initialize in the page frame.");
         }
-        window.setTimeout(releaseBundleUrl, 1000);
       };
       script.onerror = () => {
         win.__penguinErudaLoading = false;
-        releaseBundleUrl();
         if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.restoreToNative();
         console.warn("[Penguin Pop Out] Eruda blob script could not execute in the page frame.");
       };
       const parent = doc.head || doc.documentElement;
       if (!parent) {
         win.__penguinErudaLoading = false;
-        releaseBundleUrl();
         return;
       }
       parent.appendChild(script);
@@ -1036,7 +1047,8 @@ function installPenguinEruda(doc, openPanel = false) {
         const fallback = doc.createElement("script");
         fallback.async = true;
         fallback.dataset.n3xnErudaBundleFallback = "1";
-        fallback.src = new URL("eruda/eruda.js", N3XN_VENDOR_BASE).href;
+        const assetWindow = getN3xnShellWindow(win);
+        fallback.src = new URL("/eruda/eruda.js", assetWindow.location.origin).href;
         fallback.onload = () => {
           win.__penguinErudaLoading = false;
           initializeErudaHidden();

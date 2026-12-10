@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.94-beta — Dexx files under /dexx; /scramjet is proxy-only */
-const SHELL = "n3xn-shell-v4-0-94";
+/* n3xn VFS SW v4.0.95-beta — embedded Dexx settings + forced app cloak */
+const SHELL = "n3xn-shell-v4-0-95";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -544,7 +544,6 @@ const SHELL_URLS = [
   "./dexx/app.css",
   "./dexx/app.js",
   "./dexx/modules/settings.js",
-  "./dexx/settings.html",
   "./dexx/settings-page.js",
   "./dexx/api.js",
   "./dexx/penguinproxy-sw.reference.js",

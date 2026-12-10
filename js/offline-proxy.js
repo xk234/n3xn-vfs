@@ -266,12 +266,11 @@ async function waitForServiceWorkerControl() {
   const registration = await timeout(navigator.serviceWorker.ready, "n3xn service worker activation", 15000);
   const previous = navigator.serviceWorker.controller;
   try { await timeout(registration.update(), "n3xn service worker update check", 8000); } catch (_) {}
+  const updateWorker = registration.installing || registration.waiting;
   if (registration.waiting) {
     try { registration.waiting.postMessage("SKIP_WAITING"); } catch (_) {}
   }
-  const updateWorker = registration.installing || registration.waiting;
   if (updateWorker) {
-    if (registration.waiting) { try { registration.waiting.postMessage("SKIP_WAITING"); } catch (_) {} }
     const installing = updateWorker;
     await timeout(new Promise((resolve) => {
       const changed = () => {
@@ -309,29 +308,23 @@ async function waitForServiceWorkerControl() {
 }
 
 async function waitForProxyWorkerBootstrap(serviceWorker) {
-  const request = (type) => new Promise((resolve, reject) => {
+  const result = await timeout(new Promise((resolve, reject) => {
     const channel = new MessageChannel();
     const timer = setTimeout(() => {
       channel.port1.close();
-      reject(new Error("No response to " + type));
-    }, 6500);
+      reject(new Error("The root worker did not answer the Dexx bootstrap message."));
+    }, 10000);
     channel.port1.onmessage = (event) => {
       clearTimeout(timer);
       channel.port1.close();
       resolve(event.data || {});
     };
     channel.port1.start?.();
-    try { serviceWorker.postMessage({ type }, [channel.port2]); }
+    try { serviceWorker.postMessage({ type: "N3XN_PROXY_BOOTSTRAP" }, [channel.port2]); }
     catch (error) { clearTimeout(timer); channel.port1.close(); reject(error); }
-  });
-  const replies = await Promise.allSettled([
-    request("N3XN_PROXY_BOOTSTRAP"),
-    request("N3XN_PROXY_BOOTSTRAP")
-  ]);
-  const ready = replies.find(item => item.status === "fulfilled" && item.value?.ready);
-  if (ready) return ready.value;
-  const detail = replies.map(item => item.status === "fulfilled" ? item.value?.error : item.reason?.message).filter(Boolean).join("; ");
-  throw new Error(detail || "The root service worker did not answer the Dexx Proxy bootstrap handshake.");
+  }), "Dexx Proxy worker bootstrap", 11000);
+  if (!result.ready) throw new Error(result.error || "Dexx Proxy worker initialization failed.");
+  return result;
 }
 
 function loadProxyEngineBundle() {

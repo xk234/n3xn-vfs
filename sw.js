@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.86-beta — shared Dexx/Scramjet shell and tab runtime */
-const SHELL = "n3xn-shell-v4-0-86";
+/* n3xn VFS SW v4.0.87-beta — shared Dexx/Scramjet shell and tab runtime */
+const SHELL = "n3xn-shell-v4-0-87";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

@@ -1652,8 +1652,11 @@ self.addEventListener("fetch", (event) => {
 
   // The only settings URL is /dexx/settings. Serve the actual static HTML
   // file without redirecting through /scramjet/ or through the proxy engine.
-  if (url.origin === self.location.origin &&
-      (url.pathname === "/dexx/settings" || url.pathname === "/dexx/settings/")) {
+  if (url.origin === self.location.origin && /^\/dexx\/settings\/?$/i.test(url.pathname)) {
+    if (url.pathname !== "/dexx/settings") {
+      event.respondWith(Response.redirect(new URL("/dexx/settings" + url.search, self.location.origin), 308));
+      return;
+    }
     const target = new URL("/dexx/settings.html" + url.search, self.location.origin);
     event.respondWith(fetch(target.href, {
       method: req.method,
@@ -1664,12 +1667,10 @@ self.addEventListener("fetch", (event) => {
     }));
     return;
   }
-  if (url.origin === self.location.origin &&
-      (url.pathname === "/scramjet/settings" || url.pathname === "/scramjet/settings/")) {
-    event.respondWith(new Response("Settings moved to /dexx/settings.", {
-      status: 404,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
-    }));
+  // Old /scramjet/settings links (including mixed-case bookmarks) now land
+  // on the single canonical settings URL instead of opening a dead route.
+  if (url.origin === self.location.origin && /^\/scramjet\/settings\/?$/i.test(url.pathname)) {
+    event.respondWith(Response.redirect(new URL("/dexx/settings" + url.search, self.location.origin), 308));
     return;
   }
 

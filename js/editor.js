@@ -265,6 +265,9 @@ export function initEditor() {
       editor = monaco.editor.create(document.getElementById("monaco-container"), {
         value: "",
         language: "plaintext",
+        // The welcome screen is not an editor: prevent Monaco's empty model
+        // from accepting focus, clicks, keyboard input, or showing a caret.
+        readOnly: true,
         theme: startupTheme,
         fontFamily: startupSettings.fontFamily || "'JetBrains Mono', 'Share Tech Mono', ui-monospace, monospace",
         fontSize: Number(startupSettings.fontSize) || 14,
@@ -560,6 +563,7 @@ function switchTo(path) {
   activePath = path;
   window.__n3xnActivePath = path;
   const tab = openTabs.find((t) => t.path === path);
+  if (editor) editor.updateOptions({ readOnly: !tab || tab.media || !tab.model });
   if (tab) {
     if (tab.media) {
       if (editor) editor.setModel(null);
@@ -640,7 +644,10 @@ export async function closeTab(path) {
     if (activePath) {
       switchTo(activePath);
     } else {
-      if (editor) editor.setModel(null);
+      if (editor) {
+        editor.setModel(null);
+        editor.updateOptions({ readOnly: true });
+      }
       window.__n3xnActivePath = null;
       showMonacoView();
       document.getElementById("empty-editor")?.classList.remove("hidden");
@@ -831,6 +838,7 @@ export async function openMemoryFile(path, bytes, mime) {
               : "plaintext"
     );
     editor.setModel(model);
+    editor.updateOptions({ readOnly: false });
   try {
     const _sz = (typeof text === "string" ? new TextEncoder().encode(text).length : (file?.size || 0));
     applySizeAwareEditorOptions(_sz);

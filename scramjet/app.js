@@ -7,7 +7,7 @@ let nextId = 1;
 let initialized = false;
 const WISP_KEY = "n3xn_dexx_wisp";
 const LEGACY_WISP_KEY = "n3xn_scramjet_wisp";
-function readSavedWisp() { return localStorage.getItem(WISP_KEY) || localStorage.getItem(LEGACY_WISP_KEY) || ""; }
+function readSavedWisp() { const saved = localStorage.getItem(WISP_KEY) || localStorage.getItem(LEGACY_WISP_KEY) || ""; if (saved && !localStorage.getItem(WISP_KEY)) localStorage.setItem(WISP_KEY, saved); return saved; }
 const WISPS = proxy.getWispPool();
 function populateWispOptions(saved) {
   const select = $("wisp-select");

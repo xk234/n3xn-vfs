@@ -1322,9 +1322,9 @@ function dexxTargetUrlFromRoute(requestUrl) {
     const prefix = DEXX_PREFIXES.find(item => url.pathname.startsWith(item));
     if (!prefix) return "";
     let payload = url.pathname.slice(prefix.length);
-    if (/^(?:_n3|~n1|~n2\\.)/i.test(payload)) payload = unshuffleRoutePayload(payload);
+    if (/^(?:_n3|~n1|~n2\.)/i.test(payload)) payload = unshuffleRoutePayload(payload);
     else payload = decodeURIComponent(payload);
-    return /^(?:https?|wss?|file|vfs|n3xn):\\/\\//i.test(payload) ? payload : "";
+    return /^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(payload) ? payload : "";
   } catch (_) {
     return "";
   }

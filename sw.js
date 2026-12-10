@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.76-beta — Dexx Proxy, per-tab Eruda bootstrap */
-const SHELL = "n3xn-shell-v4-0-76";
+/* n3xn VFS SW v4.0.77-beta — Dexx Proxy, per-tab Eruda bootstrap */
+const SHELL = "n3xn-shell-v4-0-77";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -16,10 +16,12 @@ const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONA
 const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco-editor@" + MONACO_VERSION + "/flat";
 const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_manifest_" + MONACO_VERSION + ".json";
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const SCRAMJET_CACHE = "n3xn-dexx-proxy-offline-v3";
-const SCRAMJET_PREFIX = new URL("./scramjet/proxy/", self.location.href).pathname;
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v4";
+const DEXX_PREFIX = new URL("./dexx/proxy/", self.location.href).pathname;
+const DEXX_ALIAS_PREFIX = "/dexx/proxy/";
+const DEXX_UI_ALIAS = "/dexx/";
 const SCRAMJET_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-let scramjetActiveWisp = null;
+let dexxActiveWisp = null;
 
 function n3xnCodecRandom(seed) {
   let state = seed >>> 0;
@@ -139,7 +141,7 @@ function unshuffleRoutePayload(value) {
     let base64 = "";
     for (let i = 0; i < shuffled.length; i++) {
       const value = SCRAMJET_ROUTE_ALPHABET.indexOf(shuffled[i]);
-      if (value < 0) throw new Error("Invalid legacy shuffled Scramjet route");
+      if (value < 0) throw new Error("Invalid legacy shuffled Dexx route");
       base64 += SCRAMJET_ROUTE_ALPHABET[(((value - (i * 17 + 29)) * 13) % 64 + 64) % 64];
     }
     return new TextDecoder().decode(n3xnCodecB64ToBytes(base64));
@@ -155,14 +157,17 @@ function unshuffleRoutePayload(value) {
   if (n3xnCodecChecksum(bytes) !== match[3].toLowerCase()) throw new Error("Shuffled route integrity check failed");
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
-function scramjetRouteEvent(event) {
+function dexxRouteEvent(event) {
   const request = event.request;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || !url.pathname.startsWith(SCRAMJET_PREFIX)) return event;
-  const payload = url.pathname.slice(SCRAMJET_PREFIX.length);
+  if (url.origin !== self.location.origin) return event;
+  const alias = url.pathname.startsWith(DEXX_ALIAS_PREFIX);
+  if (!alias && !url.pathname.startsWith(DEXX_PREFIX)) return event;
+  const payload = url.pathname.slice(alias ? DEXX_ALIAS_PREFIX.length : DEXX_PREFIX.length);
+  url.pathname = DEXX_PREFIX + payload;
   if (!payload.startsWith("~n1") && !payload.startsWith("~n2.")) return event;
   const decoded = unshuffleRoutePayload(payload);
-  url.pathname = SCRAMJET_PREFIX + decoded;
+  url.pathname = DEXX_PREFIX + decoded;
   const wrapRequest = original => new Proxy(original, {
     get(target, property) {
       if (property === "url") return url.href;
@@ -180,16 +185,16 @@ function scramjetRouteEvent(event) {
     }
   });
 }
-const SCRAMJET_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
-const SCRAMJET_WASM_REMOTE = "https://raw.githubusercontent.com/xk234/PenguinProxy/432cc044eacb13b20d004cf7c5ca46ecff545f15/scramjet.wasm.wasm";
-let scramjetWorker = null;
-let scramjetWorkerError = null;
-let scramjetWorkerReady = Promise.resolve(null);
+const SCRAMJET_WASM_LOCAL = new URL("./dexx.wasm.wasm", self.location.href).href;
+const SCRAMJET_WASM_REMOTE = "https://raw.githubusercontent.com/xk234/PenguinProxy/432cc044eacb13b20d004cf7c5ca46ecff545f15/dexx.wasm.wasm";
+let dexxWorker = null;
+let dexxWorkerError = null;
+let dexxWorkerReady = Promise.resolve(null);
 const SCRAMJET_DB_STORES = ["config", "cookies", "redirectTrackers", "referrerPolicies", "publicSuffixList"];
 
-function openScramjetDatabase() {
+function openDexxDatabase() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("$scramjet", 1);
+    const request = indexedDB.open("dexx.01", 1);
     request.onupgradeneeded = () => {
       const db = request.result;
       for (const name of SCRAMJET_DB_STORES) {
@@ -197,44 +202,44 @@ function openScramjetDatabase() {
       }
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error("Could not open $scramjet IndexedDB"));
+    request.onerror = () => reject(request.error || new Error("Could not open $dexx IndexedDB"));
   });
 }
 
-function deleteScramjetDatabase() {
+function deleteDexxDatabase() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.deleteDatabase("$scramjet");
+    const request = indexedDB.deleteDatabase("dexx.01");
     request.onblocked = () => {
-      console.warn("[n3xn sw] Waiting for old $scramjet database connections to close");
+      console.warn("[n3xn sw] Waiting for old $dexx database connections to close");
       self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
         for (const client of clients) client.postMessage({ type: "N3XN_PROXY_DB_RESET" });
       }).catch(() => {});
     };
     request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error || new Error("Could not reset damaged $scramjet database"));
+    request.onerror = () => reject(request.error || new Error("Could not reset damaged $dexx database"));
   });
 }
 
-async function ensureScramjetDatabase() {
-  let db = await openScramjetDatabase();
+async function ensureDexxDatabase() {
+  let db = await openDexxDatabase();
   let missing = SCRAMJET_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
   if (missing.length) {
-    console.warn("[n3xn sw] Repairing incomplete $scramjet database; missing stores:", missing);
+    console.warn("[n3xn sw] Repairing incomplete $dexx database; missing stores:", missing);
     db.close();
-    await deleteScramjetDatabase();
-    db = await openScramjetDatabase();
+    await deleteDexxDatabase();
+    db = await openDexxDatabase();
     missing = SCRAMJET_DB_STORES.filter(name => !db.objectStoreNames.contains(name));
   }
   const version = db.version;
   db.close();
-  if (missing.length) throw new Error("$scramjet database repair incomplete; missing: " + missing.join(", "));
+  if (missing.length) throw new Error("$dexx database repair incomplete; missing: " + missing.join(", "));
   return { version, stores: SCRAMJET_DB_STORES.slice() };
 }
 
-async function requestScramjetWispFailover(reason, failedWisp) {
+async function requestDexxWispFailover(reason, failedWisp) {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const page = windows.find(client => {
-    try { return new URL(client.url).pathname.startsWith("/scramjet/"); } catch (_) { return false; }
+    try { return new URL(client.url).pathname.startsWith("/dexx/"); } catch (_) { return false; }
   });
   if (!page) return null;
   const channel = new MessageChannel();
@@ -251,7 +256,7 @@ async function requestScramjetWispFailover(reason, failedWisp) {
   }
 }
 
-function installScramjetRequestHandler(worker) {
+function installDexxRequestHandler(worker) {
   if (!worker || worker.__n3xnRequestHandlerInstalled) return;
   worker.__n3xnRequestHandlerInstalled = true;
   worker.addEventListener("request", (event) => {
@@ -272,10 +277,10 @@ function installScramjetRequestHandler(worker) {
             duplex: "half"
           });
           if (retryableMethod && attempt < 2 && response.status >= 500 && response.status <= 504) {
-            const failedWisp = scramjetActiveWisp;
-            const switched = await requestScramjetWispFailover("upstream HTTP " + response.status, failedWisp);
+            const failedWisp = dexxActiveWisp;
+            const switched = await requestDexxWispFailover("upstream HTTP " + response.status, failedWisp);
             if (switched?.ok) {
-              scramjetActiveWisp = switched.wisp || null;
+              dexxActiveWisp = switched.wisp || null;
               console.warn("[n3xn sw] Wisp failover after HTTP", response.status, failedWisp || "(unknown)", "→", switched.wisp);
               try { await response.body?.cancel(); } catch (_) {}
               continue;
@@ -287,8 +292,8 @@ function installScramjetRequestHandler(worker) {
           const message = String(error?.message || error || "").toLowerCase();
           const retryable = /connect|eof|handshake|reset|network|timeout|closed|socket/.test(message);
           if (!retryable || !retryableMethod || attempt === 2) break;
-          const switched = await requestScramjetWispFailover(message, scramjetActiveWisp);
-          if (switched?.ok) scramjetActiveWisp = switched.wisp || null;
+          const switched = await requestDexxWispFailover(message, dexxActiveWisp);
+          if (switched?.ok) dexxActiveWisp = switched.wisp || null;
           if (!switched?.ok) {
             await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
           } else {
@@ -309,25 +314,25 @@ try {
   self.$n3xnProxyCore = self.$n3xnProxyCore || {};
   self.$n3xnProxyCore.files = {
     wasm: SCRAMJET_WASM_LOCAL,
-    sync: new URL("./scramjet/scramjet.sync.js", self.location.href).href
+    sync: new URL("./dexx/dexx.sync.js", self.location.href).href
   };
-  importScripts("./scramjet/scramjet.all.js");
-  const { ScramjetServiceWorker } = self.$n3xnProxyLoadWorker();
-  scramjetWorkerReady = ensureScramjetDatabase().then(database => {
-    // ScramjetServiceWorker's bundled constructor takes no options; it loads
-    // the controller's canonical config from the shared $scramjet IndexedDB.
-    scramjetWorker = new ScramjetServiceWorker();
-    installScramjetRequestHandler(scramjetWorker);
+  importScripts("./dexx/dexx.all.js");
+  const { DexxServiceWorker } = self.$n3xnProxyLoadWorker();
+  dexxWorkerReady = ensureDexxDatabase().then(database => {
+    // DexxServiceWorker's bundled constructor takes no options; it loads
+    // the controller's canonical config from the shared $dexx IndexedDB.
+    dexxWorker = new DexxServiceWorker();
+    installDexxRequestHandler(dexxWorker);
     console.info("[n3xn sw] Dexx Proxy database ready:", database.version, database.stores);
-    return scramjetWorker;
+    return dexxWorker;
   }).catch(error => {
-    scramjetWorkerError = error;
+    dexxWorkerError = error;
     console.error("[n3xn sw] Dexx Proxy database/worker initialization failed:", error);
     return null;
   });
 } catch (error) {
-  scramjetWorkerError = error;
-  scramjetWorkerReady = Promise.resolve(null);
+  dexxWorkerError = error;
+  dexxWorkerReady = Promise.resolve(null);
   console.warn("[n3xn sw] Dexx Proxy worker unavailable; core VFS remains active:", error);
 }
 const PREFIX = "/__monaco__/";
@@ -422,18 +427,18 @@ const SHELL_URLS = [
   "./js/version.js",
   "./js/compress.js",
   "./js/offline-proxy.js",
-  "./scramjet/index.html",
-  "./scramjet/README.md",
-  "./scramjet/app.css",
-  "./scramjet/app.js",
-  "./scramjet/api.js",
-  "./scramjet/penguinproxy-sw.reference.js",
-  "./scramjet/penguinproxy-script.reference.js",
-  "./scramjet/scramjet.all.js",
-  "./scramjet/scramjet.sync.js",
-  "./scramjet/scramjet.sync.js.map",
-  "./scramjet/bareworker.js",
-  "./scramjet.wasm.wasm",
+  "./dexx/index.html",
+  "./dexx/README.md",
+  "./dexx/app.css",
+  "./dexx/app.js",
+  "./dexx/api.js",
+  "./dexx/penguinproxy-sw.reference.js",
+  "./dexx/penguinproxy-script.reference.js",
+  "./dexx/dexx.all.js",
+  "./dexx/dexx.sync.js",
+  "./dexx/dexx.sync.js.map",
+  "./dexx/bareworker.js",
+  "./dexx.wasm.wasm",
   "./js/themes-catalog.js",
   "./js/settings-app.js",
   "./js/connectors-app.js",
@@ -580,7 +585,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, SCRAMJET_CACHE, JSPAINT_CACHE]);
+      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, DEXX_CACHE, JSPAINT_CACHE]);
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
       await loadFlags();
@@ -1043,7 +1048,7 @@ async function warmJsZip() {
   }
 }
 
-async function warmScramjetWasm() {
+async function warmDexxWasm() {
   const cache = await caches.open(SHELL);
   if (await cache.match(SCRAMJET_WASM_LOCAL)) return true;
   try {
@@ -1089,17 +1094,17 @@ async function warmExternal() {
   }
 }
 
-function pinScramjetConfig(worker, config) {
+function pinDexxConfig(worker, config) {
   if (!worker || !config || typeof config.prefix !== "string" ||
       !config.files || typeof config.files.wasm !== "string") {
-    throw new Error("Cannot pin an invalid Scramjet worker config");
+    throw new Error("Cannot pin an invalid Dexx worker config");
   }
   if (worker.__n3xnConfigPinned) {
     worker.config = config;
     return worker.config;
   }
   let stableConfig = config;
-  // Scramjet's message listener assigns this.config = event.data.config.
+  // Dexx's message listener assigns this.config = event.data.config.
   // Ignore empty/partial loadConfig messages instead of allowing them to erase
   // the validated config while fetch() is suspended on clients.get().
   Object.defineProperty(worker, "config", {
@@ -1115,7 +1120,7 @@ function pinScramjetConfig(worker, config) {
   return worker.config;
 }
 
-async function waitForScramjetConfig(worker, timeoutMs = 15000) {
+async function waitForDexxConfig(worker, timeoutMs = 15000) {
   const started = Date.now();
   let lastError = null;
   while (Date.now() - started < timeoutMs) {
@@ -1126,43 +1131,43 @@ async function waitForScramjetConfig(worker, timeoutMs = 15000) {
     }
     const config = worker.config;
     if (config && typeof config.prefix === "string" &&
-        config.prefix === SCRAMJET_PREFIX &&
+        config.prefix === DEXX_PREFIX &&
         config.files && typeof config.files.wasm === "string") {
       return config;
     }
     await new Promise(resolve => setTimeout(resolve, 75));
   }
   const detail = lastError ? " (" + (lastError.message || String(lastError)) + ")" : "";
-  throw new Error("Scramjet controller config is not ready in $scramjet IndexedDB; expected prefix " + SCRAMJET_PREFIX + detail);
+  throw new Error("Dexx controller config is not ready in $dexx IndexedDB; expected prefix " + DEXX_PREFIX + detail);
 }
 
-async function initializeScramjetWorkerConfig(worker) {
+async function initializeDexxWorkerConfig(worker) {
   if (worker.__n3xnCodecInitialized) return worker.config;
 
-  // The controller posts "loadConfig" to the root SW. Scramjet's message
+  // The controller posts "loadConfig" to the root SW. Dexx's message
   // handler assigns worker.config directly, but does NOT run its internal
   // config initializer (Nk), which installs the module-level codec used by
   // URL decoding. Because loadConfig() returns early when this.config exists,
   // explicitly clear that message-populated value and reload from IndexedDB
-  // through Scramjet's own loader before routing any requests.
-  await waitForScramjetConfig(worker);
+  // through Dexx's own loader before routing any requests.
+  await waitForDexxConfig(worker);
   worker.config = null;
   await worker.loadConfig();
 
   const initialized = worker.config;
   if (!initialized || typeof initialized.prefix !== "string" ||
-      initialized.prefix !== SCRAMJET_PREFIX ||
+      initialized.prefix !== DEXX_PREFIX ||
       !initialized.files || typeof initialized.files.wasm !== "string") {
-    throw new Error("Scramjet's internal config initialization did not restore a valid worker config");
+    throw new Error("Dexx's internal config initialization did not restore a valid worker config");
   }
 
-  pinScramjetConfig(worker, initialized);
+  pinDexxConfig(worker, initialized);
   Object.defineProperty(worker, "__n3xnCodecInitialized", { value: true });
   console.info("[n3xn sw] Dexx Proxy worker config and URL codec initialized");
   return worker.config;
 }
 
-function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
+function injectN3xnErudaIntoDexxHtml(response, requestUrl) {
   if (!response || response.status === 204 || response.status === 304) return Promise.resolve(response);
   const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
   if (!contentType.includes("text/html")) return Promise.resolve(response);
@@ -1179,7 +1184,7 @@ function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
     } else if (!/<head(?:\s[^>]*)?>/i.test(out)) {
       out = out.replace(/<html(?:\s[^>]*)?>/i, match => match + "<head><meta charset=\"utf-8\"></head>");
     }
-    const runtimeId = "scramjet@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+    const runtimeId = "dexx@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
     const devtoolsUrl = new URL("/js/penguin-eruda.js", self.location.origin).href;
     const agentUrl = new URL("/js/runtime-agent.js", self.location.origin).href;
     const cloakUrl = new URL("/js/proxy-page-shell.js", self.location.origin).href;
@@ -1203,29 +1208,29 @@ function injectN3xnErudaIntoScramjetHtml(response, requestUrl) {
   });
 }
 
-async function fetchScramjetOffline(event) {
-  const cache = await caches.open(SCRAMJET_CACHE);
+async function fetchDexxOffline(event) {
+  const cache = await caches.open(DEXX_CACHE);
   const isGet = event.request.method === "GET";
   const requestUrl = new URL(event.request.url);
   const privateRequest = event.request.headers.has("Authorization") || /[?&](?:token|access_token|auth|signature|sig|key)=/i.test(requestUrl.search);
   if (isGet && !privateRequest) {
     const hit = await cache.match(event.request);
-    if (hit) return event.request.method === "HEAD" ? hit : await injectN3xnErudaIntoScramjetHtml(hit, requestUrl.href);
+    if (hit) return event.request.method === "HEAD" ? hit : await injectN3xnErudaIntoDexxHtml(hit, requestUrl.href);
   }
   try {
-    const worker = scramjetWorker || await scramjetWorkerReady;
-    if (!worker) return new Response("Dexx Proxy worker unavailable: " + (scramjetWorkerError?.message || "initialization failed"), {
+    const worker = dexxWorker || await dexxWorkerReady;
+    if (!worker) return new Response("Dexx Proxy worker unavailable: " + (dexxWorkerError?.message || "initialization failed"), {
       status: 503,
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Proxy-Error": "worker-init" }
     });
-    // Initialize both the instance config and Scramjet's module-level codec
+    // Initialize both the instance config and Dexx's module-level codec
     // before route()/fetch(). A controller message alone only sets this.config.
-    const config = await initializeScramjetWorkerConfig(worker);
-    pinScramjetConfig(worker, config);
-    const routedEvent = scramjetRouteEvent(event);
+    const config = await initializeDexxWorkerConfig(worker);
+    pinDexxConfig(worker, config);
+    const routedEvent = dexxRouteEvent(event);
     if (!worker.route(routedEvent)) return new Response("Not a Dexx Proxy route", { status: 404 });
     let response = await worker.fetch(routedEvent);
-    if (event.request.method !== "HEAD") response = await injectN3xnErudaIntoScramjetHtml(response, requestUrl.href);
+    if (event.request.method !== "HEAD") response = await injectN3xnErudaIntoDexxHtml(response, requestUrl.href);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
     const cacheControl = response.headers.get("Cache-Control") || "";
     const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm)/i.test(contentType);
@@ -1344,9 +1349,24 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Scramjet must receive non-GET requests too (forms and application APIs).
-  if (url.origin === self.location.origin && url.pathname.startsWith(SCRAMJET_PREFIX)) {
-    event.respondWith(fetchScramjetOffline(event));
+  if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_ALIAS_PREFIX)) {
+    event.respondWith(fetchDexxOffline(event));
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname === "/dexx") {
+    event.respondWith(Response.redirect(new URL("/dexx/", self.location.origin), 308));
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_UI_ALIAS)) {
+    const target = new URL(url.href);
+    target.pathname = "/scramjet/" + url.pathname.slice(DEXX_UI_ALIAS.length);
+    event.respondWith(fetch(new Request(target, req)));
+    return;
+  }
+
+  // Dexx must receive non-GET requests too (forms and application APIs).
+  if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_PREFIX)) {
+    event.respondWith(fetchDexxOffline(event));
     return;
   }
 
@@ -1374,15 +1394,15 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   if (url.origin === self.location.origin && url.href === SCRAMJET_WASM_LOCAL) {
-    // Scramjet requests this path as a classic script. Its own SW handler
+    // Dexx requests this path as a classic script. Its own SW handler
     // wraps the binary as JavaScript and installs self.WASM; raw WASM here
     // triggers strict MIME rejection in the browser.
-    event.respondWith(fetchScramjetOffline(event));
+    event.respondWith(fetchDexxOffline(event));
     return;
   }
 
-  if (url.origin === self.location.origin && url.pathname.startsWith(SCRAMJET_PREFIX)) {
-    event.respondWith(fetchScramjetOffline(event));
+  if (url.origin === self.location.origin && url.pathname.startsWith(DEXX_PREFIX)) {
+    event.respondWith(fetchDexxOffline(event));
     return;
   }
 
@@ -1892,7 +1912,7 @@ self.addEventListener("message", (event) => {
   const data = event.data;
   if (!data || typeof data !== "object") return;
   if (data.type === "N3XN_PROXY_WISP_ACTIVE") {
-    if (typeof data.wisp === "string" && /^wss?:\/\//i.test(data.wisp)) scramjetActiveWisp = data.wisp;
+    if (typeof data.wisp === "string" && /^wss?:\/\//i.test(data.wisp)) dexxActiveWisp = data.wisp;
     return;
   }
   if (data.type === "N3XN_PROXY_PROBE") {
@@ -1901,8 +1921,8 @@ self.addEventListener("message", (event) => {
     event.waitUntil((async () => {
       const started = Date.now();
       try {
-        const worker = scramjetWorker || await scramjetWorkerReady;
-        if (!worker?.client?.fetch) throw new Error("Scramjet Bare-Mux client is not connected");
+        const worker = dexxWorker || await dexxWorkerReady;
+        if (!worker?.client?.fetch) throw new Error("Dexx Bare-Mux client is not connected");
         const response = await worker.client.fetch("https://example.com/", {
           method: "GET", cache: "no-store", redirect: "follow",
           headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" }
@@ -1919,12 +1939,12 @@ self.addEventListener("message", (event) => {
     })());
     return;
   }
-  if (data.type === "N3XN_PROXY_BOOTSTRAP") {
+  if (data.type === "N3XN_PROXY_BOOTSTRAP" || data.type === "N3XN_SCRAMJET_BOOTSTRAP") {
     const port = event.ports && event.ports[0];
-    if (port) event.waitUntil(scramjetWorkerReady.then(worker => {
+    if (port) event.waitUntil(dexxWorkerReady.then(worker => {
       port.postMessage(worker
         ? { ready: true }
-        : { ready: false, error: scramjetWorkerError?.message || "Scramjet service worker did not initialize" });
+        : { ready: false, error: dexxWorkerError?.message || "Dexx service worker did not initialize" });
       port.close();
     }).catch(error => {
       port.postMessage({ ready: false, error: error?.message || String(error) });
@@ -2047,7 +2067,7 @@ self.addEventListener("message", (event) => {
   }
 });
 
-// The active codec flag is shared with the Scramjet rewriter running in this worker.
+// The active codec flag is shared with the Dexx rewriter running in this worker.
 self.addEventListener("message", event => {
   const data = event.data || {};
   if (data.type === "N3XN_URL_SHUFFLE" && typeof data.enabled === "boolean") {

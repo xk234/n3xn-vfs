@@ -9,6 +9,7 @@ const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport
 const BASE = new URL("../scramjet/", import.meta.url);
 const PREFIX = new URL("proxy/", BASE).pathname;
 const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
+const WASM_PATH = new URL("../scramjet.wasm.wasm", BASE).pathname;
 const WISP_KEY = "n3xn_scramjet_wisp";
 const URL_SHUFFLE_STORAGE_KEY = "n3xn_scramjet_url_shuffle";
 const ROUTE_SHUFFLE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -46,7 +47,7 @@ function n3xnScramjetCodecDecode(value) {
   const raw = String(value);
   const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
   const m = /^_n3([0-9a-f]{8})_/i.exec(raw);
-  if (!m) return decodeURIComponent(raw);
+  if (!m) { try { return decodeURIComponent(raw); } catch (_) { return raw; } }
   const nonce = parseInt(m[1], 16) >>> 0;
   let state = (nonce ^ 0x9e3779b9) >>> 0;
   if (!state) state = 0x6d2b79f5;
@@ -62,7 +63,7 @@ function n3xnScramjetCodecDecode(value) {
     if (idx < 0) { out += ch; continue; }
     out += base.charAt(((idx - i) % base.length + base.length) % base.length);
   }
-  return decodeURIComponent(out);
+  try { return decodeURIComponent(out); } catch (_) { return out; }
 }
 
 export function isUrlShuffleEnabled() { return routeShuffleEnabled; }
@@ -214,7 +215,7 @@ export async function selectWorkingWisp(preferred = null, { exclude = [], strict
       };
       wispCooldowns.set(candidate.url, Date.now() + WISP_FAILURE_COOLDOWN);
       saveWispHealth();
-      console.warn("[n3xn Scramjet] Wisp failed end-to-end probe:", candidate.url, error);
+      console.warn("[Dexx Proxy] Wisp failed end-to-end probe:", candidate.url, error);
     }
   }
   throw new Error("No Wisp passed the end-to-end HTTP probe" + (lastError ? ": " + (lastError.message || lastError) : ""));
@@ -244,10 +245,10 @@ function reportInit(phase, detail = null, level = "info") {
   if (phase !== "failed") initError = null;
   const payload = { phase, detail: detail == null ? null : String(detail), at: Date.now() };
   if (typeof window !== "undefined") {
-    window.__n3xnScramjetStatus = { ...payload, ready: phase === "ready", error: initError };
+    window.__n3xnProxyStatus = { ...payload, ready: phase === "ready", error: initError };
   }
   try { window.__n3xnRuntimeMonitor?.push("scramjet-init", payload, "scramjet"); } catch (_) {}
-  try { (console[level] || console.info).call(console, "[n3xn Scramjet]", phase, detail || ""); } catch (_) {}
+  try { (console[level] || console.info).call(console, "[Dexx Proxy]", phase, detail || ""); } catch (_) {}
 }
 
 function timeout(promise, label, ms = 15000) {
@@ -293,14 +294,14 @@ async function waitForScramjetWorkerBootstrap(serviceWorker) {
 }
 
 function loadScramjetBundle() {
-  if (typeof window.$scramjetLoadController === "function") return Promise.resolve();
+  if (typeof window.$n3xnProxyLoadController === "function") return Promise.resolve();
   return timeout(new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = new URL("scramjet.all.js", BASE).href;
     script.async = true;
-    script.onload = () => typeof window.$scramjetLoadController === "function"
+    script.onload = () => typeof window.$n3xnProxyLoadController === "function"
       ? resolve()
-      : reject(new Error("Scramjet bundle did not expose $scramjetLoadController"));
+      : reject(new Error("Dexx Proxy bundle did not expose its controller loader"));
     script.onerror = () => reject(new Error("Could not load " + script.src));
     document.head.appendChild(script);
   }), "Scramjet controller bundle", 20000);
@@ -342,7 +343,7 @@ export async function initialize({ wisp } = {}) {
       reportInit(stage);
       await loadScramjetBundle();
 
-      const { ScramjetController } = window.$scramjetLoadController();
+      const { ScramjetController } = window.$n3xnProxyLoadController();
       if (typeof ScramjetController !== "function") throw new Error("ScramjetController is unavailable");
       stage = "initializing-controller";
       reportInit(stage, "Using the n3xn root service worker and /scramjet/proxy/ route");
@@ -350,12 +351,20 @@ export async function initialize({ wisp } = {}) {
         prefix: PREFIX,
         codec: { encode: n3xnScramjetCodecEncode, decode: n3xnScramjetCodecDecode },
         files: {
-          wasm: WASM_URL,
+          wasm: WASM_PATH,
           all: new URL("scramjet.all.js", BASE).href,
           sync: new URL("scramjet.sync.js", BASE).href
+        },
+        globals: {
+          wrapfn: "$n3xnProxy$wrap", wrappropertybase: "$n3xnProxy__",
+          wrappropertyfn: "$n3xnProxy$prop", cleanrestfn: "$n3xnProxy$clean",
+          importfn: "$n3xnProxy$import", rewritefn: "$n3xnProxy$rewrite",
+          metafn: "$n3xnProxy$meta", setrealmfn: "$n3xnProxy$setrealm",
+          pushsourcemapfn: "$n3xnProxy$pushsourcemap", trysetfn: "$n3xnProxy$tryset",
+          templocid: "$n3xnProxy$temploc", tempunusedid: "$n3xnProxy$tempunused"
         }
       });
-      window.__n3xnScramjetController = controller;
+      window.__n3xnProxyController = controller;
       await timeout(controller.init(), "Scramjet controller initialization", 25000);
 
       stage = "loading-bare-mux";
@@ -369,8 +378,8 @@ export async function initialize({ wisp } = {}) {
       reportInit(stage, desiredWisp || "automatic pool selection");
       await selectWorkingWisp(desiredWisp);
 
-      window.__n3xnScramjetReady = true;
-      window.__n3xnScramjetPrefix = PREFIX;
+      window.__n3xnProxyReady = true;
+      window.__n3xnProxyPrefix = PREFIX;
       reportInit("ready", "Scramjet controller, root SW, and Bare-Mux are connected");
       return controller;
     } catch (error) {
@@ -384,8 +393,8 @@ export async function initialize({ wisp } = {}) {
     controller = null;
     bareMuxConnection = null;
     activeWisp = null;
-    window.__n3xnScramjetController = null;
-    window.__n3xnScramjetReady = false;
+    window.__n3xnProxyController = null;
+    window.__n3xnProxyReady = false;
     throw error;
   });
   return initPromise;
@@ -435,11 +444,11 @@ function attachFrameHooks(frame) {
     record.lastUrl = iframe.src || "";
     for (const [id, source] of initScripts) {
       try { injectIntoFrame(frame, "script", source, { id }); }
-      catch (error) { console.warn("[n3xn Scramjet] init-script injection failed:", id, error); }
+      catch (error) { console.warn("[Dexx Proxy] init-script injection failed:", id, error); }
     }
     for (const hook of frameLoadHooks) {
       try { hook({ frame, iframe, url: record.lastUrl }); }
-      catch (error) { console.warn("[n3xn Scramjet] frame-load hook failed:", error); }
+      catch (error) { console.warn("[Dexx Proxy] frame-load hook failed:", error); }
     }
   });
 }
@@ -531,5 +540,7 @@ const api = {
 if (typeof window !== "undefined") {
   window.n3xnOfflineProxy = api;
   window.n3xn = window.n3xn || {};
-  window.n3xn.scramjet = api;
+  window.n3xn.proxy = api;
+  window["$n3xn-proxy"] = api;
+  try { delete window.n3xn.scramjet; } catch (_) {}
 }

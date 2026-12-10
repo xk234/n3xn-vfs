@@ -58,11 +58,48 @@
     </section>
   </main>
   <footer class="statusbar"><span id="status-text">Preparing Dexx Proxy…</span><button id="active-wisp" class="tool-button" type="button" title="Open Dexx settings">Wisp: —</button></footer>
+  <dialog id="settings" class="settings-dialog" aria-labelledby="settings-title">
+    <div class="settings-panel settings-full">
+      <div class="dialog-head">
+        <div><p class="settings-kicker">N3XN · DEXX BROWSER</p><h1 id="settings-title">Browser settings</h1></div>
+        <button id="settings-close" type="button" aria-label="Close settings" title="Close settings">×</button>
+      </div>
+      <section class="settings-card">
+        <h2>Transport &amp; routing</h2>
+        <p>Choose the Wisp transport used by Dexx. Settings are stored locally in this browser profile.</p>
+        <label for="wisp-select">Wisp transport</label>
+        <select id="wisp-select"></select>
+        <input id="wisp-custom" type="url" placeholder="wss://your-wisp.example/" hidden>
+        <div class="settings-actions"><button id="apply-wisp" class="primary" type="button">Test and apply transport</button><button id="security-shuffle-toggle" type="button" aria-pressed="true">Toggle URL shuffling</button></div>
+        <p>URL shuffling is reversible route obfuscation, not encryption. It does not improve browser security.</p>
+        <div class="settings-actions"><button id="monaco-warm-all" type="button">Cache all Monaco assets offline</button></div>
+        <p id="monaco-warm-status">Full Monaco package cache is on demand.</p>
+        <div id="transport-status" class="settings-status" role="status">Loading Dexx transport settings…</div>
+      </section>
+      <section class="settings-card">
+        <h2>Service worker updates</h2>
+        <p>Check the root n3xn service-worker registration. If an update is found, the button waits for it to install, activates it, and reloads the Dexx browser.</p>
+        <div class="settings-actions"><button id="check-updates" class="primary" type="button">Check for updates</button></div>
+        <div id="update-status" class="settings-status" role="status">Checking service-worker registration…</div>
+      </section>
+      <section class="settings-card">
+        <h2>UserScript</h2>
+        <p>One persistent JavaScript UserScript. When enabled, it runs in the page context on HTML documents loaded through Dexx, including nested frames. It is injected at document start when the response allows script execution.</p>
+        <label class="checkline"><input id="userscript-enabled" type="checkbox"> Enable UserScript on proxied pages</label>
+        <label for="userscript-code">JavaScript</label>
+        <textarea id="userscript-code" spellcheck="false" autocomplete="off" placeholder="// Runs on each HTML page loaded through Dexx.&#10;console.log('[Dexx UserScript]', location.href);"></textarea>
+        <div class="settings-actions"><button id="userscript-save" class="primary" type="button">Save UserScript</button><button id="userscript-clear" type="button">Clear script</button></div>
+        <div id="userscript-status" class="settings-status" role="status">Loading saved script…</div>
+        <p class="warning">UserScripts execute with the page's privileges and can read or modify that page. Only enable code you trust. A site's Content Security Policy may block inline UserScripts.</p>
+      </section>
+      <p class="settings-footnote">Settings are rendered inside Dexx; no standalone settings document is loaded.</p>
+    </div>
+  </dialog>
   <script type="module">
     import { cloakShellResult } from "../n3xn-cloak-privacy-tools/cloak-shell.js";
     import "./api.js";
-    // Match the main n3xn shell: once the installed-app cloak has taken over,
-    // let the nested HTTPS Dexx document boot the browser UI exactly once.
+    // Use the same cloak shell as n3xn, forced on for the Dexx app window.
+    // Its nested HTTPS document sees window.top !== window and will not recurse.
     if (!cloakShellResult.activated) {
       import("./app.js?v=dexx-browser-6").catch(error => {
         console.error("[Dexx Proxy] Browser UI startup failed:", error);

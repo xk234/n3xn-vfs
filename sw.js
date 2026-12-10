@@ -1320,23 +1320,23 @@ function injectN3xnErudaIntoDexxHtml(response, requestUrl) {
     const hasAgent = /data-n3xn-runtime-agent=["']1["']/.test(html);
     const hasCloak = /data-n3xn-proxy-cloak=["']1["']/.test(html);
     if (hasAgent && hasCloak) return response;
-    let out = String(html).replace(/^\\uFEFF/, "");
+    let out = String(html).replace(/^\uFEFF/, "");
     if (typeof out.toWellFormed === "function") out = out.toWellFormed();
-    if (!/<html(?:\\s[^>]*)?>/i.test(out)) {
+    if (!/<html(?:\s[^>]*)?>/i.test(out)) {
       out = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>" + out + "</body></html>";
-    } else if (!/<head(?:\\s[^>]*)?>/i.test(out)) {
-      out = out.replace(/<html(?:\\s[^>]*)?>/i, match => match + "<head><meta charset=\"utf-8\"></head>");
+    } else if (!/<head(?:\s[^>]*)?>/i.test(out)) {
+      out = out.replace(/<html(?:\s[^>]*)?>/i, match => match + "<head><meta charset=\"utf-8\"></head>");
     }
     const runtimeId = "dexx@" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
     const agentUrl = new URL("/js/runtime-agent.js", self.location.origin).href;
     const cloakUrl = new URL("/js/proxy-page-shell.js", self.location.origin).href;
-    const nonceMatch = out.match(/<script\\b[^>]*\\bnonce\\s*=\\s*["']([^"']+)["']/i);
+    const nonceMatch = out.match(/<script\b[^>]*\bnonce\s*=\s*["']([^"']+)["']/i);
     const nonceAttr = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' : "";
     let tags = "";
-    if (!hasAgent) tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\\n';
-    if (!hasCloak) tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1"' + nonceAttr + '></script>\\n';
-    if (/<\\/head>/i.test(out)) out = out.replace(/<\\/head>/i, tags + "</head>");
-    else out = out.replace(/<head(?:\\s[^>]*)?>/i, match => match + tags);
+    if (!hasAgent) tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
+    if (!hasCloak) tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1"' + nonceAttr + '></script>\n';
+    if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
+    else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
     const headers = new Headers(response.headers);
     for (const name of ["Content-Length", "Content-Encoding", "Content-MD5", "ETag", "Content-Range", "Accept-Ranges"]) headers.delete(name);
     headers.set("X-N3XN-Proxy-Runtime", "1");

@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v16";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v17";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -380,7 +380,7 @@ function installDexxRequestHandler(worker) {
             credentials: "include",
             mode: event.mode === "cors" ? "cors" : "same-origin",
             cache: event.cache,
-            redirect: "manual",
+            redirect: "follow",
             duplex: "half"
           });
           if (retryableMethod && attempt < 2 && response.status >= 500 && response.status <= 504) {
@@ -1637,6 +1637,14 @@ async function workspaceVfsResponse(event, url) {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
+
+  // Settings are ordinary static HTML, not Scramjet routes. Let the hosting
+  // platform serve the real scramjet/settings.html file; do not rewrite them
+  // through the proxy worker or an SW-internal fetch().
+  if (url.origin === self.location.origin &&
+      /^\\/(?:dexx|scramjet)\\/settings(?:\\.html)?\\/?$/i.test(url.pathname)) {
+    return;
+  }
 
   if (url.origin === self.location.origin && isDexxProxyPath(url)) {
     event.respondWith(fetchDexxOffline(event));

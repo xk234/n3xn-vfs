@@ -182,7 +182,7 @@ async function newTab(url = "", options = {}) {
   }
   const id = Number(options.id) || nextId++;
   nextId = Math.max(nextId, id + 1);
-  const frame = await proxy.createFrame($("viewport"), "", { title: "n3xn browser tab", proxyTopLevel: true });
+  const frame = await proxy.createFrame($("viewport"), "", { title: "n3xn browser tab" });
   frame.frame.classList.add("browser-frame");
   frame.frame.hidden = true;
   const tab = {
@@ -192,6 +192,20 @@ async function newTab(url = "", options = {}) {
     localUrl: false
   };
   const syncMetadata = () => syncTabMetadata(tab);
+  // Scramjet reports the real destination URL, including client-side route changes.
+  frame.addEventListener("urlchange", event => {
+    const nextUrl = String(event?.url || "");
+    if (!/^https?:\/\//i.test(nextUrl) || nextUrl.startsWith("blob:")) return;
+    if (nextUrl !== tab.url) {
+      tab.url = nextUrl;
+      if (tab.historyIndex >= 0) tab.history[tab.historyIndex] = nextUrl;
+      if (tab.id === activeId) updateControls();
+      addVisit(tab.url, tab.title);
+      renderTabs();
+      persistState();
+    }
+    syncMetadata();
+  });
   frame.frame.addEventListener("load", () => {
     syncMetadata();
     injectErudaIntoTab(tab);

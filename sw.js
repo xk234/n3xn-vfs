@@ -175,7 +175,7 @@ function isDexxProxyPath(url) {
   if (!directPrefix) return false;
   const payload = pathname.slice(directPrefix.length);
   // Only claim recognizable encoded target URLs; static Dexx files live under /dexx/.
-  return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~n[12]/i.test(payload) ||
+  return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~n[012]/i.test(payload) ||
     /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a)(?:\/\/|%2f%2f)/i.test(payload);
 }
 
@@ -1375,9 +1375,11 @@ function unwrapDexxRoutePayload(payload) {
     } catch (_) {}
 
     try {
-      decoded = /^(?:_n3|~n1|~n2\.)/i.test(current)
-        ? unshuffleRoutePayload(current)
-        : decodeURIComponent(current);
+      decoded = /^~n0/i.test(current)
+        ? decodeURIComponent(current.slice(3))
+        : /^(?:_n3|~n1|~n2\.)/i.test(current)
+          ? unshuffleRoutePayload(current)
+          : decodeURIComponent(current);
     } catch (_) {
       return current;
     }

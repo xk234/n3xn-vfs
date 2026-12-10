@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v18";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v19";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -193,9 +193,9 @@ function dexxRouteEvent(event, worker) {
   // The browser UI chooses its own visible route prefix. The shared engine
   // worker may currently hold either prefix, so normalize incoming requests
   // to its active config without changing the URL shown in the browser.
-  const activePrefix = DEXX_PREFIXES.includes(worker?.config?.prefix)
-    ? worker.config.prefix
-    : DEXX_PREFIX;
+  // New proxy URLs are always canonicalized to /dexx/. Keep accepting
+  // /scramjet/ in the source path for old bookmarks, but never generate it.
+  const activePrefix = DEXX_PREFIX;
   url.pathname = activePrefix + normalizedPayload;
   if (url.href === request.url) return event;
   const wrapRequest = original => new Proxy(original, {
@@ -1347,6 +1347,9 @@ async function initializeDexxWorkerConfig(worker) {
     throw new Error("Dexx's internal config initialization did not restore a valid worker config");
   }
 
+  // Migrate any persisted legacy /scramjet/ controller config in memory.
+  // The browser UI and all newly generated proxy routes are /dexx/-only.
+  if (initialized.prefix !== DEXX_PREFIX) initialized.prefix = DEXX_PREFIX;
   pinDexxConfig(worker, initialized);
   Object.defineProperty(worker, "__n3xnCodecInitialized", { value: true });
   console.info("[n3xn sw] Dexx Proxy worker config and URL codec initialized");
@@ -1644,6 +1647,29 @@ self.addEventListener("fetch", (event) => {
   }
   if (url.origin === self.location.origin && url.pathname === "/dexx") {
     event.respondWith(Response.redirect(new URL("/dexx/", self.location.origin), 308));
+    return;
+  }
+
+  // The only settings URL is /dexx/settings. Serve the actual static HTML
+  // file without redirecting through /scramjet/ or through the proxy engine.
+  if (url.origin === self.location.origin &&
+      (url.pathname === "/dexx/settings" || url.pathname === "/dexx/settings/")) {
+    const target = new URL("/dexx/settings.html" + url.search, self.location.origin);
+    event.respondWith(fetch(target.href, {
+      method: req.method,
+      cache: req.cache === "only-if-cached" ? "force-cache" : req.cache,
+      mode: "same-origin",
+      credentials: "same-origin",
+      redirect: "follow"
+    }));
+    return;
+  }
+  if (url.origin === self.location.origin &&
+      (url.pathname === "/scramjet/settings" || url.pathname === "/scramjet/settings/")) {
+    event.respondWith(new Response("Settings moved to /dexx/settings.", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
+    }));
     return;
   }
 

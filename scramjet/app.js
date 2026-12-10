@@ -182,9 +182,8 @@ async function newTab(url = "", options = {}) {
   }
   const id = Number(options.id) || nextId++;
   nextId = Math.max(nextId, id + 1);
-  const frame = await proxy.createFrame($("viewport"), "", { title: "n3xn browser tab" });
+  const frame = await proxy.createFrame($("viewport"), "", { title: "n3xn browser tab", proxyTopLevel: true });
   frame.frame.classList.add("browser-frame");
-  frame.frame.dataset.n3xnProxyTopLevel = "1";
   frame.frame.hidden = true;
   const tab = {
     id, frame, url: "", title: options.title || "New tab", favicon: options.favicon || "",

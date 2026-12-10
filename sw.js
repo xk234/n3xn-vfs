@@ -2074,6 +2074,6 @@ self.addEventListener("message", (event) => {
 self.addEventListener("message", event => {
   const data = event.data || {};
   if (data.type === "N3XN_URL_SHUFFLE" && typeof data.enabled === "boolean") {
-    self.__N3XN_URL_SHUFFLE_ENABLED = data.enabled;
+    self["dexx.25"] = data.enabled;
   }
 });

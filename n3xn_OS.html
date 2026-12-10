@@ -1824,12 +1824,12 @@ html.glass-on .browser-chrome .bw-bookmarks {
       const pageDoc = inner?.contentDocument || doc;
       try {
         const actual = pageWin.location.href;
-        if (actual && /^https?:/i.test(actual)) {
-          const parsed = new URL(actual);
-          const isProxyRoute = parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);
-          const isVfsBridge = parsed.origin === location.origin && parsed.pathname.startsWith('/__n3xn__/vfs/');
-          if (!isProxyRoute && !isVfsBridge) tab.url = parsed.href;
-        }
+        const parsed = actual ? new URL(actual) : null;
+        const isProxyRoute = parsed && parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);
+        const isVfsBridge = parsed && parsed.origin === location.origin && parsed.pathname.startsWith('/__n3xn__/vfs/');
+        const targetHint = doc.documentElement?.dataset?.n3xnTargetUrl || '';
+        const candidate = (isProxyRoute || isVfsBridge || !actual) ? targetHint : actual;
+        if (candidate && /^https?:/i.test(candidate)) tab.url = new URL(candidate, location.href).href;
       } catch (_) {}
       const title = String(pageDoc?.title || doc.title || '').trim();
       if (title && !tab.customTitle && title !== tab.title) tab.title = title.slice(0, 300);

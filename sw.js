@@ -8,6 +8,7 @@ const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v4";
 const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v2";
 const ERUDA_PREFIX = "/eruda/";
+const ERUDA_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
 const MONACO_VERSION = "0.52.0";
@@ -18,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v5";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v6";
 const DEXX_PREFIX = new URL("./scramjet/proxy/", self.location.href).pathname;
 const DEXX_ALIAS_PREFIX = "/dexx/proxy/";
 const DEXX_PREFIXES = [DEXX_PREFIX, DEXX_ALIAS_PREFIX];
@@ -490,6 +491,7 @@ const SHELL_URLS = [
   "./scramjet/README.md",
   "./scramjet/app.css",
   "./scramjet/app.js",
+  "./scramjet/modules/settings.js",
   "./scramjet/api.js",
   "./scramjet/penguinproxy-sw.reference.js",
   "./scramjet/penguinproxy-script.reference.js",
@@ -1064,31 +1066,72 @@ async function warmErudaPlugins() {
   return results.filter(Boolean).length;
 }
 
-async function warmEruda() {
+async function erudaAssetProxy(req, url) {
   const cache = await caches.open(LOCAL_VENDOR_CACHE);
-  const files = [
-    ["eruda.js", "application/javascript; charset=utf-8", 10000],
-    ["n3xn-eruda.css", "text/css; charset=utf-8", 100]
+  const localUrl = self.location.origin + ERUDA_PREFIX + "eruda.js";
+  const hit = await cache.match(localUrl);
+  if (hit) return hit;
+  const candidates = [
+    async () => fetch(localUrl, { cache: "reload" }),
+    async () => fetch(ERUDA_BUNDLE_URL, { mode: "cors", credentials: "omit", cache: "force-cache", redirect: "follow" })
   ];
-  let complete = true;
-  for (const [file, contentType, minimumSize] of files) {
-    const localUrl = self.location.origin + ERUDA_PREFIX + file;
-    if (await cache.match(localUrl)) continue;
+  let lastError = null;
+  for (const load of candidates) {
     try {
-      const response = await fetch(localUrl, { cache: "reload" });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const source = await response.arrayBuffer();
-      if (source.byteLength < minimumSize) throw new Error("file is empty or incomplete");
-      await cache.put(localUrl, new Response(source, {
+      const response = await load();
+      const type = (response.headers.get("content-type") || "").toLowerCase();
+      if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength < 10000) throw new Error("Eruda bundle is incomplete (" + bytes.byteLength + " bytes)");
+      const out = new Response(bytes, {
         status: 200,
-        headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=31536000, immutable" }
-      }));
+        headers: {
+          "Content-Type": "application/javascript; charset=utf-8",
+          "Cache-Control": "public, max-age=31536000, immutable",
+          "X-N3XN-Eruda-Version": "3.4.3"
+        }
+      });
+      await cache.put(localUrl, out.clone());
+      return out;
     } catch (error) {
-      complete = false;
-      console.warn("[n3xn sw] Local Eruda asset missing (" + file + "):", error);
+      lastError = error;
     }
   }
-  return complete;
+  console.warn("[n3xn Eruda] Official 3.4.3 bundle unavailable:", lastError);
+  return new Response("Eruda 3.4.3 is unavailable: " + (lastError?.message || lastError || "offline"), {
+    status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Eruda-Error": "bundle-unavailable" }
+  });
+}
+
+async function warmEruda() {
+  const cache = await caches.open(LOCAL_VENDOR_CACHE);
+  const bundleUrl = self.location.origin + ERUDA_PREFIX + "eruda.js";
+  let bundleReady = false;
+  try {
+    const response = await erudaAssetProxy(new Request(bundleUrl), new URL(bundleUrl));
+    bundleReady = response.ok;
+  } catch (error) {
+    console.warn("[n3xn Eruda] Bundle warm failed:", error);
+  }
+  const cssUrl = self.location.origin + ERUDA_PREFIX + "n3xn-eruda.css";
+  let cssReady = !!(await cache.match(cssUrl));
+  if (!cssReady) {
+    try {
+      const response = await fetch(cssUrl, { cache: "reload" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength < 100) throw new Error("stylesheet is incomplete");
+      await cache.put(cssUrl, new Response(bytes, {
+        status: 200,
+        headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }
+      }));
+      cssReady = true;
+    } catch (error) {
+      console.warn("[n3xn Eruda] Local stylesheet unavailable:", error);
+    }
+  }
+  console.info("[n3xn Eruda] Shared Eruda vendor ready:", { bundleReady, cssReady, version: "3.4.3" });
+  return bundleReady && cssReady;
 }
 
 async function warmJQuery() {
@@ -1623,6 +1666,10 @@ self.addEventListener("fetch", (event) => {
   // Fully local vendor directories. These never contact a CDN.
   if (url.origin === self.location.origin && url.pathname.startsWith(ERUDA_PLUGIN_PREFIX)) {
     event.respondWith(erudaPluginProxy(req, url));
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname === ERUDA_PREFIX + "eruda.js") {
+    event.respondWith(erudaAssetProxy(req, url));
     return;
   }
   if (url.origin === self.location.origin && url.pathname.startsWith(ERUDA_PREFIX)) {

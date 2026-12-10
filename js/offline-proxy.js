@@ -574,7 +574,7 @@ export function getStatus() {
     prefix: PREFIX,
     controllerAssets: new URL(".", BASE).href,
     wasm: WASM_URL,
-    offlineCache: "n3xn-dexx-proxy-offline-v12",
+    offlineCache: "n3xn-dexx-proxy-offline-v13",
     wispPool: BUILTIN_WISPS.length,
     wispHealth: { ...wispHealth }
   };

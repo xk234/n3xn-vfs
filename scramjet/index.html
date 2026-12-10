@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080b12">
-  <title>n3xn Scramjet Browser</title>
+  <title>n3xn (Beta): Dexx Proxy</title>
   <link rel="stylesheet" href="./app.css">
   <script src="../eruda/eruda.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./" aria-label="n3xn Scramjet home"><span class="brand-mark">N</span><span>n3xn <b>SCRAMJET</b></span></a>
+    <a class="brand" href="./" aria-label="n3xn Dexx Proxy home"><span class="brand-mark">N</span><span>n3xn <b>DEXX PROXY</b></span></a>
     <div class="top-actions">
       <span id="engine-status" class="status"><i></i> Starting backend</span>
       <button id="devtools" class="tool-button" title="Open n3xn Eruda">⌘ DevTools</button>
@@ -35,25 +35,25 @@
   <main id="viewport" class="viewport">
     <section class="welcome" id="welcome">
       <div class="hero-mark">n3xn<span>://</span></div>
-      <p class="eyebrow">LOCAL-FIRST · SCRAMJET ENGINE</p>
+      <p class="eyebrow">N3XN (BETA) · DEXX PROXY ENGINE</p>
       <h1>Your web, your workspace.</h1>
-      <p class="sub">Browse through the Scramjet proxy, open local VFS projects, and build injected app experiences with the n3xn runtime API.</p>
+      <p class="sub">Browse the web through Dexx Proxy, open local VFS projects, and build integrated app experiences with the n3xn runtime API.</p>
       <div class="quick-links">
         <button data-url="https://example.com">Example</button>
         <button data-url="https://github.com">GitHub</button>
         <button data-url="vfs:///">VFS root</button>
       </div>
       <div class="feature-grid">
-        <article><b>Proxy</b><span>Scramjet + Bare-Mux transport</span></article>
+        <article><b>Proxy</b><span>URL rewriter + Wisp transport</span></article>
         <article><b>Inject</b><span>Script, style, and app hooks</span></article>
         <article><b>VFS</b><span>Local paths via vfs://</span></article>
       </div>
     </section>
   </main>
-  <footer class="statusbar"><span id="status-text">Preparing Scramjet…</span><button id="active-wisp" class="tool-button" type="button" title="Configure Wisp transport">Wisp: —</button></footer>
+  <footer class="statusbar"><span id="status-text">Preparing Dexx Proxy…</span><button id="active-wisp" class="tool-button" type="button" title="Configure Wisp transport">Wisp: —</button></footer>
   <dialog id="settings">
     <form method="dialog" class="settings-panel">
-      <div class="dialog-head"><b>Scramjet settings</b><button value="cancel" aria-label="Close">×</button></div>
+      <div class="dialog-head"><b>Dexx Proxy settings</b><button value="cancel" aria-label="Close">×</button></div>
       <label for="wisp-select">Wisp transport</label>
       <select id="wisp-select">
         <option value="wss://wisp.mercurywork.shop/">Mercury Workshop</option>
@@ -63,20 +63,21 @@
         <option value="custom">Custom…</option>
       </select>
       <input id="wisp-custom" type="url" placeholder="wss://your-wisp.example/" hidden>
-      <label class="setting-toggle" for="url-shuffle"><input id="url-shuffle" type="checkbox"> Shuffle Scramjet proxy URLs (rewrite-aware)</label>
-      <p>Proxy URL shuffling changes the visible Scramjet route using a reversible local codec. It is URL obfuscation, not encryption. <code>file:///</code> paths are treated as virtual n3xn VFS paths, not direct access to the Chromebook disk.</p>
-      <p>Scramjet checks the WebSocket and then sends a real HTTP request through the tunnel. Failed relays are cooled down and requests can trigger automatic failover.</p>
+      <label class="setting-toggle" for="url-shuffle"><input id="url-shuffle" type="checkbox"> Shuffle proxy URLs (rewrite-aware)</label>
+      <p>Proxy URL shuffling changes the visible Dexx Proxy route using a reversible local codec. It is URL obfuscation, not encryption. <code>file:///</code> paths are treated as virtual n3xn VFS paths, not direct access to the Chromebook disk.</p>
+      <p>Dexx Proxy checks the WebSocket and then sends a real HTTP request through the tunnel. Failed relays are cooled down and requests can trigger automatic failover.</p>
       <button id="apply-wisp" value="apply" class="primary">Apply transport</button>
     </form>
   </dialog>
   <script type="module">
     import { cloakShellResult } from "../n3xn-cloak-privacy-tools/cloak-shell.js";
+    import "./api.js";
     // Match the main n3xn entry: activate the same blob/iframe shell only
     // when the browser reports an installed app display mode. The nested
     // HTTPS document sees itself as a child frame and boots the browser UI.
     if (!cloakShellResult.activated) {
       import("./app.js").catch(error => {
-        console.error("[n3xn Scramjet] Browser UI startup failed:", error);
+        console.error("[Dexx Proxy] Browser UI startup failed:", error);
         const status = document.getElementById("status-text");
         if (status) status.textContent = "Browser UI failed: " + (error.message || error);
       });

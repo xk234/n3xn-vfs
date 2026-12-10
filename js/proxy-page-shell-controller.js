@@ -69,4 +69,42 @@
 
   page.addEventListener("load", sync);
   sync();
+
+  // DevTools are optional diagnostics, not a prerequisite for displaying the
+  // proxied page. Load Eruda after the iframe has started, without parser
+  // blocking or delaying the page's first render.
+  function loadShellScript(path, marker, extraAttributes = {}) {
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector("script[" + marker + "]");
+      if (existing) {
+        if (existing.dataset.loaded === "1") return resolve();
+        existing.addEventListener("load", resolve, { once: true });
+        existing.addEventListener("error", reject, { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = new URL(path, location.origin).href;
+      script.async = true;
+      script.setAttribute(marker, "1");
+      Object.entries(extraAttributes).forEach(([name, value]) => script.setAttribute(name, value));
+      script.addEventListener("load", () => {
+        script.dataset.loaded = "1";
+        resolve();
+      }, { once: true });
+      script.addEventListener("error", () => reject(new Error("Could not load " + path)), { once: true });
+      document.head.appendChild(script);
+    });
+  }
+
+  const loadDevtools = () => {
+    loadShellScript("/js/penguin-eruda.js", "data-n3xn-shell-eruda", {
+      "data-n3xn-asset-base": location.origin + "/"
+    }).then(() => loadShellScript("/js/eruda-controls.js", "data-n3xn-shell-eruda-controls"))
+      .catch(error => console.warn("[n3xn proxy shell] DevTools unavailable; page remains active:", error));
+  };
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(loadDevtools, { timeout: 1800 });
+  } else {
+    setTimeout(loadDevtools, 350);
+  }
 })();

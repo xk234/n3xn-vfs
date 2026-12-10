@@ -1413,7 +1413,12 @@ async function fetchDexxOffline(event) {
         };
         if (method !== "GET" && method !== "HEAD") init.body = await event.request.clone().arrayBuffer();
         console.info("[n3xn sw] Dexx same-origin target bypass:", targetUrl.pathname);
-        return await fetch(new Request(targetUrl.href, init));
+        const sameOriginResponse = await fetch(new Request(targetUrl.href, init));
+        // Keep the decoded same-origin fast path, but do not let it skip the
+        // top-level document runtime. The route URL (not targetUrl) is passed
+        // so the cloak shell can preserve the decoded destination.
+        if (method === "HEAD") return sameOriginResponse;
+        return await injectN3xnRuntimeIntoDexxHtml(sameOriginResponse, requestUrl.href);
       }
     } catch (error) {
       console.warn("[n3xn sw] Same-origin target decode/bypass failed; falling back to Dexx:", error);

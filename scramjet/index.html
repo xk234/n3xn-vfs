@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#080b12">
   <title>n3xn (Beta): Dexx Proxy</title>
   <link rel="stylesheet" href="./app.css">
-  <script src="../eruda/eruda.js"></script>
+  <script src="../js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="/"></script>
+  <script src="../js/eruda-controls.js" data-n3xn-eruda-controls="1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -14,6 +15,7 @@
     <div class="top-actions">
       <span id="engine-status" class="status"><i></i> Starting backend</span>
       <button id="devtools" class="tool-button" title="Open n3xn Eruda">⌘ DevTools</button>
+      <button id="settings-open" class="tool-button" type="button" title="Open Dexx browser settings">⚙ Settings</button>
       <a class="tool-button" href="../" title="Return to n3xn VFS">VFS ↗</a>
     </div>
   </header>
@@ -63,8 +65,8 @@
         <option value="custom">Custom…</option>
       </select>
       <input id="wisp-custom" type="url" placeholder="wss://your-wisp.example/" hidden>
-      <label class="setting-toggle" for="url-shuffle"><input id="url-shuffle" type="checkbox"> Shuffle proxy URLs (rewrite-aware)</label>
-      <p>Proxy URL shuffling changes the visible Dexx Proxy route using a reversible local codec. It is URL obfuscation, not encryption. <code>file:///</code> paths are treated as virtual n3xn VFS paths, not direct access to the Chromebook disk.</p>
+      <div class="setting-action"><button id="security-shuffle-toggle" type="button" class="primary" aria-pressed="true">Disable Security Shuffling</button></div>
+      <p>Security Shuffling changes the visible Dexx Proxy route using a reversible local codec. It is URL obfuscation, not encryption or a substitute for browser security. <code>file:///</code> paths are treated as virtual n3xn VFS paths, not direct access to the Chromebook disk.</p>
       <p>Dexx Proxy checks the WebSocket and then sends a real HTTP request through the tunnel. Failed relays are cooled down and requests can trigger automatic failover.</p>
       <button id="apply-wisp" value="apply" class="primary">Apply transport</button>
     </form>

@@ -57,16 +57,12 @@
   </main>
   <footer class="statusbar"><span id="status-text">Preparing Dexx Proxy…</span><a id="active-wisp" class="tool-button" href="./settings" title="Open Dexx settings">Wisp: —</a></footer>
   <script type="module">
-    import { activatePenguinStyleCloakShell } from "../n3xn-cloak-privacy-tools/cloak-shell.js";
     import "./api.js";
-    const cloakShellResult = activatePenguinStyleCloakShell({ force: true });
-    if (!cloakShellResult.activated) {
-      import("./app.js?v=dexx-browser-4").catch(error => {
-        console.error("[Dexx Proxy] Browser UI startup failed:", error);
-        const status = document.getElementById("status-text");
-        if (status) status.textContent = "Browser UI failed: " + (error.message || error);
-      });
-    }
+    import("./app.js?v=dexx-browser-5").catch(error => {
+      console.error("[Dexx Proxy] Browser UI startup failed:", error);
+      const status = document.getElementById("status-text");
+      if (status) status.textContent = "Browser UI failed: " + (error.message || error);
+    });
   </script>
 </body>
 </html>

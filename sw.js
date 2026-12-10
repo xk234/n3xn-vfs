@@ -311,8 +311,8 @@ function installDexxRequestHandler(worker) {
 }
 
 try {
-  self["dexx.18"] = self.$n3xnProxyCore || {};
-  self.$n3xnProxyCore.files = {
+  self["dexx.18"] = self["dexx.18"] || {};
+  self["dexx.18"].files = {
     wasm: DEXX_WASM_LOCAL,
     sync: new URL("./scramjet/scramjet.sync.js", self.location.href).href
   };
@@ -1939,17 +1939,20 @@ self.addEventListener("message", (event) => {
     })());
     return;
   }
-  if (data.type === "N3XN_PROXY_BOOTSTRAP" || data.type === "N3XN_DEXX_BOOTSTRAP_OLD") {
+  if (data.type === "N3XN_PROXY_BOOTSTRAP") {
     const port = event.ports && event.ports[0];
-    if (port) event.waitUntil(dexxWorkerReady.then(worker => {
-      port.postMessage(worker
-        ? { ready: true }
-        : { ready: false, error: dexxWorkerError?.message || "Dexx service worker did not initialize" });
-      port.close();
-    }).catch(error => {
-      port.postMessage({ ready: false, error: error?.message || String(error) });
-      port.close();
-    }));
+    if (port) {
+      if (dexxWorker) { port.postMessage({ ready: true }); port.close(); return; }
+      event.waitUntil(dexxWorkerReady.then(worker => {
+        port.postMessage(worker
+          ? { ready: true }
+          : { ready: false, error: dexxWorkerError?.message || "Dexx service worker did not initialize" });
+        port.close();
+      }).catch(error => {
+        port.postMessage({ ready: false, error: error?.message || String(error) });
+        port.close();
+      }));
+    }
     return;
   }
   if (data.type === "N3XN_WORKSPACE_AUTH") {

@@ -207,7 +207,7 @@ function deleteScramjetDatabase() {
     request.onblocked = () => {
       console.warn("[n3xn sw] Waiting for old $scramjet database connections to close");
       self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
-        for (const client of clients) client.postMessage({ type: "N3XN_SCRAMJET_DB_RESET" });
+        for (const client of clients) client.postMessage({ type: "N3XN_PROXY_DB_RESET" });
       }).catch(() => {});
     };
     request.onsuccess = () => resolve();
@@ -243,7 +243,7 @@ async function requestScramjetWispFailover(reason, failedWisp) {
       const timer = setTimeout(() => { channel.port1.close(); resolve(null); }, 12000);
       channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data || null); };
     });
-    page.postMessage({ type: "N3XN_SCRAMJET_FAILOVER", reason, failedWisp }, [channel.port2]);
+    page.postMessage({ type: "N3XN_PROXY_FAILOVER", reason, failedWisp }, [channel.port2]);
     return await answer;
   } catch (error) {
     try { channel.port1.close(); } catch (_) {}
@@ -296,10 +296,10 @@ function installScramjetRequestHandler(worker) {
           }
         }
       }
-      console.warn("[n3xn sw] Scramjet Bare-Mux request failed:", lastError);
-      return new Response("Scramjet transport error: " + (lastError?.message || lastError || "unknown error"), {
+      console.warn("[n3xn sw] Dexx Proxy Bare-Mux request failed:", lastError);
+      return new Response("Dexx Proxy transport error: " + (lastError?.message || lastError || "unknown error"), {
         status: 502,
-        headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Scramjet-Error": "transport" }
+        headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Proxy-Error": "transport" }
       });
     })();
   });
@@ -318,17 +318,17 @@ try {
     // the controller's canonical config from the shared $scramjet IndexedDB.
     scramjetWorker = new ScramjetServiceWorker();
     installScramjetRequestHandler(scramjetWorker);
-    console.info("[n3xn sw] Scramjet database ready:", database.version, database.stores);
+    console.info("[n3xn sw] Dexx Proxy database ready:", database.version, database.stores);
     return scramjetWorker;
   }).catch(error => {
     scramjetWorkerError = error;
-    console.error("[n3xn sw] Scramjet database/worker initialization failed:", error);
+    console.error("[n3xn sw] Dexx Proxy database/worker initialization failed:", error);
     return null;
   });
 } catch (error) {
   scramjetWorkerError = error;
   scramjetWorkerReady = Promise.resolve(null);
-  console.warn("[n3xn sw] Scramjet worker unavailable; core VFS remains active:", error);
+  console.warn("[n3xn sw] Dexx Proxy worker unavailable; core VFS remains active:", error);
 }
 const PREFIX = "/__monaco__/";
 const PY_PREFIX = "/__pyodide__/";
@@ -1049,16 +1049,16 @@ async function warmScramjetWasm() {
   try {
     let response = await fetch(SCRAMJET_WASM_LOCAL, { cache: "no-store" });
     if (!response.ok) response = await fetch(SCRAMJET_WASM_REMOTE, { mode: "cors", credentials: "omit", cache: "reload" });
-    if (!response.ok) throw new Error("Scramjet WASM HTTP " + response.status);
+    if (!response.ok) throw new Error("Dexx Proxy WASM HTTP " + response.status);
     const bytes = await response.arrayBuffer();
-    if (bytes.byteLength < 100000) throw new Error("Scramjet WASM was incomplete");
+    if (bytes.byteLength < 100000) throw new Error("Dexx Proxy WASM was incomplete");
     await cache.put(SCRAMJET_WASM_LOCAL, new Response(bytes, {
       status: 200,
       headers: { "Content-Type": "application/wasm", "Cache-Control": "public, max-age=31536000, immutable" }
     }));
     return true;
   } catch (error) {
-    console.warn("[n3xn sw] Scramjet WASM warm failed:", error);
+    console.warn("[n3xn sw] Dexx Proxy WASM warm failed:", error);
     return false;
   }
 }
@@ -1158,7 +1158,7 @@ async function initializeScramjetWorkerConfig(worker) {
 
   pinScramjetConfig(worker, initialized);
   Object.defineProperty(worker, "__n3xnCodecInitialized", { value: true });
-  console.info("[n3xn sw] Scramjet worker config and URL codec initialized");
+  console.info("[n3xn sw] Dexx Proxy worker config and URL codec initialized");
   return worker.config;
 }
 
@@ -1214,16 +1214,16 @@ async function fetchScramjetOffline(event) {
   }
   try {
     const worker = scramjetWorker || await scramjetWorkerReady;
-    if (!worker) return new Response("Scramjet worker unavailable: " + (scramjetWorkerError?.message || "initialization failed"), {
+    if (!worker) return new Response("Dexx Proxy worker unavailable: " + (scramjetWorkerError?.message || "initialization failed"), {
       status: 503,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Scramjet-Error": "worker-init" }
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Proxy-Error": "worker-init" }
     });
     // Initialize both the instance config and Scramjet's module-level codec
     // before route()/fetch(). A controller message alone only sets this.config.
     const config = await initializeScramjetWorkerConfig(worker);
     pinScramjetConfig(worker, config);
     const routedEvent = scramjetRouteEvent(event);
-    if (!worker.route(routedEvent)) return new Response("Not a Scramjet route", { status: 404 });
+    if (!worker.route(routedEvent)) return new Response("Not a Dexx Proxy route", { status: 404 });
     let response = await worker.fetch(routedEvent);
     if (event.request.method !== "HEAD") response = await injectN3xnErudaIntoScramjetHtml(response, requestUrl.href);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
@@ -1232,12 +1232,12 @@ async function fetchScramjetOffline(event) {
     const publicJson = /application\/json/i.test(contentType) && /(?:public|immutable|max-age=)/i.test(cacheControl);
     if (isGet && !privateRequest && response.status === 200 && (cacheableType || publicJson) && !/(?:no-store|private)/i.test(cacheControl)) {
       try { await cache.put(event.request, response.clone()); } catch (error) {
-        console.debug("[n3xn sw] Scramjet response not cacheable:", error);
+        console.debug("[n3xn sw] Dexx Proxy response not cacheable:", error);
       }
     }
     return response;
   } catch (error) {
-    console.warn("[n3xn sw] Scramjet proxy request failed:", error);
+    console.warn("[n3xn sw] Dexx Proxy proxy request failed:", error);
     return new Response("n3xn offline proxy miss: " + (error?.message || error), {
       status: 502,
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Offline-Miss": "1" }
@@ -1891,11 +1891,11 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
   const data = event.data;
   if (!data || typeof data !== "object") return;
-  if (data.type === "N3XN_SCRAMJET_WISP_ACTIVE") {
+  if (data.type === "N3XN_PROXY_WISP_ACTIVE") {
     if (typeof data.wisp === "string" && /^wss?:\/\//i.test(data.wisp)) scramjetActiveWisp = data.wisp;
     return;
   }
-  if (data.type === "N3XN_SCRAMJET_PROBE") {
+  if (data.type === "N3XN_PROXY_PROBE") {
     const port = event.ports && event.ports[0];
     if (!port) return;
     event.waitUntil((async () => {
@@ -1919,7 +1919,7 @@ self.addEventListener("message", (event) => {
     })());
     return;
   }
-  if (data.type === "N3XN_SCRAMJET_BOOTSTRAP") {
+  if (data.type === "N3XN_PROXY_BOOTSTRAP") {
     const port = event.ports && event.ports[0];
     if (port) event.waitUntil(scramjetWorkerReady.then(worker => {
       port.postMessage(worker

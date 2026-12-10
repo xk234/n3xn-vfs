@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.75-beta — per-tab Eruda bootstrap and YukiOS-style tabs */
-const SHELL = "n3xn-shell-v4-0-75";
+/* n3xn VFS SW v4.0.76-beta — Dexx Proxy, per-tab Eruda bootstrap */
+const SHELL = "n3xn-shell-v4-0-76";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -312,7 +312,7 @@ try {
     sync: new URL("./scramjet/scramjet.sync.js", self.location.href).href
   };
   importScripts("./scramjet/scramjet.all.js");
-  const { ScramjetServiceWorker } = self.$scramjetLoadWorker();
+  const { ScramjetServiceWorker } = self.$n3xnProxyLoadWorker();
   scramjetWorkerReady = ensureScramjetDatabase().then(database => {
     // ScramjetServiceWorker's bundled constructor takes no options; it loads
     // the controller's canonical config from the shared $scramjet IndexedDB.
@@ -1374,13 +1374,10 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   if (url.origin === self.location.origin && url.href === SCRAMJET_WASM_LOCAL) {
-    event.respondWith((async () => {
-      const cache = await caches.open(SHELL);
-      const hit = await cache.match(SCRAMJET_WASM_LOCAL);
-      if (hit) return hit;
-      await warmScramjetWasm();
-      return (await cache.match(SCRAMJET_WASM_LOCAL)) || new Response("Scramjet WASM is not cached", { status: 503 });
-    })());
+    // Scramjet requests this path as a classic script. Its own SW handler
+    // wraps the binary as JavaScript and installs self.WASM; raw WASM here
+    // triggers strict MIME rejection in the browser.
+    event.respondWith(fetchScramjetOffline(event));
     return;
   }
 

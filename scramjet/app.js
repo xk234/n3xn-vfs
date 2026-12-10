@@ -5,7 +5,9 @@ const tabs = [];
 let activeId = null;
 let nextId = 1;
 let initialized = false;
-const WISP_KEY = "n3xn_scramjet_wisp";
+const WISP_KEY = "n3xn_dexx_wisp";
+const LEGACY_WISP_KEY = "n3xn_scramjet_wisp";
+function readSavedWisp() { return localStorage.getItem(WISP_KEY) || localStorage.getItem(LEGACY_WISP_KEY) || ""; }
 const WISPS = proxy.getWispPool();
 function populateWispOptions(saved) {
   const select = $("wisp-select");
@@ -171,7 +173,7 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
       tab.frame.frame.src = local;
     } else {
       tab.localUrl = false;
-      const preferredWisp = localStorage.getItem(WISP_KEY);
+      const preferredWisp = readSavedWisp();
       if (preferredWisp) await proxy.setWisp(preferredWisp);
       tab.frame.go(url);
     }
@@ -247,7 +249,7 @@ async function boot() {
   $("reload").addEventListener("click", reload);
   $("home").addEventListener("click", showHome);
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
-  const savedWisp = localStorage.getItem(WISP_KEY) || "";
+  const savedWisp = readSavedWisp() || "";
   populateWispOptions(savedWisp);
   const shuffleToggle = $("url-shuffle");
   if (shuffleToggle) {
@@ -265,7 +267,7 @@ async function boot() {
     try {
       status("Testing Wisp tunnel end-to-end…");
       const selected = value === "auto" ? await proxy.selectWorkingWisp() : await proxy.selectWorkingWisp(value, { strict: true });
-      localStorage.setItem(WISP_KEY, selected);
+      localStorage.setItem(WISP_KEY, selected); localStorage.removeItem(LEGACY_WISP_KEY);
       $("settings").close();
       status("Verified tunnel: " + selected, "ready");
     } catch (error) { status(error.message || String(error), "failed"); console.error(error); }
@@ -273,7 +275,7 @@ async function boot() {
   $("active-wisp").addEventListener("click", () => $("settings").showModal());
   try {
     status("Initializing Dexx Proxy…");
-    const preferredWisp = localStorage.getItem(WISP_KEY);
+    const preferredWisp = readSavedWisp();
     await proxy.initialize(preferredWisp ? { wisp: preferredWisp } : {});
     initialized = true;
     status("Dexx Proxy ready", "ready");

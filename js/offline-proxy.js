@@ -526,6 +526,8 @@ export async function createFrame(container, url = "", options = {}) {
     if (value != null) iframe.setAttribute(name, String(value));
   }
   iframe.loading = options.loading || "eager";
+  if (typeof options.onLoad === "function") iframe.addEventListener("load", () => options.onLoad({ frame, iframe, url: iframe.src }));
+  if (typeof options.onError === "function") iframe.addEventListener("error", (event) => options.onError({ frame, iframe, event }));
   attachFrameHooks(frame);
   container.appendChild(iframe);
   if (url) {

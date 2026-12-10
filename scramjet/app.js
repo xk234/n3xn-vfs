@@ -62,22 +62,23 @@ function readBrowserState() {
     };
   } catch (_) { return null; }
 }
+function flushState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      version: 1, activeId, bookmarks, closedTabs: closedTabs.slice(0, 10),
+      tabs: tabs.slice(0, MAX_TABS).map((tab) => ({
+        id: tab.id, url: tab.url, title: tab.title,
+        history: tab.history.slice(-80), historyIndex: tab.historyIndex
+      }))
+    }));
+  } catch (error) {
+    console.warn("[Dexx] Could not save browser session:", error);
+    status("Session storage is full; current tabs remain open", "failed");
+  }
+}
 function persistState() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        version: 1, activeId, bookmarks, closedTabs: closedTabs.slice(0, 10),
-        tabs: tabs.slice(0, MAX_TABS).map((tab) => ({
-          id: tab.id, url: tab.url, title: tab.title,
-          history: tab.history.slice(-80), historyIndex: tab.historyIndex
-        }))
-      }));
-    } catch (error) {
-      console.warn("[Dexx] Could not save browser session:", error);
-      status("Session storage is full; current tabs remain open", "failed");
-    }
-  }, 120);
+  saveTimer = setTimeout(flushState, 120);
 }
 function activeTab() { return tabs.find((tab) => tab.id === activeId) || null; }
 function faviconForTab(tab) {
@@ -193,6 +194,7 @@ async function newTab(url = "", options = {}) {
       const doc = frame.frame.contentDocument;
       if (doc?.title && tab.url) {
         tab.title = doc.title.slice(0, 300);
+        addVisit(tab.url, tab.title);
         renderTabs(); updateControls(); persistState();
       }
       if (!doc || !doc.documentElement || doc.querySelector('script[data-n3xn-runtime-devtools="1"]')) return;
@@ -344,7 +346,7 @@ async function boot() {
   $("bookmark").addEventListener("click", toggleBookmark);
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
   setupKeyboardShortcuts();
-  window.addEventListener("beforeunload", persistState);
+  window.addEventListener("beforeunload", flushState);
   try {
     status("Initializing Dexx Proxy…");
     const preferredWisp = readSavedWisp();

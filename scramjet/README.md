@@ -78,3 +78,11 @@ The root service worker records the currently active Wisp endpoint and passes it
 - The WASM shim route is handled by the proxy worker so the browser receives the expected JavaScript bootstrap (`self.WASM`) rather than raw `application/wasm` in a script tag.
 - Rewriter helper globals use the `$n3xnProxy` namespace. The engine's private worker protocol and IndexedDB storage remain internal.
 - The browser shell exposes the public API as `window.n3xn.proxy` and `window["$n3xn-proxy"]`.
+
+
+## Dexx route aliases
+
+- `/scramjet/` remains the canonical asset directory during the beta comparison.
+- `/dexx/` is an optional same-origin alias for the browser shell, served through the Pages rewrite and the root service worker.
+- `/dexx/proxy/` is an alternate proxy route prefix. The worker normalizes it to the canonical engine prefix before request handling, so either visible route can be tested without changing the rewriting core.
+- Engine-facing identifiers use the numbered `dexx_XX` namespace; the public app API is `window.n3xn.proxy` and `window["$n3xn-proxy"]`.

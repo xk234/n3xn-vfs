@@ -69,6 +69,8 @@
   })[ch]);
   const nonce = bootstrapScript?.nonce || "";
   const nonceAttr = nonce ? ' nonce="' + escapeAttr(nonce) + '"' : "";
+  const shellOrigin = location.origin;
+  const shellAsset = (path) => new URL(path, shellOrigin).href;
   const shell = `<!doctype html>
 <html lang="en" data-n3xn-proxy-shell="1" data-n3xn-proxy-cloak-active="1" data-n3xn-target-url="${escapeAttr(initialTargetUrl)}">
 <head>
@@ -76,16 +78,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeAttr(initialTitle)}</title>
 <link id="n3xn-proxy-icon" rel="icon" href="${escapeAttr(fallbackIcon)}">
-<script src="/js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="${escapeAttr(location.origin + "/")}"${nonceAttr}></script>
-<script src="/js/eruda-controls.js" data-n3xn-eruda-controls="1"${nonceAttr}></script>
+<script src="${escapeAttr(shellAsset("/js/penguin-eruda.js"))}" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="${escapeAttr(shellOrigin + "/")}"${nonceAttr}></script>
+<script src="${escapeAttr(shellAsset("/js/eruda-controls.js"))}" data-n3xn-eruda-controls="1"${nonceAttr}></script>
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 #n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
 </style>
 </head>
 <body>
-<iframe id="n3xn-proxy-page" title="${escapeAttr(initialTitle)}" src="${escapeAttr(targetUrl)}" referrerpolicy="no-referrer" loading="eager"></iframe>
-<script src="/js/proxy-page-shell-controller.js" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
+<iframe id="n3xn-proxy-page" title="${escapeAttr(initialTitle)}" src="${escapeAttr(new URL(targetUrl, shellOrigin).href)}" referrerpolicy="no-referrer" loading="eager"></iframe>
+<script src="${escapeAttr(shellAsset("/js/proxy-page-shell-controller.js"))}" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
 </body>
 </html>`;
   try {

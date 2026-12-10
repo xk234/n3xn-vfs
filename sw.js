@@ -1642,7 +1642,7 @@ self.addEventListener("fetch", (event) => {
   // platform serve the real scramjet/settings.html file; do not rewrite them
   // through the proxy worker or an SW-internal fetch().
   if (url.origin === self.location.origin &&
-      /^\\/(?:dexx|scramjet)\\/settings(?:\\.html)?\\/?$/i.test(url.pathname)) {
+      /^\/(?:dexx|scramjet)\/settings(?:\.html)?\/?$/i.test(url.pathname)) {
     return;
   }
 

@@ -211,10 +211,9 @@ async function boot() {
   $("reload").addEventListener("click", reload);
   $("home").addEventListener("click", showHome);
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
-  const savedWisp = settings.readSavedWisp();
   try {
     status("Initializing Dexx Proxy…");
-    const preferredWisp = readSavedWisp();
+    const preferredWisp = settings.readSavedWisp();
     await proxy.initialize(preferredWisp ? { wisp: preferredWisp } : {});
     initialized = true;
     status("Dexx Proxy ready", "ready");

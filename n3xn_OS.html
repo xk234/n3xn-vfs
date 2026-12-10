@@ -1831,6 +1831,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
       } catch (_) {}
       const title = String(pageDoc?.title || doc.title || '').trim();
       if (title && !tab.customTitle && title !== tab.title) tab.title = title.slice(0, 300);
+      if (tab.historyIndex >= 0 && tab.historyStack?.[tab.historyIndex] !== tab.url) tab.historyStack[tab.historyIndex] = tab.url;
       const link = pageDoc?.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');
       if (link && !tab.customFavicon) {
         try {

@@ -1,41 +1,12 @@
 import * as proxy from "../js/offline-proxy.js";
+import { createSettingsController } from "./modules/settings.js";
+import { toggleEruda } from "../js/eruda.js";
 
 const $ = (id) => document.getElementById(id);
 const tabs = [];
 let activeId = null;
 let nextId = 1;
 let initialized = false;
-const WISP_KEY = "n3xn_dexx_wisp";
-const LEGACY_WISP_KEY = "n3xn_scramjet_wisp";
-function readSavedWisp() { const saved = localStorage.getItem(WISP_KEY) || localStorage.getItem(LEGACY_WISP_KEY) || ""; if (saved && !localStorage.getItem(WISP_KEY)) localStorage.setItem(WISP_KEY, saved); return saved; }
-const WISPS = proxy.getWispPool();
-function populateWispOptions(saved) {
-  const select = $("wisp-select");
-  select.replaceChildren();
-  const auto = document.createElement("option");
-  auto.value = "auto";
-  auto.textContent = "Auto — fastest working relay";
-  select.append(auto);
-  for (const url of WISPS) {
-    const option = document.createElement("option");
-    option.value = url;
-    try {
-      const parsed = new URL(url);
-      option.textContent = parsed.hostname + (parsed.pathname !== "/" ? parsed.pathname : "");
-    } catch (_) { option.textContent = url; }
-    select.append(option);
-  }
-  const custom = document.createElement("option");
-  custom.value = "custom"; custom.textContent = "Custom…";
-  select.append(custom);
-  if (saved && WISPS.includes(saved)) select.value = saved;
-  else if (saved) {
-    select.value = "custom";
-    $("wisp-custom").value = saved;
-    $("wisp-custom").hidden = false;
-  } else select.value = "auto";
-}
-
 function status(message, state = "loading") {
   $("status-text").textContent = message;
   const pill = $("engine-status");
@@ -173,7 +144,7 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
       tab.frame.frame.src = local;
     } else {
       tab.localUrl = false;
-      const preferredWisp = readSavedWisp();
+      const preferredWisp = settings.readSavedWisp();
       if (preferredWisp) await proxy.setWisp(preferredWisp);
       tab.frame.go(url);
     }
@@ -226,22 +197,13 @@ function showHome() {
   $("welcome").hidden = false;
   updateControls(); renderTabs(); status("New tab", "ready");
 }
-function setupEruda() {
-  if (!window.eruda) { console.warn("[Dexx Proxy] Local Eruda bundle missing"); return; }
-  try {
-    window.eruda.init({ tool: ["console","elements","network","resources","sources","info","snippets"], useShadowDom: true, autoScale: true, defaults: { theme: "AMOLED", displaySize: 46, transparency: .88 } });
-    const root = window.eruda._$el?.get?.(0);
-    const styleRoot = root?.shadowRoot || root;
-    if (styleRoot && !styleRoot.querySelector("[data-n3xn-eruda-theme]")) {
-      const link = document.createElement("link");
-      link.rel = "stylesheet"; link.href = "../eruda/n3xn-eruda.css"; link.dataset.n3xnErudaTheme = "1";
-      styleRoot.appendChild(link);
-    }
-  } catch (error) { console.error("[Dexx Proxy] Eruda init failed:", error); }
-}
 async function boot() {
-  setupEruda();
-  $("devtools").addEventListener("click", () => window.eruda?.show?.());
+  const settings = createSettingsController(proxy, status);
+  settings.init();
+  $("devtools").addEventListener("click", async () => {
+    try { await toggleEruda(); }
+    catch (error) { status("Eruda failed: " + (error.message || error), "failed"); console.error(error); }
+  });
   $("address-form").addEventListener("submit", (event) => { event.preventDefault(); navigate(activeTab(), $("address").value); });
   $("new-tab").addEventListener("click", () => newTab().catch(console.error));
   $("back").addEventListener("click", () => goHistory(-1));
@@ -249,30 +211,7 @@ async function boot() {
   $("reload").addEventListener("click", reload);
   $("home").addEventListener("click", showHome);
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
-  const savedWisp = readSavedWisp() || "";
-  populateWispOptions(savedWisp);
-  const shuffleToggle = $("url-shuffle");
-  if (shuffleToggle) {
-    shuffleToggle.checked = proxy.isUrlShuffleEnabled();
-    shuffleToggle.addEventListener("change", () => {
-      proxy.setUrlShuffleEnabled(shuffleToggle.checked);
-      status(shuffleToggle.checked ? "Proxy URL shuffling enabled" : "Proxy URL shuffling disabled", "ready");
-    });
-  }
-  $("wisp-select").addEventListener("change", () => { $("wisp-custom").hidden = $("wisp-select").value !== "custom"; });
-  $("apply-wisp").addEventListener("click", async (event) => {
-    event.preventDefault();
-    const value = $("wisp-select").value === "custom" ? $("wisp-custom").value.trim() : $("wisp-select").value;
-    if (!/^wss?:\/\//i.test(value)) { status("Wisp must be a ws:// or wss:// URL", "failed"); return; }
-    try {
-      status("Testing Wisp tunnel end-to-end…");
-      const selected = value === "auto" ? await proxy.selectWorkingWisp() : await proxy.selectWorkingWisp(value, { strict: true });
-      localStorage.setItem(WISP_KEY, selected); localStorage.removeItem(LEGACY_WISP_KEY);
-      $("settings").close();
-      status("Verified tunnel: " + selected, "ready");
-    } catch (error) { status(error.message || String(error), "failed"); console.error(error); }
-  });
-  $("active-wisp").addEventListener("click", () => $("settings").showModal());
+  const savedWisp = settings.readSavedWisp();
   try {
     status("Initializing Dexx Proxy…");
     const preferredWisp = readSavedWisp();

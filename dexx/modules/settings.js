@@ -156,9 +156,14 @@ export function createSettingsController(proxy, status) {
       }
       try {
         status("Testing Wisp tunnel end-to-end…");
-        const selected = value === "auto"
-          ? await proxy.selectWorkingWisp()
-          : await proxy.selectWorkingWisp(value, { strict: true });
+        let selected;
+        if (!proxy.getStatus().ready) {
+          await proxy.initialize(value === "auto" ? { autoWisp: true } : { wisp: value });
+          selected = proxy.getStatus().wisp;
+        } else {
+          selected = await proxy.selectWorkingWisp(value === "auto" ? null : value, { strict: value !== "auto" });
+        }
+        if (!selected) throw new Error("Proxy initialized without a selected Wisp endpoint.");
         localStorage.setItem(WISP_KEY, selected);
         localStorage.removeItem(LEGACY_WISP_KEY);
         $("settings")?.close();

@@ -306,8 +306,8 @@ function installScramjetRequestHandler(worker) {
 }
 
 try {
-  self.$scramjet = self.$scramjet || {};
-  self.$scramjet.files = {
+  self.$n3xnProxyCore = self.$n3xnProxyCore || {};
+  self.$n3xnProxyCore.files = {
     wasm: SCRAMJET_WASM_LOCAL,
     sync: new URL("./scramjet/scramjet.sync.js", self.location.href).href
   };

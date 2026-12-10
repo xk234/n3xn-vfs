@@ -9,7 +9,7 @@ const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport
 const BASE = new URL("../scramjet/", import.meta.url);
 const PREFIX = new URL("proxy/", BASE).pathname;
 const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
-const WASM_PATH = new URL("../dexx.wasm.wasm", BASE).pathname;
+const WASM_PATH = new URL("../scramjet.wasm.wasm", BASE).pathname;
 const WISP_KEY = "n3xn_dexx_wisp";
 const URL_SHUFFLE_STORAGE_KEY = "n3xn_dexx_url_shuffle";
 const ROUTE_SHUFFLE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -306,7 +306,7 @@ async function waitForProxyWorkerBootstrap(serviceWorker) {
   });
   const replies = await Promise.allSettled([
     request("N3XN_PROXY_BOOTSTRAP"),
-    request("N3XN_SCRAMJET_BOOTSTRAP")
+    request("N3XN_PROXY_BOOTSTRAP")
   ]);
   const ready = replies.find(item => item.status === "fulfilled" && item.value?.ready);
   if (ready) return ready.value;

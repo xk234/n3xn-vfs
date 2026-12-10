@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080b12">
   <title>n3xn (Beta): Dexx Proxy</title>
-  <link rel="stylesheet" href="./app.css?v=dexx-browser-3">
+  <link rel="stylesheet" href="./app.css?v=dexx-browser-4">
   <script src="../js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="/"></script>
   <script src="../js/eruda-controls.js" data-n3xn-eruda-controls="1"></script>
 </head>
@@ -88,7 +88,7 @@
     import "./api.js";
     const cloakShellResult = activatePenguinStyleCloakShell({ force: true });
     if (!cloakShellResult.activated) {
-      import("./app.js?v=dexx-browser-3").catch(error => {
+      import("./app.js?v=dexx-browser-4").catch(error => {
         console.error("[Dexx Proxy] Browser UI startup failed:", error);
         const status = document.getElementById("status-text");
         if (status) status.textContent = "Browser UI failed: " + (error.message || error);

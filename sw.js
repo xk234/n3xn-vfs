@@ -239,7 +239,7 @@ async function ensureDexxDatabase() {
 async function requestDexxWispFailover(reason, failedWisp) {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const page = windows.find(client => {
-    try { return new URL(client.url).pathname.startsWith("/dexx/"); } catch (_) { return false; }
+    try { const path = new URL(client.url).pathname; return path.startsWith("/scramjet/") || path.startsWith("/dexx/"); } catch (_) { return false; }
   });
   if (!page) return null;
   const channel = new MessageChannel();

@@ -73,11 +73,12 @@
 const N3XN_MONACO_CDN_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/";
 
 function getN3xnMonacoBases(_win) {
-  // Use pinned, real package roots. The Pages /monaco/ path may be an SPA
-  // fallback until the complete Monaco distribution is uploaded.
+  // Prefer the same-origin vendored tree. The root SW serves committed files
+  // first and fills missing paths from the pinned package CDN, so this path
+  // remains stable both before and after the full npm archive is uploaded.
+  const localBase = new URL("monaco/min/", N3XN_VENDOR_BASE).href;
   return [
-    // jsDelivr serves the full worker tree reliably; cdnjs may return a
-    // challenge HTML document for workerMain.js, which OXC then parses as JS.
+    localBase,
     "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/",
     "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/"
   ];
@@ -97,7 +98,8 @@ function loadN3xnMonaco(win, doc) {
     for (const base of getN3xnMonacoBases(win)) {
       let blobUrl;
       try {
-        const response = await window.fetch(base + "vs/loader.js", {mode:"cors",credentials:"omit",cache:"force-cache",redirect:"follow"});
+        const shellWindow = getN3xnShellWindow(win);
+        const response = await shellWindow.fetch.call(shellWindow, base + "vs/loader.js", {mode:"cors",credentials:"omit",cache:"force-cache",redirect:"follow"});
         const type = (response.headers.get("content-type") || "").toLowerCase();
         if (!response.ok) throw new Error("Monaco loader HTTP " + response.status + " at " + base);
         if (type.includes("text/html")) throw new Error("Monaco loader returned HTML at " + base);
@@ -118,9 +120,10 @@ function loadN3xnMonaco(win, doc) {
         win.MonacoEnvironment = {getWorkerUrl: function() {
           // Keep worker bootstrap on the same pinned CDN as the validated loader.
           // A Pages /monaco/ miss can otherwise return index.html to importScripts().
-          const workerBase = N3XN_MONACO_CDN_BASE;
+          const workerBase = win.__n3xnMonacoBase || base || N3XN_MONACO_CDN_BASE;
+          const workerMain = new URL("vs/base/worker/workerMain.js", workerBase).href;
           const worker = "self.MonacoEnvironment={baseUrl:" + JSON.stringify(workerBase) +
-            "};importScripts(" + JSON.stringify(workerBase + "vs/base/worker/workerMain.js") + ");";
+            "};importScripts(" + JSON.stringify(workerMain) + ");";
           return "data:text/javascript;charset=utf-8," + encodeURIComponent(worker);
         }};
         win.require.config({paths:{vs:base + "vs"}});

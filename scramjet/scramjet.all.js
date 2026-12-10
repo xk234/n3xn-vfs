@@ -37,7 +37,7 @@ ${l}`}}if((0,n.U5)("rewriterLogs",r.base))for(let e of o.errors)console.error("o
             <html>
                 <head>
                     <meta charset="utf-8" />
-                    <title>Scramjet</title>
+                    <title>Dexx Proxy</title>
                     <style>
                     :root {
                         --deep: #080602;
@@ -176,7 +176,7 @@ ${l}`}}if((0,n.U5)("rewriterLogs",r.base))for(let e of o.errors)console.error("o
                                 <p>If you're the administrator of <b id="hostname"></b>, try:</p>
                                     <ul>
                                     <li>Restarting your server</li>
-                                    <li>Updating Scramjet</li>
+                                    <li>Updating Dexx Proxy</li>
                                     <li>Troubleshooting the error on the <a href="" target="_blank">GitHub repository</a></li>
                                 </ul>
                             </div>
@@ -184,7 +184,7 @@ ${l}`}}if((0,n.U5)("rewriterLogs",r.base))for(let e of o.errors)console.error("o
                         <br>
                         <button id="reload" class="primary">Reload</button>
                     </div>
-                    <p id="version-wrapper"><i>Scramjet v<span id="version"></span> (build <span id="build"></span>)</i></p>
+                    <p id="version-wrapper"><i>Dexx Proxy v<span id="version"></span> (build <span id="build"></span>)</i></p>
                     <script src="${"data:application/javascript,"+encodeURIComponent(r)}"></script>
                 </body>
             </html>

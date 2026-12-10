@@ -3645,7 +3645,7 @@ html.glass-on .browser-chrome .bw-bookmarks {
           dexx.setRoutePrefix('/dexx/', { persist: false });
           dexx.setUrlShuffleEnabled(state.settings.dexxShuffle);
           if (state.settings.dexxWisp) await dexx.setWisp(state.settings.dexxWisp);
-          else await dexx.initialize({ autoWisp: true });
+          else await dexx.selectWorkingWisp(null);
         }).catch((error) => console.warn('[n3xn OS] Dexx settings apply failed:', error));
       } catch (error) { console.warn('[n3xn OS] Could not save Dexx settings:', error); }
       state.settings.desktopBg = document.getElementById('set-desktop-bg').value.trim();

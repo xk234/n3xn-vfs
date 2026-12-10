@@ -124,21 +124,10 @@ export function createSettingsController(proxy, status) {
 
   function init() {
     populateWispOptions(readSavedWisp());
-    const routeSelect = $("proxy-route-prefix");
-    const applyRoute = $("apply-route-prefix");
-    if (routeSelect && applyRoute) {
-      routeSelect.value = proxy.getRoutePrefix();
-      applyRoute.addEventListener("click", () => {
-        const selected = routeSelect.value;
-        try {
-          proxy.setRoutePrefix(selected);
-          status("Proxy route set to " + selected + " · reloading to apply", "ready");
-          location.reload();
-        } catch (error) {
-          status(error.message || String(error), "failed");
-        }
-      });
-    }
+    // Proxy URLs are always generated under /dexx/. The root SW
+    // continues to accept legacy /scramjet/ proxy URLs without exposing
+    // /scramjet/ as a browser or settings route.
+    try { proxy.setRoutePrefix("/dexx/"); } catch (_) {}
     renderShuffleButton();
     setupMonacoWarm();
 

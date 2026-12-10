@@ -89,7 +89,7 @@ async function initUpdateChecker() {
   let originalController = navigator.serviceWorker?.controller || null;
   let reloadAfterControl = false;
   navigator.serviceWorker?.addEventListener("controllerchange", () => {
-    if (!reloadAfterControl || !updateInProgress) return;
+    if (!reloadAfterControl) return;
     if (navigator.serviceWorker.controller !== originalController) {
       sessionStorage.setItem("dexx_sw_update_reload", "1");
       location.reload();

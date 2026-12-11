@@ -1495,7 +1495,13 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
       };
       if (scopeAllowed && matches.some(glob) && !excludes.some(glob)) {
         const code = String(userScript.code || "").replace(/<\/script/gi, "<\\/script");
-        tags += '<script data-n3xn-userscript="1" data-n3xn-userscript-frame="' + (isTop ? "top" : "iframe") + '"' + nonceAttr + '>' + code + '</script>\n';
+        const runAt = userScript.runAt || "document-start";
+        const wrapped = runAt === "document-end"
+          ? 'document.addEventListener("DOMContentLoaded",function(){\\n' + code + '\\n},{once:true});'
+          : runAt === "document-idle"
+            ? 'var n3xnRun=function(){\\n' + code + '\\n};if("requestIdleCallback" in window)requestIdleCallback(n3xnRun);else setTimeout(n3xnRun,1);'
+            : code;
+        tags += '<script data-n3xn-userscript="1" data-n3xn-userscript-frame="' + (isTop ? "top" : "iframe") + '" data-n3xn-userscript-runat="' + runAt + '"' + nonceAttr + '>' + wrapped + '</script>\\n';
       }
     }
     if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");

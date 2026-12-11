@@ -318,6 +318,18 @@ async function readDexxPolicy() {
     } catch (_) { resolve({}); }
   });
 }
+function findDexxVfsOverride(target, policy) {
+  for (const line of String(policy?.vfsRouteRules || "").split(/[\n]/)) {
+    const split = line.indexOf("|");
+    if (split < 0) continue;
+    const pattern = line.slice(0,split).trim(), path = line.slice(split+1).trim();
+    if (!dexxPatternMatches(pattern,target) || !path.startsWith("/")) continue;
+    const parts = path.split("/").filter(Boolean);
+    if (!parts.length || parts.some(part => part === "." || part === "..")) continue;
+    return "/" + parts.join("/");
+  }
+  return "";
+}
 function shouldBlockDexxAd(target, policy) {
   if (!policy || policy.adblock !== true || !target) return false;
   let url;
@@ -1601,6 +1613,13 @@ async function fetchDexxOfflineInternal(event) {
   const requestUrl = new URL(event.request.url);
   const policy = await readDexxPolicy();
   const policyTarget = dexxTargetUrlFromRoute(requestUrl.href);
+  const vfsOverride = findDexxVfsOverride(policyTarget, policy);
+  if (vfsOverride && ["GET","HEAD"].includes(event.request.method)) {
+    const vfsUrl = new URL("/__n3xn__/vfs/" + vfsOverride.split("/").filter(Boolean).map(encodeURIComponent).join("/"), self.location.origin);
+    const response = await vfsBridgeResponse(event, vfsUrl);
+    try { response.headers.set("X-N3XN-VFS-Override", vfsOverride); } catch (_) {}
+    return response;
+  }
   if (event.request.destination === "script" && dexxJavaScriptDisabled(policyTarget, policy)) {
     return new Response(null, {status:204,headers:{"X-N3XN-JS-Policy":"disabled","Cache-Control":"no-store"}});
   }

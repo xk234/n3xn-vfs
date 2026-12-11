@@ -11,7 +11,7 @@ const IDENTITY_KEY = "n3xn_dexx_identity_overrides_v1";
 const KEYBINDS_KEY = "n3xn_dexx_keybinds_v1";
 const D_POSITION_KEY = "n3xn_dexx_d_position_v1";
 const F5_POSITION_KEY = "n3xn_dexx_f5_position_v1";
-let settingsScope = "window", keybindCapture = null, actionHandlers = {};
+let settingsScope = "global", keybindCapture = null, actionHandlers = {};
 function readSitePrefs() { try { return JSON.parse(localStorage.getItem(SITE_PREFS_KEY) || "{}") || {}; } catch (_) { return {}; } }
 function saveSitePrefs(value) { try { localStorage.setItem(SITE_PREFS_KEY, JSON.stringify(value)); } catch (_) {} }
 function hostKey(url) { try { return new URL(url).hostname.toLowerCase(); } catch (_) { return ""; } }

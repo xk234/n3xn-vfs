@@ -209,17 +209,20 @@ function unshuffleRoutePayload(value) {
 function isDexxProxyPath(url) {
   if (!url || url.origin !== self.location.origin) return false;
   const pathname = url.pathname;
-  if (DEXX_LEGACY_PREFIXES.some(prefix => pathname.toLowerCase().startsWith(prefix))) return true;
-  const directPrefix = DEXX_PREFIXES.find(prefix => pathname.toLowerCase().startsWith(prefix.toLowerCase()));
+  const lowerPath = pathname.toLowerCase();
+  // Static Dexx browser files and internal UI routes must never be treated as
+  // target URLs, even if a future asset name happens to resemble a host.
+  if (/^\/dexx\/(?:$|index\.html$|settings\/?$|(?:api|app|styles|config|worker|codec|runtime)[^/]*\.(?:js|css|json|wasm)$|assets\/)/i.test(pathname)) return false;
+  const legacyPrefix = DEXX_LEGACY_PREFIXES.find(prefix => lowerPath.startsWith(prefix));
+  if (legacyPrefix) return true;
+  const directPrefix = DEXX_PREFIXES.find(prefix => lowerPath.startsWith(prefix.toLowerCase()));
   if (!directPrefix) return false;
   const payload = pathname.slice(directPrefix.length);
-  // Only claim recognizable encoded target URLs; static Dexx files live under /dexx/.
+  // Only claim recognizable encoded target URLs; ordinary files under /dexx/
+  // remain static assets and continue through the normal Pages asset pipeline.
   return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~[nu]n?[012]/i.test(payload) ||
     /^~\.b\(/i.test(payload) || /^~\.h/i.test(payload) ||
     /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a)(?:\/\/|%2f%2f)/i.test(payload) ||
-    // Host-only shorthand must include an encoded/real path or query delimiter.
-    // Without one, ordinary shell assets such as app.css and api.js look like
-    // hostnames and get incorrectly sent through Scramjet.
     /^[a-z0-9.-]+(?::\d+)?(?:%2f|%3f|%23)/i.test(payload);
 }
 

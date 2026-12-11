@@ -75,14 +75,13 @@
         <div class="settings-actions"><button id="apply-wisp" class="primary" type="button">Test and apply transport</button><button id="security-shuffle-toggle" type="button" aria-pressed="true">Toggle URL shuffling</button></div>
         <label for="route-mode">Generated proxy URL format</label>
         <select id="route-mode">
-          <option value="shuffle">1 · Current shuffled format (default)</option>
-          <option value="percent">2 · Current secondary format (~n0)</option>
-          <option value="scramjet">3 · Original Scramjet URL pattern (exact)</option>
-          <option value="host">4 · Host-only shorthand (google.com%2F)</option>
-          <option value="base64">5 · ~.b(Base64URL)</option>
-          <option value="base64url">6 · Base64URL wrapper</option>
-          <option value="hex">7 · Hex bytes</option>
-          <option value="uri">8 · Alternate ~u0 URI wrapper</option>
+          <option value="shuffle">1 · Shuffled full-URL format (default)</option>
+          <option value="percent">2 · Percent-encoded full URL (~n0)</option>
+          <option value="scramjet">3 · Scramjet-compatible percent encoding</option>
+          <option value="base64">4 · Base64URL with padding</option>
+          <option value="base64url">5 · Base64URL compact wrapper</option>
+          <option value="hex">6 · Hex-encoded full URL</option>
+          <option value="uri">7 · URI wrapper (~u0)</option>
         </select>
         <label for="route-prefix">Generated route prefix</label>
         <select id="route-prefix">

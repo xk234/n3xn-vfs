@@ -1,7 +1,7 @@
 import * as proxy from "../js/offline-proxy.js";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js";
 import { toggleEruda } from "../js/eruda.js";
-import { initSettingsExtras } from "./settings-page.js?v=dexx-browser-9";
+import { initSettingsExtras } from "./settings-page.js?v=dexx-browser-10";
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "n3xn_dexx_browser_state_v1";

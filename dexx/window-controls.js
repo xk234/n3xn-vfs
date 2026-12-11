@@ -141,14 +141,6 @@ function applyToTab(tab) {
         Object.defineProperty(win.navigator, "vendor", { configurable:true, get:()=>device.vendor });
         Object.defineProperty(win.navigator, "maxTouchPoints", { configurable:true, get:()=>device.maxTouchPoints });
       } catch (_) {}
-      const titleOverride=String(prefs.titleOverride||"").trim();
-      if(titleOverride)doc.title=titleOverride;
-      const faviconOverride=String(prefs.faviconOverride||"").trim();
-      if(faviconOverride&&/^(https?:|data:image\\/)/i.test(faviconOverride)){
-        let favicon=doc.querySelector('link#n3xn-proxy-icon,link[rel~="icon"]');
-        if(!favicon){favicon=doc.createElement("link");favicon.rel="icon";(doc.head||doc.documentElement).append(favicon);}
-        favicon.href=faviconOverride;
-      }
       if (prefs.webrtc === "block") {
         try {
           if (win.RTCPeerConnection) Object.defineProperty(win, "RTCPeerConnection", { configurable:true, writable:true, value:undefined });

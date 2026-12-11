@@ -66,7 +66,7 @@
 
       const href = page.contentWindow.location.href;
       const hintedUrl = doc.documentElement?.dataset?.n3xnTargetUrl || document.documentElement.dataset.n3xnTargetUrl || "";
-      if (/^https?:\\/\\//i.test(hintedUrl)) currentTargetUrl = hintedUrl;
+      if (hintedUrl.startsWith("https://") || hintedUrl.startsWith("http://")) currentTargetUrl = hintedUrl;
       try {
         const parsed = new URL(href);
         const isProxyRoute = parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);

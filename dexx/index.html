@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080b12">
   <title>n3xn (Beta): Dexx Proxy</title>
   <base href="/dexx/">
-  <link rel="stylesheet" href="./app.css?v=dexx-browser-12">
+  <link rel="stylesheet" href="/dexx/app.css?v=dexx-browser-13">
   <script>globalThis.__N3XN_FORCE_PROXY_CLOAK = true;</script>
   <script src="../js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="/"></script>
   <script src="../js/eruda-controls.js" data-n3xn-eruda-controls="1"></script>
@@ -177,11 +177,11 @@
   </dialog>
   <script type="module">
     import { cloakShellResult } from "../n3xn-cloak-privacy-tools/cloak-shell.js";
-    import "./api.js";
+    import "/dexx/api.js";
     // Use the same cloak shell as n3xn, forced on for the Dexx app window.
     // Its nested HTTPS document sees window.top !== window and will not recurse.
     if (!cloakShellResult.activated) {
-      import("./app.js?v=dexx-browser-12").catch(error => {
+      import("/dexx/app.js?v=dexx-browser-13").catch(error => {
         console.error("[Dexx Proxy] Browser UI startup failed:", error);
         const status = document.getElementById("status-text");
         if (status) status.textContent = "Browser UI failed: " + (error.message || error);

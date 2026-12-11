@@ -150,6 +150,7 @@ function dexxCodecEncode(value) {
   }
 }
 export function encodePopoutTarget(value) { return dexxCodecEncode(value); }
+export function decodePopoutTarget(value) { return dexxCodecDecode(value); }
 
 function dexxCodecDecode(value) {
   // Keep the decoder self-contained for the same Scramjet worker serialization.

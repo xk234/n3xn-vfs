@@ -4,6 +4,11 @@ const DEFAULTS = {
   graphics: "auto", dock: "bottom", extraInfo: false, fps: false
 };
 const $ = id => document.getElementById(id);
+const SITE_PREFS_KEY = "n3xn_dexx_site_window_settings_v1";
+const GLOBAL_PREFS_KEY = "n3xn_dexx_window_defaults_v1";
+function readSitePrefs() { try { return JSON.parse(localStorage.getItem(SITE_PREFS_KEY) || "{}") || {}; } catch (_) { return {}; } }
+function saveSitePrefs(value) { try { localStorage.setItem(SITE_PREFS_KEY, JSON.stringify(value)); } catch (_) {} }
+function hostKey(url) { try { return new URL(url).hostname.toLowerCase(); } catch (_) { return ""; } }
 const LANGUAGES = [
   ["en-US","English (United States)"],["en-GB","English (United Kingdom)"],["en-CA","English (Canada)"],
   ["es-ES","Spanish"],["fr-FR","French"],["de-DE","German"],["pt-BR","Portuguese"],["ja-JP","Japanese"],
@@ -15,7 +20,14 @@ let getActiveTab = () => null;
 let onChange = () => {};
 let hudTimer = 0, rafCount = 0, fpsValue = 0, lastFpsAt = 0;
 function readSettings(tab) { return { ...DEFAULTS, ...(tab?.windowSettings || {}) }; }
-function saveSettings(tab, value) { if (!tab) return; tab.windowSettings = { ...DEFAULTS, ...value }; onChange(tab); }
+function settingsForUrl(url) { const host=hostKey(url); return { ...DEFAULTS, ...(host ? (readSitePrefs()[host] || {}) : {}) }; }
+function saveSettings(tab, value) {
+  if (!tab) return;
+  tab.windowSettings = { ...DEFAULTS, ...value };
+  const host=hostKey(tab.url);
+  if(host) { const all=readSitePrefs(); all[host]=tab.windowSettings; saveSitePrefs(all); }
+  onChange(tab);
+}
 function el(tag, attrs = {}, text = "") {
   const node = document.createElement(tag);
   for (const [key,value] of Object.entries(attrs)) {
@@ -187,7 +199,25 @@ function buildControls() {
 }
 export function initWindowControls(options={}) {
   getActiveTab=options.getActiveTab||getActiveTab; onChange=options.onChange||onChange;
+  try { Object.assign(DEFAULTS, JSON.parse(localStorage.getItem(GLOBAL_PREFS_KEY) || "{}")); } catch (_) {}
   buildControls();
+  const globalSave=$("global-window-defaults-save");
+  if(globalSave) {
+    const lang=$("global-page-language"), region=$("global-page-region"), english=$("global-english-first");
+    if(lang) lang.value=DEFAULTS.language;
+    if(region) region.value=DEFAULTS.region;
+    if(english) english.checked=DEFAULTS.englishFirst !== false;
+    globalSave.addEventListener("click",()=>{
+      DEFAULTS.language=lang?.value || "en-US";
+      DEFAULTS.region=region?.value || "US";
+      DEFAULTS.englishFirst=!!english?.checked;
+      try { localStorage.setItem(GLOBAL_PREFS_KEY,JSON.stringify({language:DEFAULTS.language,region:DEFAULTS.region,englishFirst:DEFAULTS.englishFirst})); } catch (_) {}
+      const tab=getActiveTab();
+      if(tab && !tab.windowSettings) applyToTab(tab);
+      globalSave.textContent="Saved";
+      setTimeout(()=>globalSave.textContent="Save language defaults",1400);
+    });
+  }
   const toggle=$("site-settings-toggle"), menu=$("site-settings-menu");
   toggle?.addEventListener("click",()=>{menu.hidden=!menu.hidden;if(!menu.hidden)renderControls();});
   document.addEventListener("pointerdown",event=>{
@@ -195,5 +225,5 @@ export function initWindowControls(options={}) {
   });
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&menu)menu.hidden=true;});
   requestAnimationFrame(updateFps);
-  return { apply:applyToTab, refresh:renderControls, defaults:DEFAULTS };
+  return { apply:applyToTab, refresh:renderControls, defaults:DEFAULTS, forUrl:settingsForUrl };
 }

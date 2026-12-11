@@ -77,10 +77,23 @@ function applyToTab(tab) {
       }
       // The page's own service-worker client supplies its per-window request language.
       const sendWindowPrefs = () => {
-        try { win.navigator.serviceWorker?.controller?.postMessage({ type:"N3XN_DEXX_WINDOW_SETTINGS", language:lang, region:prefs.region, englishFirst:!!prefs.englishFirst }); } catch (_) {}
+        const current = readSettings(tab);
+        const currentLang = current.language === "auto" ? (navigator.language || "en-US") : current.language;
+        try { win.navigator.serviceWorker?.controller?.postMessage({
+          type:"N3XN_DEXX_WINDOW_SETTINGS", language:currentLang, region:current.region,
+          englishFirst:!!current.englishFirst
+        }); } catch (_) {}
       };
       sendWindowPrefs();
-      try { if (!win.__n3xnDexxLanguageSync) { win.__n3xnDexxLanguageSync = true; win.navigator.serviceWorker?.addEventListener("controllerchange", sendWindowPrefs); } } catch (_) {}
+      try {
+        if (!win.__n3xnDexxLanguageSync) {
+          win.__n3xnDexxLanguageSync = true;
+          win.navigator.serviceWorker?.addEventListener("controllerchange", sendWindowPrefs);
+          win.addEventListener("pageshow", sendWindowPrefs);
+          win.addEventListener("focus", sendWindowPrefs);
+          doc.addEventListener("visibilitychange", sendWindowPrefs);
+        }
+      } catch (_) {}
     }
   } catch (_) { /* A non-readable frame still receives frame-level visual/permission settings. */ }
   renderHud(tab);
@@ -219,11 +232,11 @@ export function initWindowControls(options={}) {
     });
   }
   const toggle=$("site-settings-toggle"), menu=$("site-settings-menu");
-  toggle?.addEventListener("click",()=>{menu.hidden=!menu.hidden;if(!menu.hidden)renderControls();});
+  toggle?.addEventListener("click",()=>{menu.hidden=!menu.hidden;toggle.setAttribute("aria-expanded",String(!menu.hidden));if(!menu.hidden)renderControls();});
   document.addEventListener("pointerdown",event=>{
-    if(menu&&!menu.hidden&&!menu.contains(event.target)&&event.target!==toggle)menu.hidden=true;
+    if(menu&&!menu.hidden&&!menu.contains(event.target)&&event.target!==toggle){menu.hidden=true;toggle?.setAttribute("aria-expanded","false");}
   });
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&menu)menu.hidden=true;});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&menu){menu.hidden=true;toggle?.setAttribute("aria-expanded","false");}});
   requestAnimationFrame(updateFps);
   return { apply:applyToTab, refresh:renderControls, defaults:DEFAULTS, forUrl:settingsForUrl };
 }

@@ -209,7 +209,7 @@ function isDexxProxyPath(url) {
     /^[a-z0-9.-]+(?::\d+)?(?:%2f|\/|%3f|%23|$)/i.test(payload);
 }
 
-function dexxRouteEvent(event, worker) {
+function dexxRouteEvent(event, worker, policy = {}) {
   const request = event.request;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return event;
@@ -220,6 +220,24 @@ function dexxRouteEvent(event, worker) {
   // Scramjet. A single decode can otherwise leave a /dexx/ or /scramjet/
   // URL pointing back at this origin, which Scramjet correctly rejects.
   const normalizedPayload = unwrapDexxRoutePayload(payload);
+  const normalizedTarget = normalizeDexxTarget(normalizedPayload);
+  const headerOverrides = new Headers(request.headers);
+  for (const line of String(policy.customHeaders || "").split(/[\n]/)) {
+    const split = line.indexOf("|");
+    if (split < 0) continue;
+    const pattern = line.slice(0, split).trim();
+    const header = line.slice(split + 1).trim();
+    const colon = header.indexOf(":");
+    if (!pattern || colon < 1) continue;
+    const parts = pattern.split("*");
+    const matches = pattern === "*" || (normalizedTarget.startsWith(parts[0]) && (parts.length < 2 || normalizedTarget.includes(parts[1])));
+    if (matches) {
+      const name = header.slice(0, colon).trim(), value = header.slice(colon + 1).trim();
+      if (name && !/^(?:host|content-length|cookie|origin|referer)$/i.test(name)) {
+        try { headerOverrides.set(name, value); } catch (_) {}
+      }
+    }
+  }
   // The browser UI chooses its own visible route prefix. The shared engine
   // worker may currently hold either prefix, so normalize incoming requests
   // to its active config without changing the URL shown in the browser.
@@ -231,6 +249,7 @@ function dexxRouteEvent(event, worker) {
   const wrapRequest = original => new Proxy(original, {
     get(target, property) {
       if (property === "url") return url.href;
+      if (property === "headers") return headerOverrides;
       if (property === "clone") return () => wrapRequest(target.clone());
       const value = Reflect.get(target, property, target);
       return typeof value === "function" ? value.bind(target) : value;
@@ -1487,6 +1506,16 @@ function dexxTargetUrlFromRoute(requestUrl) {
   } catch (_) { return ""; }
 }
 
+function dexxPatternMatches(pattern, target) {
+  const value = String(pattern || "").trim();
+  if (!value || !target) return false;
+  if (value === "*") return true;
+  const parts = value.split("*");
+  return String(target).startsWith(parts[0]) && (parts.length < 2 || String(target).includes(parts[1]));
+}
+function dexxJavaScriptDisabled(target, policy) {
+  return String(policy?.disableJsPatterns || "").split(/[\n,]/).some(pattern => dexxPatternMatches(pattern, target));
+}
 function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest = true, destination = "document") {
   if (!response || response.status === 204 || response.status === 304 || !isDocumentRequest) return Promise.resolve(response);
   const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
@@ -1498,6 +1527,13 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
     // attributes as proof that the runtime actually executed: strip our own
     // old tags and inject a fresh pair on every HTML document response.
     let out = String(html).replace(/^\uFEFF/, "");
+    const pageTarget = dexxTargetUrlFromRoute(requestUrl) || requestUrl;
+    const pagePolicy = await readDexxPolicy();
+    const disablePageJs = dexxJavaScriptDisabled(pageTarget, pagePolicy);
+    if (disablePageJs) {
+      out = out.replace(/<script\b(?![^>]*data-n3xn-)[^>]*>[\s\S]*?<\/script\s*>/gi, "");
+      out = out.replace(/<script\b(?![^>]*data-n3xn-)[^>]*\/?\s*>/gi, "");
+    }
     out = out.replace(/<script\b(?=[^>]*\bdata-n3xn-(?:runtime-agent|proxy-cloak|userscript)=["']1["'])[^>]*>[\s\S]*?<\/script>/gi, "");
     // The cloak replaces the original top-level document with a lightweight
     // shell. DevTools must NOT be injected here: the shell controller loads
@@ -1563,6 +1599,9 @@ async function fetchDexxOfflineInternal(event) {
   const requestUrl = new URL(event.request.url);
   const policy = await readDexxPolicy();
   const policyTarget = dexxTargetUrlFromRoute(requestUrl.href);
+  if (event.request.destination === "script" && dexxJavaScriptDisabled(policyTarget, policy)) {
+    return new Response(null, {status:204,headers:{"X-N3XN-JS-Policy":"disabled","Cache-Control":"no-store"}});
+  }
   if (shouldBlockDexxAd(policyTarget, policy)) {
     return new Response(null, { status: 204, headers: { "X-N3XN-AdBlock": "blocked", "Cache-Control": "no-store" } });
   }
@@ -1614,7 +1653,7 @@ async function fetchDexxOfflineInternal(event) {
     // before route()/fetch(). A controller message alone only sets this.config.
     const config = await initializeDexxWorkerConfig(worker);
     pinDexxConfig(worker, config);
-    const routedEvent = dexxRouteEvent(event, worker);
+    const routedEvent = dexxRouteEvent(event, worker, policy);
     if (!worker.route(routedEvent)) return new Response("Not a Dexx Proxy route", { status: 404 });
     let response = await worker.fetch(routedEvent);
     if (event.request.method !== "HEAD") response = await injectN3xnRuntimeIntoDexxHtml(response, requestUrl.href, ["document","iframe"].includes(event.request.destination), event.request.destination);

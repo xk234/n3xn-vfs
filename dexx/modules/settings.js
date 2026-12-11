@@ -127,10 +127,25 @@ export function createSettingsController(proxy, status) {
     // Proxy URLs are always generated under /dexx/. The root SW
     // continues to accept legacy /scramjet/ proxy URLs without exposing
     // /scramjet/ as a browser or settings route.
-    try { proxy.setRoutePrefix("/dexx/"); } catch (_) {}
+    try {
+      const prefix = $("route-prefix")?.value || proxy.getRoutePrefix();
+      proxy.setRoutePrefix(prefix);
+      if ($("route-mode")) $("route-mode").value = proxy.getRouteMode();
+    } catch (_) {}
     renderShuffleButton();
     setupMonacoWarm();
 
+    $("route-prefix")?.addEventListener("change", () => {
+      try { proxy.setRoutePrefix($("route-prefix").value); status("Generated prefix: " + $("route-prefix").value, "ready"); }
+      catch (error) { status(error.message || String(error), "failed"); }
+    });
+    $("route-mode")?.addEventListener("change", () => {
+      try {
+        proxy.setRouteMode($("route-mode").value);
+        renderShuffleButton();
+        status("URL format: " + $("route-mode").selectedOptions[0].textContent, "ready");
+      } catch (error) { status(error.message || String(error), "failed"); }
+    });
     const shuffleButton = $("security-shuffle-toggle");
     shuffleButton?.addEventListener("click", () => {
       const enabled = proxy.setUrlShuffleEnabled(!proxy.isUrlShuffleEnabled());

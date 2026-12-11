@@ -10,12 +10,6 @@
   const icon = document.getElementById("n3xn-proxy-icon");
   if (!page || !icon) return;
 
-  // The standalone PWA shell keeps a persistent Home affordance, matching
-  // the browser's app-mode navigation pattern without touching the proxied DOM.
-  document.getElementById("n3xn-proxy-home")?.addEventListener("click", () => {
-    location.assign("/dexx/");
-  });
-
   // Mount the same per-site controls used by the Dexx browser directly in
   // this shell. The proxied document stays loaded underneath the panel.
   let windowControls = null;
@@ -29,6 +23,7 @@
       const previousHost = (() => { try { return new URL(shellTab.url).hostname; } catch (_) { return ""; } })();
       const nextHost = (() => { try { return new URL(url).hostname; } catch (_) { return ""; } })();
       shellTab.url = url;
+      shellTab.realUrl = url;
       if (previousHost !== nextHost && windowControls?.forUrl) shellTab.windowSettings = windowControls.forUrl(url);
       changed = true;
     }
@@ -38,9 +33,10 @@
       windowControls?.refresh();
     }
   };
-  import("/dexx/window-controls.js?v=dexx-popout-settings-2").then(({ initWindowControls }) => {
+  import("/dexx/window-controls.js?v=dexx-window-controls-7").then(({ initWindowControls }) => {
     shellTab = {
       url: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
+      realUrl: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
       title: document.title || "n3xn",
       frame: { frame: page },
       windowSettings: null,
@@ -69,6 +65,8 @@
       page.title = title;
 
       const href = page.contentWindow.location.href;
+      const hintedUrl = doc.documentElement?.dataset?.n3xnTargetUrl || document.documentElement.dataset.n3xnTargetUrl || "";
+      if (/^https?:\\/\\//i.test(hintedUrl)) currentTargetUrl = hintedUrl;
       try {
         const parsed = new URL(href);
         const isProxyRoute = parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);

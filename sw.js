@@ -1429,13 +1429,14 @@ async function initializeDexxWorkerConfig(worker) {
 
   const initialized = worker.config;
   if (!initialized || typeof initialized.prefix !== "string" ||
-      !DEXX_CONFIG_PREFIXES.includes(initialized.prefix) ||
+      !DEXX_PREFIXES.includes(initialized.prefix) ||
       !initialized.files || typeof initialized.files.wasm !== "string") {
     throw new Error("Dexx's internal config initialization did not restore a valid worker config");
   }
 
-  // Preserve the user's selected visible prefix. All accepted aliases are
-  // normalized to this active controller prefix at the engine boundary.
+  // Preserve selected aliases but migrate the two retired /proxy/ config
+  // prefixes to the canonical browser prefix.
+  if (DEXX_LEGACY_PREFIXES.includes(initialized.prefix)) initialized.prefix = DEXX_PREFIX;
   pinDexxConfig(worker, initialized);
   Object.defineProperty(worker, "__n3xnCodecInitialized", { value: true });
   console.info("[n3xn sw] Dexx Proxy worker config and URL codec initialized");

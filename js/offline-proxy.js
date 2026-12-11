@@ -50,6 +50,17 @@ let routeMode = (() => {
 })();
 routeShuffleEnabled = routeMode === "shuffle";
 globalThis["dexx.25"] = routeShuffleEnabled;
+globalThis.__n3xnDexxRouteMode = routeMode;
+function syncDexxRouteMode() {
+  globalThis.__n3xnDexxRouteMode = routeMode;
+  const message = { type: "N3XN_URL_ROUTE_MODE", mode: routeMode };
+  try {
+    navigator.serviceWorker?.controller?.postMessage(message);
+    navigator.serviceWorker?.ready?.then(registration => {
+      (navigator.serviceWorker.controller || registration.active)?.postMessage(message);
+    }).catch(() => {});
+  } catch (_) {}
+}
 let PREFIX = (() => { try { const p = localStorage.getItem(ROUTE_PREFIX_KEY); return ROUTE_PREFIXES.includes(p) ? p : "/dexx/"; } catch (_) { return "/dexx/"; } })();
 function dexxCodecEncode(value) {
   // Scramjet serializes codec callbacks into its worker. Keep this function
@@ -58,7 +69,8 @@ function dexxCodecEncode(value) {
   const target = String(value);
   let mode = "shuffle";
   try {
-    const saved = globalThis.localStorage?.getItem("n3xn_dexx_route_mode");
+    const workerMode = globalThis.__n3xnDexxRouteMode;
+    const saved = workerMode || globalThis.localStorage?.getItem("n3xn_dexx_route_mode");
     if (saved) mode = saved;
     else {
       const legacy = globalThis.localStorage?.getItem("n3xn_dexx_url_shuffle") ??
@@ -169,6 +181,7 @@ export function setRouteMode(mode) {
     localStorage.setItem(ROUTE_MODE_KEY, mode);
     localStorage.setItem(URL_SHUFFLE_STORAGE_KEY, routeShuffleEnabled ? "1" : "0");
   } catch (_) {}
+  syncDexxRouteMode();
   return routeMode;
 }
 
@@ -493,7 +506,11 @@ export async function initialize({ wisp, autoWisp = false } = {}) {
       reportInit(stage);
       const serviceWorker = await waitForServiceWorkerControl();
       globalThis["dexx.25"] = routeShuffleEnabled;
-      try { serviceWorker.postMessage({ type: "N3XN_URL_SHUFFLE", enabled: routeShuffleEnabled }); } catch (_) {}
+      globalThis.__n3xnDexxRouteMode = routeMode;
+      try {
+        serviceWorker.postMessage({ type: "N3XN_URL_SHUFFLE", enabled: routeShuffleEnabled });
+        serviceWorker.postMessage({ type: "N3XN_URL_ROUTE_MODE", mode: routeMode });
+      } catch (_) {}
       stage = "checking-proxy-worker-database";
       reportInit(stage);
       await waitForProxyWorkerBootstrap(serviceWorker);

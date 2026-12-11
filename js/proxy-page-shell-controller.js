@@ -156,6 +156,10 @@
   }
 
   window.addEventListener("message", event => {
+    if (event.source === window.parent && event.origin === location.origin && event.data?.type === "N3XN_DEXX_WINDOW_PREFS" && event.data.settings && typeof event.data.settings === "object") {
+      if (shellTab) { shellTab.windowSettings = {...event.data.settings}; windowControls?.apply(shellTab); applyIdentity(page.contentDocument?.title || shellTab.title, icon.href); }
+      return;
+    }
     if (event.source !== page.contentWindow || event.data?.type !== "n3xn-proxy-page-route") return;
     const data = event.data;
     if (data.url) currentTargetUrl = data.url;

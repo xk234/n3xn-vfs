@@ -79,7 +79,7 @@
     try {
       const parsed = new URL(href);
       if (parsed.origin !== location.origin) return "";
-      const { decodePopoutTarget, getRoutePrefix } = await import("/js/offline-proxy.js");
+      const { decodePopoutTarget, getRoutePrefix } = await import("/js/offline-proxy.js?v=popout-shuffle-1");
       const configured = getRoutePrefix();
       const prefixes = [configured, "/dexx/", "/scramjet/", "/Dexx/", "/Scramjet/"].filter(Boolean);
       const prefix = prefixes.find(value => parsed.pathname.toLowerCase().startsWith(value.toLowerCase()));

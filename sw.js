@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v25";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v26";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -214,7 +214,7 @@ function isDexxProxyPath(url) {
   const lowerPath = pathname.toLowerCase();
   // Static Dexx browser files and internal UI routes must never be treated as
   // target URLs, even if a future asset name happens to resemble a host.
-  if (/^\/dexx\/(?:$|index\.html$|settings\/?$|(?:api|app|styles|config|worker|codec|runtime)[^/]*\.(?:js|css|json|wasm)$|assets\/)/i.test(pathname)) return false;
+  if (/^\/dexx\/(?:$|index\.html$|popout\.html$|settings\/?$|(?:api|app|styles|config|worker|codec|runtime)[^/]*\.(?:js|css|json|wasm)$|assets\/)/i.test(pathname)) return false;
   const legacyPrefix = DEXX_LEGACY_PREFIXES.find(prefix => lowerPath.startsWith(prefix));
   if (legacyPrefix) return true;
   const directPrefix = DEXX_PREFIXES.find(prefix => lowerPath.startsWith(prefix.toLowerCase()));
@@ -689,6 +689,8 @@ const SHELL_URLS = [
   "./js/proxy-page-shell-controller.js",
   "./js/runtime-agent.js",
   "./dexx/index.html",
+  "./dexx/popout.html",
+  "./dexx/popout.css",
   "./dexx/README.md",
   "./dexx/app.css",
   "./dexx/app.js",

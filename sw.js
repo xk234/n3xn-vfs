@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.96-beta — Dexx route palette, policies, and network inspector */
-const SHELL = "n3xn-shell-v4-0-96";
+/* n3xn VFS SW v4.0.97-beta — Dexx route palette, policies, and network inspector */
+const SHELL = "n3xn-shell-v4-0-97";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -19,20 +19,30 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v21";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v22";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
 const DEXX_PREFIXES = [...DEXX_LEGACY_PREFIXES, "/Dexx/", "/DEXX/", "/Scramjet/", "/SCRAMJET/", DEXX_PREFIX, SCRAMJET_PREFIX];
-const DEXX_CONFIG_PREFIXES = ["/dexx/", "/Dexx/", "/scramjet/", "/Scramjet/"];
 const DEXX_NETWORK_LOG_CLIENTS = new Set();
 let dexxNetworkLogSequence = 0;
+function dexxSafeUrl(value) {
+  try {
+    const url = new URL(String(value));
+    for (const key of [...url.searchParams.keys()]) if (/(?:token|auth|signature|secret|api.?key|code)/i.test(key)) url.searchParams.set(key,"[redacted]");
+    return url.href;
+  } catch (_) { return String(value || ""); }
+}
+function dexxSafeHeaders(headers) {
+  const safe = {};
+  try { headers.forEach((value,key) => { safe[key] = /authorization|cookie|secret|token|api.?key/i.test(key) ? "[redacted]" : value; }); } catch (_) {}
+  return safe;
+}
 function dexxNetworkLog(event, phase, extra = {}) {
   if (!DEXX_NETWORK_LOG_CLIENTS.size || !event?.request) return;
-  const request = event.request, headers = {};
-  try { request.headers.forEach((v,k) => { headers[k] = v; }); } catch (_) {}
+  const request = event.request, headers = dexxSafeHeaders(request.headers);
   const record = { type:"N3XN_SW_NETWORK_LOG", id:++dexxNetworkLogSequence, phase, at:Date.now(),
-    url:request.url, method:request.method, destination:request.destination || "", mode:request.mode,
+    url:dexxSafeUrl(request.url), method:request.method, bodyPresent:request.body !== null, bodyUsed:request.bodyUsed, destination:request.destination || "", mode:request.mode,
     credentials:request.credentials, cache:request.cache, redirect:request.redirect, referrer:request.referrer,
     referrerPolicy:request.referrerPolicy, integrity:request.integrity, keepalive:request.keepalive,
     headers, clientId:event.clientId || "", resultingClientId:event.resultingClientId || "", ...extra };
@@ -1757,12 +1767,12 @@ async function fetchDexxOfflineInternal(event) {
 
 async function fetchDexxOffline(event) {
   const started = performance.now();
-  dexxNetworkLog(event, "start", { handler:"dexx-proxy", target:dexxTargetUrlFromRoute(event.request.url) || "" });
+  dexxNetworkLog(event, "start", { handler:"dexx-proxy", target:dexxSafeUrl(dexxTargetUrlFromRoute(event.request.url) || "") });
   try {
     const response = await fetchDexxOfflineInternal(event);
     dexxNetworkLog(event, "complete", { handler:"dexx-proxy", durationMs:Math.round(performance.now()-started),
       target:dexxTargetUrlFromRoute(event.request.url) || "", status:response.status, statusText:response.statusText,
-      responseType:response.type, responseUrl:response.url || "", responseHeaders:Object.fromEntries(response.headers.entries()) });
+      responseType:response.type, responseUrl:dexxSafeUrl(response.url || ""), responseHeaders:dexxSafeHeaders(response.headers) });
     return response;
   } catch (error) {
     dexxNetworkLog(event, "error", { handler:"dexx-proxy", durationMs:Math.round(performance.now()-started), error:error?.stack || error?.message || String(error) });

@@ -83,14 +83,12 @@
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 #n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
-#n3xn-proxy-home,#site-settings-toggle,.dexx-floating-button{position:fixed;z-index:2147483647;display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 13px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(12,17,27,.78);color:#fff;font:600 13px system-ui,sans-serif;letter-spacing:.01em;box-shadow:0 4px 18px #0006;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer;opacity:.84;transition:opacity .15s,transform .15s}
-#n3xn-proxy-home{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left))}
+#site-settings-toggle,.dexx-floating-button{position:fixed;z-index:2147483647;display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 13px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(12,17,27,.78);color:#fff;font:600 13px system-ui,sans-serif;letter-spacing:.01em;box-shadow:0 4px 18px #0006;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer;opacity:.84;transition:opacity .15s,transform .15s}
 #site-settings-toggle{top:max(10px,env(safe-area-inset-top));left:max(104px,calc(env(safe-area-inset-left) + 104px))}
 #site-settings-toggle[hidden]{display:none}
 .site-settings-menu:not(.floating-open){left:14px;top:58px;right:auto;bottom:auto}
 .dexx-floating-button{width:auto;height:38px;min-width:42px;right:16px;bottom:16px;top:auto;left:auto;padding:0 12px;border-color:rgba(39,216,232,.38);background:rgba(12,17,27,.82);color:#8ff5ff}
-#n3xn-proxy-home:hover,#n3xn-proxy-home:focus-visible,.dexx-floating-button:hover,.dexx-floating-button:focus-visible{opacity:1;transform:translateY(1px);outline:2px solid #27d8e8;outline-offset:2px}
-#n3xn-proxy-home svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dexx-floating-button:hover,.dexx-floating-button:focus-visible{opacity:1;transform:translateY(1px);outline:2px solid #27d8e8;outline-offset:2px}
 .dexx-floating-button.dock-bottom-right{right:16px;bottom:16px;left:auto;top:auto}
 .dexx-floating-button.dock-bottom-left{left:16px;bottom:16px;right:auto;top:auto}
 .dexx-floating-button.dock-left{left:12px;top:50%;right:auto;bottom:auto;transform:translateY(-50%)}
@@ -132,13 +130,12 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 @media(max-width:600px){.site-settings-menu{right:8px;bottom:62px;width:calc(100vw - 16px);max-height:calc(100dvh - 80px)}.dexx-window-hud.dock-left,.dexx-window-hud.dock-right{max-width:calc(100% - 24px);max-height:38%;top:auto;bottom:12px}.dexx-window-hud.dock-right{left:auto}}</style>
 </head>
 <body>
-<button id="n3xn-proxy-home" type="button" aria-label="Return to Dexx home" title="Home · Return to /dexx/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-7h6v7"/></svg><span>Home</span></button>
 <button id="site-settings-toggle" type="button" aria-label="Open Site Settings" title="Site Settings · This page only" aria-haspopup="true" aria-expanded="false" aria-controls="site-settings-menu" hidden>D</button>
 <button id="dexx-floating-button" class="dexx-floating-button dock-bottom-right" type="button" aria-label="Open Site Settings" title="Site Settings · This page only">D</button>
 <section id="site-settings-menu" class="site-settings-menu" aria-label="Settings for this page" hidden><div class="site-settings-head"><strong id="site-settings-title">Site Settings</strong><span>THIS WINDOW ONLY</span></div></section>
 <div id="dexx-window-hud" class="dexx-window-hud" hidden></div>
 <iframe id="n3xn-proxy-page" title="${escapeAttr(initialTitle)}" src="${escapeAttr(new URL(targetUrl, shellOrigin).href)}" referrerpolicy="no-referrer" loading="eager"></iframe>
-<script src="${escapeAttr(shellAsset("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-2"))}" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
+<script src="${escapeAttr(shellAsset("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-5"))}" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
 </body>
 </html>`;
   try {

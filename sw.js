@@ -1568,6 +1568,10 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
     const pagePolicy = await readDexxPolicy();
     const disablePageJs = dexxJavaScriptDisabled(pageTarget, pagePolicy);
     out = applyDexxIframePolicy(out, pagePolicy);
+    if (pagePolicy.blockForms === true) {
+      out = out.replace(/<form\b[^>]*>[\s\S]*?<\/form\s*>/gi, "");
+      out = out.replace(/<form\b[^>]*\/?\s*>/gi, "");
+    }
     if (disablePageJs) {
       out = out.replace(/<script\b(?![^>]*data-n3xn-)[^>]*>[\s\S]*?<\/script\s*>/gi, "");
       out = out.replace(/<script\b(?![^>]*data-n3xn-)[^>]*\/?\s*>/gi, "");
@@ -1637,6 +1641,9 @@ async function fetchDexxOfflineInternal(event) {
   const requestUrl = new URL(event.request.url);
   const policy = await readDexxPolicy();
   const policyTarget = dexxTargetUrlFromRoute(requestUrl.href);
+  if (policy.blockForms === true && event.request.method === "POST") {
+    return new Response("Dexx policy blocked form submission", {status:403,headers:{"X-N3XN-Form-Policy":"blocked","Content-Type":"text/plain; charset=utf-8"}});
+  }
   const vfsOverride = findDexxVfsOverride(policyTarget, policy);
   if (vfsOverride && ["GET","HEAD"].includes(event.request.method)) {
     const vfsUrl = new URL("/__n3xn__/vfs/" + vfsOverride.split("/").filter(Boolean).map(encodeURIComponent).join("/"), self.location.origin);

@@ -1,5 +1,5 @@
 import * as proxy from "../js/offline-proxy.js";
-import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-3";
+import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-4";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
 import { toggleEruda } from "../js/eruda.js";
 import { initSettingsExtras } from "./settings-page.js?v=dexx-browser-12";

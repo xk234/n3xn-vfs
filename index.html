@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/app.css" />
   <link rel="stylesheet" href="css/crt-polish.css" />
+  <script defer src="js/topbar-controls.js"></script>
   <script>
     window.__n3xnSwReady = (async function () {
       if (!("serviceWorker" in navigator)) return false;
@@ -104,6 +105,11 @@
       <div class="brand">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.79-beta</small></div>
       <div class="path-bar">
         <span id="current-path">/</span>
+      </div>
+      <div class="topbar-controls" role="group" aria-label="Toolbar layout">
+        <button type="button" class="btn small ghost" id="btn-topbar-left" title="Scroll toolbar left" aria-label="Scroll toolbar left">◀</button>
+        <button type="button" class="btn small ghost" id="btn-topbar-right" title="Scroll toolbar right" aria-label="Scroll toolbar right">▶</button>
+        <button type="button" class="btn small ghost" id="btn-topbar-fit" title="Fit toolbar buttons" aria-label="Fit toolbar buttons" aria-pressed="false">Fit</button>
       </div>
       <div class="user-area">
         <a href="./" class="btn small ghost" id="btn-home" title="Return to n3xn Home">⌂ Home</a>

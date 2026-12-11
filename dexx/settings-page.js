@@ -272,6 +272,21 @@ async function initAdblockSettings() {
   });
 }
 
+function initPopoutSettings() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("dexx.popoutPrefs") || "{}") || {}; } catch (_) {}
+  $("popout-width").value = saved.width || 1100;
+  $("popout-height").value = saved.height || 800;
+  $("popout-resizable").checked = saved.resizable !== false;
+  $("popout-save").addEventListener("click",()=>{
+    const value={width:Math.max(480,Math.min(2400,Number($("popout-width").value)||1100)),
+      height:Math.max(360,Math.min(1600,Number($("popout-height").value)||800)),
+      resizable:$("popout-resizable").checked};
+    localStorage.setItem("dexx.popoutPrefs",JSON.stringify(value));
+    setStatus("popout-status","Saved. New pop-out windows will use "+value.width+" × "+value.height+".");
+  });
+}
+
 let settingsExtrasInitialized = false;
 export async function initSettingsExtras() {
   if (settingsExtrasInitialized) return;
@@ -280,5 +295,6 @@ export async function initSettingsExtras() {
   await Promise.all([initUserScript(), initUpdateChecker()]);
   initNetworkInspector();
   initFramePolicy();
+  initPopoutSettings();
   await initAdblockSettings();
 }

@@ -155,6 +155,8 @@ function updateFps() {
 function renderControls() {
   const tab=getActiveTab(), prefs=readSettings(tab), host=$("site-settings-menu");
   if (!host) return;
+  host.classList.remove("anchor-bottom-right","anchor-bottom-left","anchor-left","anchor-right","anchor-top-right","anchor-top-left");
+  host.classList.add("anchor-"+(prefs.buttonDock || "bottom-right"));
   host.querySelectorAll("[data-setting]").forEach(control => {
     const key=control.dataset.setting;
     if (control.type==="checkbox") control.checked=!!prefs[key];

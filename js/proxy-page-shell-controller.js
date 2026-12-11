@@ -43,7 +43,7 @@
       windowControls?.refresh();
     }
   };
-  import("/dexx/window-controls.js?v=dexx-window-controls-8").then(({ initWindowControls }) => {
+  import("/dexx/window-controls.js?v=dexx-window-controls-9").then(({ initWindowControls }) => {
     shellTab = {
       url: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
       realUrl: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
@@ -57,7 +57,7 @@
     shellTab.windowSettings = windowControls.forUrl(shellTab.url);
     windowControls.apply(shellTab);
     settingsButton?.setAttribute("aria-label", "Open Site Settings");
-    settingsButton?.setAttribute("title", "Site Settings · This page only");
+    settingsButton?.setAttribute("title", "Global / This Window settings");
     page.addEventListener("load", () => {
       syncShellTab(currentTargetUrl || shellTab.url, page.contentDocument?.title || document.title);
     });

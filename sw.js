@@ -24,6 +24,7 @@ const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
 const DEXX_PREFIXES = [...DEXX_LEGACY_PREFIXES, "/Dexx/", "/DEXX/", "/Scramjet/", "/SCRAMJET/", DEXX_PREFIX, SCRAMJET_PREFIX];
+const DEXX_CONFIG_PREFIXES = ["/dexx/", "/Dexx/", "/scramjet/", "/Scramjet/"];
 const DEXX_NETWORK_LOG_CLIENTS = new Set();
 let dexxNetworkLogSequence = 0;
 function dexxNetworkLog(event, phase, extra = {}) {
@@ -244,7 +245,7 @@ function dexxRouteEvent(event, worker, policy = {}) {
   // to its active config without changing the URL shown in the browser.
   // New proxy URLs are always canonicalized to /dexx/. Keep accepting
   // /scramjet/ in the source path for old bookmarks, but never generate it.
-  const activePrefix = DEXX_PREFIX;
+  const activePrefix = worker?.config?.prefix || DEXX_PREFIX;
   url.pathname = activePrefix + (normalizeDexxTarget(normalizedPayload) || normalizedPayload);
   if (url.href === request.url && !headersChanged) return event;
   const wrapRequest = original => new Proxy(original, {
@@ -1428,14 +1429,13 @@ async function initializeDexxWorkerConfig(worker) {
 
   const initialized = worker.config;
   if (!initialized || typeof initialized.prefix !== "string" ||
-      !DEXX_PREFIXES.includes(initialized.prefix) ||
+      !DEXX_CONFIG_PREFIXES.includes(initialized.prefix) ||
       !initialized.files || typeof initialized.files.wasm !== "string") {
     throw new Error("Dexx's internal config initialization did not restore a valid worker config");
   }
 
-  // Migrate any persisted legacy /scramjet/ controller config in memory.
-  // The browser UI and all newly generated proxy routes are /dexx/-only.
-  if (initialized.prefix !== DEXX_PREFIX) initialized.prefix = DEXX_PREFIX;
+  // Preserve the user's selected visible prefix. All accepted aliases are
+  // normalized to this active controller prefix at the engine boundary.
   pinDexxConfig(worker, initialized);
   Object.defineProperty(worker, "__n3xnCodecInitialized", { value: true });
   console.info("[n3xn sw] Dexx Proxy worker config and URL codec initialized");

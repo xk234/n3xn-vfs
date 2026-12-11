@@ -15,6 +15,12 @@
     location.assign("/dexx/");
   });
 
+  // Open the current proxied destination in the full Dexx browser UI.
+  document.getElementById("n3xn-proxy-dexx")?.addEventListener("click", () => {
+    const target = document.documentElement.dataset.n3xnTargetUrl || location.href;
+    location.assign("/dexx/?popoutUrl=" + encodeURIComponent(target));
+  });
+
   let observer = null;
   let currentTargetUrl = document.documentElement.dataset.n3xnTargetUrl || "";
 

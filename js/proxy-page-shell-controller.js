@@ -39,7 +39,7 @@
   };
   import("/dexx/window-controls.js?v=dexx-popout-settings-1").then(({ initWindowControls }) => {
     shellTab = {
-      url: document.documentElement.dataset.n3xnTargetUrl || initialTargetUrl || location.href,
+      url: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
       title: document.title || "n3xn",
       frame: { frame: page },
       windowSettings: null,

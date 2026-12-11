@@ -43,7 +43,7 @@
       localUrl: false,
       shellManaged: true
     };
-    windowControls = initWindowControls({ getActiveTab: () => shellTab, onChange: () => {}, actions: { toggleSettings: () => settingsButton?.click(), toggleF5: () => windowControls?.setSetting("extraInfo", !windowControls.getSettings(shellTab).extraInfo, "window"), reload: () => { try { page.contentWindow.location.reload(); } catch (_) {} } } });
+    windowControls = initWindowControls({ getActiveTab: () => shellTab, onChange: () => {}, actions: { toggleSettings: () => (settingsButton && !settingsButton.hidden ? settingsButton : document.getElementById("site-settings-toggle"))?.click(), toggleF5: () => windowControls?.setSetting("extraInfo", !windowControls.getSettings(shellTab).extraInfo, "window"), reload: () => { try { page.contentWindow.location.reload(); } catch (_) {} } } });
     shellTab.windowSettings = windowControls.forUrl(shellTab.url);
     windowControls.apply(shellTab);
     settingsButton?.setAttribute("aria-label", "Open Site Settings");
@@ -56,6 +56,20 @@
   let observer = null;
   let currentTargetUrl = document.documentElement.dataset.n3xnTargetUrl || "";
 
+  async function decodeProxyRoute(href) {
+    try {
+      const parsed = new URL(href);
+      if (parsed.origin !== location.origin) return "";
+      const { decodePopoutTarget, getRoutePrefix } = await import("/js/offline-proxy.js");
+      const configured = getRoutePrefix();
+      const prefixes = [configured, "/dexx/", "/scramjet/", "/Dexx/", "/Scramjet/"].filter(Boolean);
+      const prefix = prefixes.find(value => parsed.pathname.toLowerCase().startsWith(value.toLowerCase()));
+      if (!prefix) return "";
+      const raw = decodeURIComponent(parsed.pathname.slice(prefix.length));
+      const target = decodePopoutTarget(raw);
+      return /^https?:\/\//i.test(target) ? new URL(target).href : "";
+    } catch (_) { return ""; }
+  }
   function sync() {
     try {
       const doc = page.contentDocument;
@@ -71,6 +85,14 @@
         const parsed = new URL(href);
         const isProxyRoute = parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);
         if (!isProxyRoute && /^https?:/i.test(href)) currentTargetUrl = href;
+        else if (isProxyRoute) decodeProxyRoute(href).then(decoded => {
+          if (decoded && decoded !== currentTargetUrl) {
+            currentTargetUrl = decoded;
+            document.documentElement.dataset.n3xnTargetUrl = decoded;
+            syncShellTab(decoded, title);
+            try { window.parent.postMessage({type:"n3xn-proxy-page-chrome",title,iconUrl:icon.href,url:decoded},"*"); } catch (_) {}
+          }
+        });
       } catch (_) {}
       document.documentElement.dataset.n3xnTargetUrl = currentTargetUrl || "";
       syncShellTab(currentTargetUrl, title);
@@ -116,6 +138,8 @@
   });
 
   page.addEventListener("load", sync);
+  try { page.contentWindow.addEventListener("hashchange", sync); page.contentWindow.addEventListener("popstate", sync); } catch (_) {}
+  window.setInterval(sync, 900);
   sync();
 
   // DevTools are optional diagnostics, not a prerequisite for displaying the

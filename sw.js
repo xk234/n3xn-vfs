@@ -1625,7 +1625,8 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
     const nonceAttr = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"' : "";
     let tags = "";
     tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
-    tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + nonceAttr + '></script>\n';
+    const forceDexxCloak = (() => { try { return new URL(String(requestUrl || ""), self.location.origin).pathname.toLowerCase().startsWith("/dexx/"); } catch (_) { return false; } })();
+    tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + (forceDexxCloak ? ' data-n3xn-proxy-force="1"' : "") + nonceAttr + '></script>\n';
     const userScript = await readDexxUserScript();
     if (userScript) {
       const target = dexxTargetUrlFromRoute(requestUrl) || requestUrl;
@@ -2712,5 +2713,10 @@ self.addEventListener("message", event => {
   const data = event.data || {};
   if (data.type === "N3XN_URL_SHUFFLE" && typeof data.enabled === "boolean") {
     self["dexx.25"] = data.enabled;
+  }
+  if (data.type === "N3XN_URL_ROUTE_MODE" && typeof data.mode === "string" &&
+      ["shuffle","percent","scramjet","host","base64","base64url","hex","uri"].includes(data.mode)) {
+    self.__n3xnDexxRouteMode = data.mode;
+    self["dexx.25"] = data.mode === "shuffle";
   }
 });

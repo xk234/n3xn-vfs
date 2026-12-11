@@ -145,7 +145,7 @@ export function createSettingsController(proxy, status) {
       try {
         proxy.setRouteMode($("route-mode").value);
         renderShuffleButton();
-        status("URL format: " + $("route-mode").selectedOptions[0].textContent, "ready");
+        status("URL format applied to new navigations: " + $("route-mode").selectedOptions[0].textContent + ". Existing tabs keep their current URLs and remain readable.", "ready");
       } catch (error) { status(error.message || String(error), "failed"); }
     });
     const shuffleButton = $("security-shuffle-toggle");

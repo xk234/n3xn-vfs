@@ -83,15 +83,19 @@
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 #n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
-#n3xn-proxy-home{position:fixed;z-index:2147483647;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));display:flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(12,17,27,.78);color:#fff;font:600 13px system-ui,sans-serif;letter-spacing:.01em;box-shadow:0 4px 18px #0006;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer;opacity:.82;transition:opacity .15s,transform .15s}
-#n3xn-proxy-home:hover,#n3xn-proxy-home:focus-visible{opacity:1;transform:translateY(1px);outline:2px solid #27d8e8;outline-offset:2px}
+#n3xn-proxy-home,#n3xn-proxy-dexx{position:fixed;z-index:2147483647;top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(12,17,27,.78);color:#fff;font:600 13px system-ui,sans-serif;letter-spacing:.01em;box-shadow:0 4px 18px #0006;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer;opacity:.82;transition:opacity .15s,transform .15s}
+#n3xn-proxy-home{left:max(10px,env(safe-area-inset-left))}
+#n3xn-proxy-dexx{left:max(112px,calc(env(safe-area-inset-left) + 112px));padding:0 11px;background:rgba(17,31,48,.82);border-color:rgba(39,216,232,.35)}
+#n3xn-proxy-home:hover,#n3xn-proxy-home:focus-visible,#n3xn-proxy-dexx:hover,#n3xn-proxy-dexx:focus-visible{opacity:1;transform:translateY(1px);outline:2px solid #27d8e8;outline-offset:2px}
 #n3xn-proxy-home svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#n3xn-proxy-dexx .dexx-mark{display:grid;place-items:center;width:20px;height:20px;border:1px solid #27d8e8;border-radius:6px;color:#8ff5ff;font:900 12px/1 system-ui,sans-serif;text-shadow:0 0 10px #27d8e888}
 </style>
 </head>
 <body>
 <button id="n3xn-proxy-home" type="button" aria-label="Return to Dexx home" title="Home · Return to /dexx/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-7h6v7"/></svg><span>Home</span></button>
+<button id="n3xn-proxy-dexx" type="button" aria-label="Open this page in Dexx" title="Dexx · Open this page in the full browser"><span class="dexx-mark" aria-hidden="true">D</span><span>Dexx</span></button>
 <iframe id="n3xn-proxy-page" title="${escapeAttr(initialTitle)}" src="${escapeAttr(new URL(targetUrl, shellOrigin).href)}" referrerpolicy="no-referrer" loading="eager"></iframe>
-<script src="${escapeAttr(shellAsset("/js/proxy-page-shell-controller.js"))}" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
+<script src="${escapeAttr(shellAsset("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-1"))}" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
 </body>
 </html>`;
   try {

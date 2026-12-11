@@ -43,7 +43,7 @@
       windowControls?.refresh();
     }
   };
-  import("/dexx/window-controls.js?v=dexx-window-controls-7").then(({ initWindowControls }) => {
+  import("/dexx/window-controls.js?v=dexx-window-controls-8").then(({ initWindowControls }) => {
     shellTab = {
       url: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
       realUrl: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,

@@ -65,7 +65,7 @@
 
   let observer = null;
   let currentTargetUrl = document.documentElement.dataset.n3xnTargetUrl || "";
-  let faviconFallbackAttempted = false;
+  let faviconFallbackAttempted = false, faviconFallbackHost = "";
 
   async function decodeProxyRoute(href) {
     try {
@@ -107,6 +107,8 @@
       document.documentElement.dataset.n3xnTargetUrl = currentTargetUrl || "";
       syncShellTab(currentTargetUrl, title);
 
+      let currentHost = ""; try { currentHost = new URL(currentTargetUrl).hostname; } catch (_) {}
+      if (currentHost && currentHost !== faviconFallbackHost) { faviconFallbackHost = currentHost; faviconFallbackAttempted = false; }
       const link = doc.querySelector('link[rel~="icon"],link[rel="shortcut icon"],link[rel="apple-touch-icon"]');
       let realIcon = "";
       if (link) {
@@ -124,6 +126,10 @@
         };
       }
       applyIdentity(title, realIcon || icon.href);
+      icon.onerror = () => {
+        if (readIdentityOverrides().favicon || !currentTargetUrl || icon.href.includes("google.com/s2/favicons")) return;
+        try { const host = new URL(currentTargetUrl).hostname; icon.href = "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=64"; } catch (_) {}
+      };
 
       if (observer) observer.disconnect();
       if (doc.documentElement && typeof MutationObserver !== "undefined") {

@@ -277,6 +277,43 @@ function readDexxUserScript() {
   });
 }
 
+async function readDexxPolicy() {
+  return await new Promise(resolve => {
+    let request;
+    try {
+      request = indexedDB.open("dexx.settings", 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains("scripts")) request.result.createObjectStore("scripts");
+      };
+      request.onerror = () => resolve({});
+      request.onsuccess = () => {
+        const db = request.result;
+        try {
+          const get = db.transaction("scripts","readonly").objectStore("scripts").get("policies");
+          get.onsuccess = () => { const value=get.result || {}; db.close(); resolve(value); };
+          get.onerror = () => { db.close(); resolve({}); };
+        } catch (_) { db.close(); resolve({}); }
+      };
+    } catch (_) { resolve({}); }
+  });
+}
+function shouldBlockDexxAd(target, policy) {
+  if (!policy || policy.adblock !== true || !target) return false;
+  let url;
+  try { url = new URL(target); } catch (_) { return false; }
+  const host = url.hostname.toLowerCase();
+  const known = [
+    "doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com",
+    "google-analytics.com","adnxs.com","taboola.com","outbrain.com","criteo.com",
+    "scorecardresearch.com","adsrvr.org","pubmatic.com","openx.net","rubiconproject.com",
+    "casalemedia.com","amazon-adsystem.com","adroll.com","quantserve.com","zedo.com",
+    "serving-sys.com","smartadserver.com","moatads.com","analytics.yahoo.com"
+  ];
+  const custom = String(policy.adblockDomains || "").split(/[\\n,]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+  if (known.concat(custom).some(domain => host === domain || host.endsWith("." + domain))) return true;
+  return /(?:^|[/?._-])(?:ads?|adserver|adservice|pagead|gampad|banner)(?:[/?._=-]|$)/i.test(url.pathname + url.search);
+}
+
 function openDexxDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("dexx.01", 1);
@@ -1524,6 +1561,11 @@ async function fetchDexxOfflineInternal(event) {
   const cache = await caches.open(DEXX_CACHE);
   const isGet = event.request.method === "GET";
   const requestUrl = new URL(event.request.url);
+  const policy = await readDexxPolicy();
+  const policyTarget = dexxTargetUrlFromRoute(requestUrl.href);
+  if (shouldBlockDexxAd(policyTarget, policy)) {
+    return new Response(null, { status: 204, headers: { "X-N3XN-AdBlock": "blocked", "Cache-Control": "no-store" } });
+  }
   const privateRequest = event.request.headers.has("Authorization") || /[?&](?:token|access_token|auth|signature|sig|key)=/i.test(requestUrl.search);
   if (isGet && !privateRequest) {
     const hit = await cache.match(event.request);

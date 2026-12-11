@@ -1,6 +1,6 @@
 const DEFAULTS = {
   language: "en-US", region: "US", englishFirst: true, webrtc: "block",
-  cloak: true, brightness: 100, contrast: 100, saturation: 100,
+  cloak: true, brightness: 100, contrast: 100, saturation: 100, zoom: 100,
   graphics: "auto", dock: "bottom", extraInfo: false, fps: false
 };
 const $ = id => document.getElementById(id);
@@ -37,12 +37,15 @@ function applyToTab(tab) {
   frame.style.filter = "brightness("+prefs.brightness+"%) contrast("+prefs.contrast+"%) saturate("+prefs.saturation+"%)";
   frame.style.imageRendering = prefs.graphics === "pixelated" ? "pixelated" : "auto";
   frame.style.willChange = prefs.graphics === "performance" ? "transform" : "auto";
+  frame.style.transform = prefs.graphics === "quality" ? "translateZ(0)" : "";
+  frame.style.contain = prefs.graphics === "performance" ? "strict" : "";
+  frame.style.zoom = (Number(prefs.zoom) || 100) + "%";
   if (prefs.cloak) frame.setAttribute("data-n3xn-proxy-top-level","1");
   else frame.removeAttribute("data-n3xn-proxy-top-level");
   const allowed = new Set(String(frame.getAttribute("allow") || "fullscreen; autoplay; clipboard-read; clipboard-write; gamepad").split(";").map(x=>x.trim()).filter(Boolean));
   for (const feature of ["camera","microphone","display-capture"]) allowed.delete(feature);
-  if (prefs.webrtc === "allow") for (const feature of ["camera","microphone","display-capture"]) allowed.add(feature);
-  frame.setAttribute("allow", [...allowed].join("; "));
+  const mediaPolicy = prefs.webrtc === "allow" ? ["camera","microphone","display-capture"] : ["camera 'none'","microphone 'none'","display-capture 'none'"];
+  frame.setAttribute("allow", [...allowed, ...mediaPolicy].join("; "));
   try {
     const win = frame.contentWindow, doc = frame.contentDocument;
     if (doc?.documentElement) {
@@ -61,12 +64,11 @@ function applyToTab(tab) {
         } catch (_) {}
       }
       // The page's own service-worker client supplies its per-window request language.
-      try {
-        win.navigator.serviceWorker?.controller?.postMessage({
-          type:"N3XN_DEXX_WINDOW_SETTINGS", language:lang, region:prefs.region,
-          englishFirst:!!prefs.englishFirst
-        });
-      } catch (_) {}
+      const sendWindowPrefs = () => {
+        try { win.navigator.serviceWorker?.controller?.postMessage({ type:"N3XN_DEXX_WINDOW_SETTINGS", language:lang, region:prefs.region, englishFirst:!!prefs.englishFirst }); } catch (_) {}
+      };
+      sendWindowPrefs();
+      try { if (!win.__n3xnDexxLanguageSync) { win.__n3xnDexxLanguageSync = true; win.navigator.serviceWorker?.addEventListener("controllerchange", sendWindowPrefs); } } catch (_) {}
     }
   } catch (_) { /* A non-readable frame still receives frame-level visual/permission settings. */ }
   renderHud(tab);
@@ -90,7 +92,11 @@ function renderHud(tab) {
     ["PAGE", title],["URL", target],["VIEWPORT", pageSize],
     ["CONNECTION", connection ? [connection.effectiveType || "unknown", connection.downlink ? connection.downlink+" Mbps" : "", connection.rtt ? connection.rtt+" ms RTT" : ""].filter(Boolean).join(" · ") : "Browser network info unavailable"],
     ["REGION / LANG", prefs.region+" · "+prefs.language],
-    ["WEBRTC", prefs.webrtc.toUpperCase()],["CLOAK", prefs.cloak ? "ON" : "OFF"]
+    ["WEBRTC", prefs.webrtc.toUpperCase()],["CLOAK", prefs.cloak ? "ON" : "OFF"],
+    ["DOCUMENT", (()=>{try{return frame.contentDocument.readyState;}catch(_){return "cross-origin";}})()],
+    ["NETWORK", navigator.onLine ? "online" : "offline"],
+    ["USER AGENT", navigator.userAgent],
+    ["RESOURCES", (()=>{try{return frame.contentWindow.performance.getEntriesByType("resource").length+" loaded";}catch(_){return "unavailable";}})()]
   );
   if (prefs.fps) rows.push(["FPS", String(fpsValue)+" (Dexx shell refresh)"]);
   hud.replaceChildren(...rows.map(([k,v]) => {
@@ -142,6 +148,7 @@ function buildControls() {
   addRange("brightness","Window brightness",35,150);
   addRange("contrast","Window contrast",50,150);
   addRange("saturation","Window color",0,200);
+  addRange("zoom","Page zoom",75,125);
   addSelect("graphics","Graphics profile",[["auto","Automatic"],["performance","Performance"],["quality","Quality"],["pixelated","Low-power / pixelated"]]);
   addSelect("dock","Dexx info / FPS display position",[["bottom","Bottom"],["left","Left side"],["right","Right side"],["top","Top"],["hidden","Hidden"]]);
   addCheck("extraInfo","Display extra page and connection information (F5-style)");
@@ -174,6 +181,7 @@ function buildControls() {
   });
   apply.addEventListener("click",()=>{
     const tab=getActiveTab();if(!tab)return;applyToTab(tab);onChange(tab);
+    if(tab.url && !tab.localUrl) { try { tab.frame.frame.contentWindow.location.reload(); } catch (_) {} }
     $("site-settings-menu").hidden=true;
   });
 }

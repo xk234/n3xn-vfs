@@ -89,14 +89,14 @@ if (typeof window !== "undefined") {
 syncDexxRouteMode();
 
 let PREFIX = (() => { try { const p = localStorage.getItem(ROUTE_PREFIX_KEY); return ROUTE_PREFIXES.includes(p) ? p : "/dexx/"; } catch (_) { return "/dexx/"; } })();
-function dexxCodecEncode(value) {
+function dexxCodecEncode(value, forcedMode) {
   // Scramjet serializes codec callbacks into its worker. Keep this function
   // self-contained: module-scope bindings such as routeMode do not travel with it.
   if (!value) return value;
   const target = String(value);
   let mode = "shuffle";
   try {
-    const workerMode = globalThis.__n3xnDexxRouteMode;
+    const workerMode = forcedMode || globalThis.__n3xnDexxRouteMode;
     const saved = workerMode || globalThis.localStorage?.getItem("n3xn_dexx_route_mode");
     if (saved) mode = saved;
     else {
@@ -149,7 +149,9 @@ function dexxCodecEncode(value) {
     }
   }
 }
-export function encodePopoutTarget(value) { return dexxCodecEncode(value); }
+// Pop-out shell query values always use Scramjet's shuffle codec. This is
+// deliberately independent of the active proxy-route codec configured in Dexx.
+export function encodePopoutTarget(value) { return dexxCodecEncode(value, "shuffle"); }
 export function decodePopoutTarget(value) { return dexxCodecDecode(value); }
 
 function dexxCodecDecode(value) {

@@ -20,11 +20,19 @@
     try { return JSON.parse(localStorage.getItem("n3xn_dexx_identity_overrides_v1") || "{}") || {}; }
     catch (_) { return {}; }
   }
+  const isAboutBlankHost = new URLSearchParams(location.search).get("aboutblank") === "1";
+  function publishAboutBlankIdentity() {
+    if (!isAboutBlankHost) return;
+    try { window.parent.postMessage({type:"n3xn-aboutblank-cloak",title:document.title,iconUrl:icon.href},"*"); } catch (_) {}
+  }
   function applyIdentity(realTitle, realIcon) {
     const identity = readIdentityOverrides();
-    document.title = identity.title || realTitle || "n3xn";
-    if (identity.favicon) icon.href = identity.favicon;
+    const prefs = shellTab && windowControls?.getSettings(shellTab);
+    document.title = prefs?.titleOverride || identity.title || realTitle || "n3xn";
+    if (prefs?.faviconOverride && /^(https?:|data:image\\/)/i.test(prefs.faviconOverride)) icon.href = prefs.faviconOverride;
+    else if (identity.favicon) icon.href = identity.favicon;
     else if (realIcon) icon.href = realIcon;
+    publishAboutBlankIdentity();
   }
   const syncShellTab = (url, title) => {
     if (!shellTab) return;
@@ -53,7 +61,7 @@
       localUrl: false,
       shellManaged: true
     };
-    windowControls = initWindowControls({ getActiveTab: () => shellTab, onChange: () => {}, actions: { toggleSettings: () => (settingsButton && !settingsButton.hidden ? settingsButton : document.getElementById("site-settings-toggle"))?.click(), toggleF5: () => windowControls?.setSetting("extraInfo", !windowControls.getSettings(shellTab).extraInfo, "window"), reload: () => { try { page.contentWindow.location.reload(); } catch (_) {} } } });
+    windowControls = initWindowControls({ getActiveTab: () => shellTab, onChange: () => applyIdentity(page.contentDocument?.title || shellTab?.title, icon.href), actions: { toggleSettings: () => (settingsButton && !settingsButton.hidden ? settingsButton : document.getElementById("site-settings-toggle"))?.click(), toggleF5: () => windowControls?.setSetting("extraInfo", !windowControls.getSettings(shellTab).extraInfo, "window"), reload: () => { try { page.contentWindow.location.reload(); } catch (_) {} } } });
     shellTab.windowSettings = windowControls.forUrl(shellTab.url);
     windowControls.apply(shellTab);
     settingsButton?.setAttribute("aria-label", "Open Site Settings");

@@ -9,10 +9,6 @@ const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport
 const BASE = new URL("../dexx/", import.meta.url);
 // Each browser UI owns a matching visible proxy route. The shared root SW
 // normalizes both prefixes only at the engine boundary.
-const UI_PREFIX = "/dexx/";
-// Dexx's browser shell and generated proxy URLs always use /dexx/.
-// /scramjet/ remains accepted by the root SW only for legacy proxy URLs.
-let PREFIX = UI_PREFIX;
 const WASM_URL = new URL("../scramjet.wasm.wasm", BASE).href;
 const WASM_PATH = new URL("../scramjet.wasm.wasm", BASE).pathname;
 const WISP_KEY = "n3xn_dexx_wisp";
@@ -44,7 +40,14 @@ function routeB64UrlToText(value) {
 const ROUTE_MODE_KEY = "n3xn_dexx_route_mode";
 const ROUTE_PREFIX_KEY = "n3xn_dexx_route_prefix";
 const ROUTE_PREFIXES = ["/dexx/", "/Dexx/", "/scramjet/", "/Scramjet/"];
-let routeMode = (() => { try { return localStorage.getItem(ROUTE_MODE_KEY) || "shuffle"; } catch (_) { return "shuffle"; } })();
+let routeMode = (() => {
+  try {
+    const saved = localStorage.getItem(ROUTE_MODE_KEY);
+    if (saved) return saved;
+    const legacy = localStorage.getItem(URL_SHUFFLE_STORAGE_KEY) ?? localStorage.getItem(LEGACY_URL_SHUFFLE_STORAGE_KEY);
+    return ["0","false","off","disabled"].includes(String(legacy || "").toLowerCase()) ? "percent" : "shuffle";
+  } catch (_) { return "shuffle"; }
+})();
 let PREFIX = (() => { try { const p = localStorage.getItem(ROUTE_PREFIX_KEY); return ROUTE_PREFIXES.includes(p) ? p : "/dexx/"; } catch (_) { return "/dexx/"; } })();
 function dexxCodecEncode(value) {
   if (!value) return value;

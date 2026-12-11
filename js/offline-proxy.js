@@ -69,6 +69,23 @@ function syncDexxRouteMode() {
     }).catch(() => {});
   } catch (_) {}
 }
+
+// Keep the active worker and every Dexx tab aligned with the persisted mode.
+// The controller can change after an update, so re-send the mode on takeover.
+if (typeof navigator !== "undefined" && navigator.serviceWorker) {
+  navigator.serviceWorker.addEventListener("controllerchange", syncDexxRouteMode);
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", event => {
+    if (event.key !== ROUTE_MODE_KEY) return;
+    const next = String(event.newValue || "");
+    routeMode = VALID_ROUTE_MODES.has(next) ? next : "percent";
+    routeShuffleEnabled = routeMode === "shuffle";
+    globalThis["dexx.25"] = routeShuffleEnabled;
+    syncDexxRouteMode();
+  });
+}
+
 let PREFIX = (() => { try { const p = localStorage.getItem(ROUTE_PREFIX_KEY); return ROUTE_PREFIXES.includes(p) ? p : "/dexx/"; } catch (_) { return "/dexx/"; } })();
 function dexxCodecEncode(value) {
   // Scramjet serializes codec callbacks into its worker. Keep this function

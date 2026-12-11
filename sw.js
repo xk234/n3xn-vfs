@@ -203,7 +203,7 @@ function isDexxProxyPath(url) {
   if (!directPrefix) return false;
   const payload = pathname.slice(directPrefix.length);
   // Only claim recognizable encoded target URLs; static Dexx files live under /dexx/.
-  return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~n[012]/i.test(payload) ||
+  return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~[nu]n?[012]/i.test(payload) ||
     /^~\.b\(/i.test(payload) || /^~\.h/i.test(payload) ||
     /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a)(?:\/\/|%2f%2f)/i.test(payload) ||
     /^[a-z0-9.-]+(?::\d+)?(?:%2f|\/|%3f|%23|$)/i.test(payload);
@@ -222,6 +222,7 @@ function dexxRouteEvent(event, worker, policy = {}) {
   const normalizedPayload = unwrapDexxRoutePayload(payload);
   const normalizedTarget = normalizeDexxTarget(normalizedPayload);
   const headerOverrides = new Headers(request.headers);
+  let headersChanged = false;
   for (const line of String(policy.customHeaders || "").split(/[\n]/)) {
     const split = line.indexOf("|");
     if (split < 0) continue;
@@ -234,7 +235,7 @@ function dexxRouteEvent(event, worker, policy = {}) {
     if (matches) {
       const name = header.slice(0, colon).trim(), value = header.slice(colon + 1).trim();
       if (name && !/^(?:host|content-length|cookie|origin|referer)$/i.test(name)) {
-        try { headerOverrides.set(name, value); } catch (_) {}
+        try { headerOverrides.set(name, value); headersChanged = true; } catch (_) {}
       }
     }
   }
@@ -245,7 +246,7 @@ function dexxRouteEvent(event, worker, policy = {}) {
   // /scramjet/ in the source path for old bookmarks, but never generate it.
   const activePrefix = DEXX_PREFIX;
   url.pathname = activePrefix + (normalizeDexxTarget(normalizedPayload) || normalizedPayload);
-  if (url.href === request.url) return event;
+  if (url.href === request.url && !headersChanged) return event;
   const wrapRequest = original => new Proxy(original, {
     get(target, property) {
       if (property === "url") return url.href;
@@ -1460,7 +1461,7 @@ function unwrapDexxRoutePayload(payload) {
     } catch (_) {}
 
     try {
-      decoded = /^~n0/i.test(current)
+      decoded = /^(?:~n0|~u0)/i.test(current)
         ? decodeURIComponent(current.slice(3))
         : /^(?:_n3|~n1|~n2\.|~\.b\(|~\.h)/i.test(current)
           ? unshuffleRoutePayload(current)

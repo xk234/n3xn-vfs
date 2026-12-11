@@ -100,7 +100,7 @@
             currentTargetUrl = decoded;
             document.documentElement.dataset.n3xnTargetUrl = decoded;
             syncShellTab(decoded, title);
-            try { window.parent.postMessage({type:"n3xn-proxy-page-chrome",title,iconUrl:icon.href,url:decoded},"*"); } catch (_) {}
+            try { window.parent.postMessage({type:"n3xn-proxy-page-chrome",title,url:decoded},"*"); } catch (_) {}
           }
         });
       } catch (_) {}

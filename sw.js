@@ -244,7 +244,7 @@ function dexxRouteEvent(event, worker, policy = {}) {
   if (!/^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(normalizedTarget)) return event;
   const headerOverrides = new Headers(request.headers);
   let headersChanged = false;
-  const windowPrefs = DEXX_WINDOW_SETTINGS.get(event.clientId || "");
+  const windowPrefs = DEXX_WINDOW_SETTINGS.get(event.clientId || "") || DEXX_WINDOW_SETTINGS.get(event.resultingClientId || "");
   if (!headerOverrides.has("Accept-Language")) {
     // English is the safe first-request default too, before a newly created
     // iframe has had a chance to register its own per-window preferences.
@@ -257,6 +257,12 @@ function dexxRouteEvent(event, worker, policy = {}) {
       ? "en-US,en;q=0.9," + regionalLanguage + ";q=0.8," + lang + ";q=0.7"
       : regionalLanguage + "," + baseLanguage + ";q=0.9" + (regionalLanguage.toLowerCase() === lang.toLowerCase() ? "" : "," + lang + ";q=0.8");
     try { headerOverrides.set("Accept-Language", languageHeader); headersChanged = true; } catch (_) {}
+  }
+  // User-Agent is attempted at the proxy request boundary. Chromium may
+  // still enforce its native UA on some transports; page-side navigator
+  // overrides are applied independently by the Dexx window controller.
+  if (windowPrefs?.userAgent && typeof windowPrefs.userAgent === "string" && windowPrefs.userAgent.length <= 512) {
+    try { headerOverrides.set("User-Agent", windowPrefs.userAgent); headersChanged = true; } catch (_) {}
   }
   for (const line of String(policy.customHeaders || "").split(/[\n]/)) {
     const split = line.indexOf("|");
@@ -2740,8 +2746,11 @@ self.addEventListener("message", event => {
   const language = String(data.language || "en-US").slice(0,32);
   const region = String(data.region || "US").slice(0,8);
   if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i.test(language)) return;
+  const deviceProfile = String(data.deviceProfile || "auto").slice(0,24);
+  const userAgent = typeof data.userAgent === "string" && data.userAgent.length <= 512 ? data.userAgent : "";
   DEXX_WINDOW_SETTINGS.set(event.source.id, {
-    language, region, englishFirst: data.englishFirst !== false, updatedAt: Date.now()
+    language, region, englishFirst: data.englishFirst !== false,
+    deviceProfile, userAgent, updatedAt: Date.now()
   });
   if (DEXX_WINDOW_SETTINGS.size > 250) {
     const cutoff = Date.now() - 30 * 60 * 1000;

@@ -206,8 +206,15 @@ function initNetworkInspector() {
       setStatus("network-log-status", "Paused · " + networkRecords.length + " records retained.");
     }
   });
+  navigator.serviceWorker?.addEventListener("controllerchange", () => {
+    if (enabled.checked) navigator.serviceWorker.controller?.postMessage({type:"N3XN_SW_NETWORK_LOG_SUBSCRIBE"});
+  });
   navigator.serviceWorker?.addEventListener("message", event => {
     const data = event.data || {};
+    if (data.type === "N3XN_SW_NETWORK_LOG_STATUS") {
+      setStatus("network-log-status", "Listening · service worker confirmed subscription.");
+      return;
+    }
     if (data.type !== "N3XN_SW_NETWORK_LOG") return;
     networkRecords.push(data);
     if (networkRecords.length > 500) networkRecords.splice(0, networkRecords.length - 500);

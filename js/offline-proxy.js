@@ -86,6 +86,9 @@ function dexxCodecEncode(value) {
       if (["0","false","off","disabled"].includes(String(legacy || "").toLowerCase())) mode = "percent";
     }
   } catch (_) {}
+  // The codec is serialized into Scramjet's worker, so validate its
+  // persisted mode locally rather than relying on module-scope constants.
+  if (!["shuffle","percent","scramjet","base64","base64url","hex","uri"].includes(mode)) mode = "percent";
   const bytesToB64Url = bytes => {
     let binary = "";
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -94,7 +97,6 @@ function dexxCodecEncode(value) {
   switch (mode) {
     case "percent": return "~n0" + encodeURIComponent(target);
     case "scramjet": return encodeURIComponent(target);
-    case "host": return encodeURIComponent(target.replace(/^https?:\/\//i, ""));
     case "base64": {
       const encoded = bytesToB64Url(new TextEncoder().encode(target));
       return "~.b(" + encoded + "=".repeat((4 - encoded.length % 4) % 4) + ")";

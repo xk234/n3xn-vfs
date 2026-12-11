@@ -43,7 +43,7 @@
       localUrl: false,
       shellManaged: true
     };
-    windowControls = initWindowControls({ getActiveTab: () => shellTab, onChange: () => {} });
+    windowControls = initWindowControls({ getActiveTab: () => shellTab, onChange: () => {}, actions: { toggleSettings: () => settingsButton?.click(), toggleF5: () => windowControls?.setSetting("extraInfo", !windowControls.getSettings(shellTab).extraInfo, "window"), reload: () => { try { page.contentWindow.location.reload(); } catch (_) {} } } });
     shellTab.windowSettings = windowControls.forUrl(shellTab.url);
     windowControls.apply(shellTab);
     settingsButton?.setAttribute("aria-label", "Open Site Settings");

@@ -1,7 +1,7 @@
 const DEFAULTS = {
   language: "en-US", region: "US", englishFirst: true, webrtc: "block",
   cloak: true, brightness: 100, contrast: 100, saturation: 100, zoom: 100,
-  graphics: "auto", dock: "bottom", extraInfo: false, fps: false
+  graphics: "auto", dock: "bottom", buttonDock: "bottom-right", extraInfo: false, fps: false
 };
 const $ = id => document.getElementById(id);
 const SITE_PREFS_KEY = "n3xn_dexx_site_window_settings_v1";
@@ -49,6 +49,12 @@ function el(tag, attrs = {}, text = "") {
 function addField(host, labelText, control) {
   const label = el("label", { className:"site-field" });
   label.append(el("span", {}, labelText), control); host.append(label); return control;
+}
+function renderFloatingButton(tab) {
+  const button=$("dexx-floating-button"); if(!button)return;
+  const dock=readSettings(tab).buttonDock || "bottom-right";
+  button.hidden=dock==="hidden";
+  button.className="dexx-floating-button dock-"+dock;
 }
 function applyToTab(tab) {
   if (!tab?.frame?.frame) return;
@@ -103,6 +109,7 @@ function applyToTab(tab) {
       } catch (_) {}
     }
   } catch (_) { /* A non-readable frame still receives frame-level visual/permission settings. */ }
+  renderFloatingButton(tab);
   renderHud(tab);
 }
 function safeDisplayUrl(value) {
@@ -157,6 +164,7 @@ function renderControls() {
   });
   $("site-settings-title").textContent = tab?.url ? "Site Settings · "+new URL(tab.url).hostname : "Window Settings";
   const cloak=$("site-cloak-toggle"); if(cloak) cloak.textContent=prefs.cloak?"Cloak tab: ON":"Cloak tab: OFF";
+  renderFloatingButton(tab);
   renderHud(tab);
 }
 function buildControls() {
@@ -186,7 +194,8 @@ function buildControls() {
   addRange("saturation","Window color",0,200);
   addRange("zoom","Page zoom",75,125);
   addSelect("graphics","Graphics profile",[["auto","Automatic"],["performance","Performance"],["quality","Quality"],["pixelated","Low-power / pixelated"]]);
-  addSelect("dock","Dexx info / FPS display position",[["bottom","Bottom"],["left","Left side"],["right","Right side"],["top","Top"],["hidden","Hidden"]]);
+  addSelect("dock","Info / FPS display position",[["bottom","Bottom"],["left","Left side"],["right","Right side"],["top","Top"],["hidden","Hidden"]]);
+  addSelect("buttonDock","Dexx quick button position",[["bottom-right","Bottom right"],["bottom-left","Bottom left"],["left","Left side"],["right","Right side"],["top-right","Top right"],["top-left","Top left"],["hidden","Hidden"]]);
   addCheck("extraInfo","Display extra page and connection information (F5-style)");
   addCheck("fps","Show FPS counter");
   const actions=el("div",{className:"site-settings-actions"});
@@ -202,6 +211,7 @@ function buildControls() {
     saveSettings(tab,prefs); applyToTab(tab);
     const out=host.querySelector('[data-output="'+control.dataset.setting+'"]'); if(out)out.textContent=control.value+"%";
     if(control.dataset.setting==="dock") renderHud(tab);
+    if(control.dataset.setting==="buttonDock") renderFloatingButton(tab);
   });
   host.addEventListener("change",event=>{
     const control=event.target.closest("[data-setting]"); if(!control)return;
@@ -218,7 +228,7 @@ function buildControls() {
   apply.addEventListener("click",()=>{
     const tab=getActiveTab();if(!tab)return;applyToTab(tab);onChange(tab);
     if(tab.url && !tab.localUrl) { try { tab.frame.frame.contentWindow.location.reload(); } catch (_) {} }
-    $("site-settings-menu").hidden=true;
+    $("site-settings-menu").hidden=true; $("site-settings-menu").classList.remove("floating-open"); $("site-settings-toggle")?.setAttribute("aria-expanded","false");
   });
 }
 export function initWindowControls(options={}) {
@@ -242,12 +252,14 @@ export function initWindowControls(options={}) {
       setTimeout(()=>globalSave.textContent="Save language defaults",1400);
     });
   }
-  const toggle=$("site-settings-toggle"), menu=$("site-settings-menu");
-  toggle?.addEventListener("click",()=>{menu.hidden=!menu.hidden;toggle.setAttribute("aria-expanded",String(!menu.hidden));if(!menu.hidden)renderControls();});
+  const toggle=$("site-settings-toggle"), menu=$("site-settings-menu"), floating=$("dexx-floating-button");
+  const showMenu=(fromFloat)=>{menu.hidden=!menu.hidden;toggle?.setAttribute("aria-expanded",String(!menu.hidden));menu.classList.toggle("floating-open",!!fromFloat&&!menu.hidden);if(!menu.hidden)renderControls();};
+  toggle?.addEventListener("click",()=>showMenu(false));
+  floating?.addEventListener("click",()=>showMenu(true));
   document.addEventListener("pointerdown",event=>{
-    if(menu&&!menu.hidden&&!menu.contains(event.target)&&event.target!==toggle){menu.hidden=true;toggle?.setAttribute("aria-expanded","false");}
+    if(menu&&!menu.hidden&&!menu.contains(event.target)&&event.target!==toggle&&event.target!==floating){menu.hidden=true;menu.classList.remove("floating-open");toggle?.setAttribute("aria-expanded","false");}
   });
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&menu){menu.hidden=true;toggle?.setAttribute("aria-expanded","false");}});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&menu){menu.hidden=true;menu.classList.remove("floating-open");toggle?.setAttribute("aria-expanded","false");}});
   requestAnimationFrame(updateFps);
   return { apply:applyToTab, refresh:renderControls, defaults:DEFAULTS, forUrl:settingsForUrl };
 }

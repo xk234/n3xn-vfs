@@ -52,33 +52,43 @@ routeShuffleEnabled = routeMode === "shuffle";
 globalThis["dexx.25"] = routeShuffleEnabled;
 let PREFIX = (() => { try { const p = localStorage.getItem(ROUTE_PREFIX_KEY); return ROUTE_PREFIXES.includes(p) ? p : "/dexx/"; } catch (_) { return "/dexx/"; } })();
 function dexxCodecEncode(value) {
+  // Scramjet serializes codec callbacks into its worker. Keep this function
+  // self-contained: module-scope bindings such as routeMode do not travel with it.
   if (!value) return value;
   const target = String(value);
-  switch (routeMode) {
-    case "percent":
-      return "~n0" + encodeURIComponent(target);
-    case "scramjet":
-      return encodeURIComponent(target);
-    case "host": {
-      const noScheme = target.replace(/^https?:\/\//i, "");
-      return encodeURIComponent(noScheme);
+  let mode = "shuffle";
+  try {
+    const saved = globalThis.localStorage?.getItem("n3xn_dexx_route_mode");
+    if (saved) mode = saved;
+    else {
+      const legacy = globalThis.localStorage?.getItem("n3xn_dexx_url_shuffle") ??
+        globalThis.localStorage?.getItem("n3xn_scramjet_url_shuffle");
+      if (["0","false","off","disabled"].includes(String(legacy || "").toLowerCase())) mode = "percent";
     }
+  } catch (_) {}
+  const bytesToB64Url = bytes => {
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  };
+  switch (mode) {
+    case "percent": return "~n0" + encodeURIComponent(target);
+    case "scramjet": return encodeURIComponent(target);
+    case "host": return encodeURIComponent(target.replace(/^https?:\\/\\//i, ""));
     case "base64": {
-      const bytes = new TextEncoder().encode(target);
-      const encoded = routeBytesToB64Url(bytes);
+      const encoded = bytesToB64Url(new TextEncoder().encode(target));
       return "~.b(" + encoded + "=".repeat((4 - encoded.length % 4) % 4) + ")";
     }
     case "base64url":
-      return "~.b(" + routeBytesToB64Url(new TextEncoder().encode(target)) + ")";
+      return "~.b(" + bytesToB64Url(new TextEncoder().encode(target)) + ")";
     case "hex":
       return "~.h" + Array.from(new TextEncoder().encode(target), byte => byte.toString(16).padStart(2, "0")).join("");
-    case "uri":
-      return "~u0" + encodeURIComponent(target);
-        case "shuffle":
+    case "uri": return "~u0" + encodeURIComponent(target);
+    case "shuffle":
     default: {
       const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
       const bytes = new Uint32Array(1);
-      if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+      if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
       else bytes[0] = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
       const nonce = (bytes[0] || 0x6d2b79f5) >>> 0;
       let state = (nonce ^ 0x9e3779b9) >>> 0;
@@ -99,13 +109,20 @@ function dexxCodecEncode(value) {
   }
 }
 function dexxCodecDecode(value) {
+  // Keep the decoder self-contained for the same Scramjet worker serialization.
   if (!value) return value;
   const raw = String(value);
   try {
     if (/^(?:~n0|~u0)/i.test(raw)) return decodeURIComponent(raw.slice(3));
-    const b64 = /^~\.b\(([A-Za-z0-9_=-]+)\)$/i.exec(raw);
-    if (b64) return routeB64UrlToText(b64[1]);
-    const hex = /^~\.h([0-9a-f]+)$/i.exec(raw);
+    const b64 = /^~\\.b\\(([A-Za-z0-9_=-]+)\\)$/i.exec(raw);
+    if (b64) {
+      let encoded = b64[1].replace(/-/g, "+").replace(/_/g, "/");
+      encoded += "=".repeat((4 - encoded.length % 4) % 4);
+      const binary = atob(encoded), bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    }
+    const hex = /^~\\.h([0-9a-f]+)$/i.exec(raw);
     if (hex && hex[1].length % 2 === 0) {
       const bytes = new Uint8Array(hex[1].length / 2);
       for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex[1].slice(i * 2, i * 2 + 2), 16);

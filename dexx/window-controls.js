@@ -108,6 +108,10 @@ function renderFloatingButton(tab) {
 function applyToTab(tab) {
   if (!tab?.frame?.frame) return;
   const frame = tab.frame.frame, prefs = readSettings(tab);
+  // The browser's outer tab iframe hosts a separate proxy-shell controller.
+  // Relay the current window profile so its nested destination iframe receives
+  // the same device, title, favicon, language, and privacy settings immediately.
+  try { frame.contentWindow?.postMessage({type:"N3XN_DEXX_WINDOW_PREFS",settings:prefs},location.origin); } catch (_) {}
   frame.style.filter = "brightness("+prefs.brightness+"%) contrast("+prefs.contrast+"%) saturate("+prefs.saturation+"%)";
   frame.style.imageRendering = prefs.graphics === "pixelated" ? "pixelated" : "auto";
   frame.style.willChange = prefs.graphics === "performance" ? "transform" : "auto";

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dexx Pop-out</title>
 <link id="n3xn-proxy-icon" rel="icon" href="/icons/icon-192.png">
-<link rel="stylesheet" href="/dexx/popout.css?v=dexx-popout-2">
+<link rel="stylesheet" href="/dexx/popout.css?v=dexx-popout-3">
 </head>
 <body>
 <button id="n3xn-proxy-home" type="button" aria-label="Return to Dexx home" title="Home · Return to /dexx/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-7h6v7"/></svg><span>Home</span></button>
@@ -13,30 +13,54 @@
 <button id="dexx-floating-button" class="dexx-floating-button dock-bottom-right" type="button" aria-label="Open Site Settings" title="Site Settings · This page only">D</button>
 <section id="site-settings-menu" class="site-settings-menu" aria-label="Settings for this page" hidden><div class="site-settings-head"><strong id="site-settings-title">Site Settings</strong><span>THIS WINDOW ONLY</span></div></section>
 <div id="dexx-window-hud" class="dexx-window-hud" hidden></div>
-<iframe id="n3xn-proxy-page" title="Proxied page" src="about:blank" referrerpolicy="no-referrer" loading="eager" allow="fullscreen; autoplay; clipboard-read; clipboard-write; gamepad" allowfullscreen></iframe>
+<iframe id="n3xn-cloak-layer" title="Dexx cloaked content layer" src="about:blank" referrerpolicy="no-referrer" loading="eager" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen; microphone; camera; display-capture" allowfullscreen></iframe>
 <script>
 (function () {
-  const value = new URLSearchParams(location.search).get("url") || "";
-  const page = document.getElementById("n3xn-proxy-page");
+  const encoded = new URLSearchParams(location.search).get("url") || "";
+  const layer = document.getElementById("n3xn-cloak-layer");
+  const decodeShuffle = (raw) => {
+    const match = /^_n3([0-9a-f]{8})_(.*)$/i.exec(String(raw));
+    if (!match) return decodeURIComponent(String(raw));
+    const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
+    const nonce = parseInt(match[1], 16) >>> 0;
+    let state = (nonce ^ 0x9e3779b9) >>> 0;
+    if (!state) state = 0x6d2b79f5;
+    const random = () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return state >>> 0; };
+    const dict = base.split("");
+    for (let i = dict.length - 1; i > 0; i--) { const j = random() % (i + 1); [dict[i], dict[j]] = [dict[j], dict[i]]; }
+    const input = match[2]; let out = "";
+    for (let i = 0; i < input.length; i++) {
+      const ch = input.charAt(i);
+      if (ch === "%" && i + 2 < input.length && /^[0-9a-f]{2}$/i.test(input.slice(i + 1, i + 3))) { out += input.slice(i, i + 3); i += 2; continue; }
+      const index = dict.indexOf(ch);
+      out += index < 0 ? ch : base.charAt(((index - i) % base.length + base.length) % base.length);
+    }
+    return decodeURIComponent(out);
+  };
   try {
-    const target = new URL(value);
+    const target = new URL(decodeShuffle(encoded));
     if (!["http:", "https:", "vfs:", "n3xn:", "file:"].includes(target.protocol)) throw new Error("Unsupported URL scheme");
+    const proxiedUrl = "/dexx/" + encodeURIComponent(target.href);
     document.documentElement.dataset.n3xnTargetUrl = target.href;
     document.title = "Dexx · " + target.hostname;
-    page.title = target.href;
-    page.src = "/dexx/" + encodeURIComponent(target.href);
+    const sandbox = "allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts";
+    const allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen; microphone; camera; display-capture";
+    const safeUrl = proxiedUrl.replace(/&/g,"&amp;").replace(/"/g,"&quot;");
+    const wrapper = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}</style></head><body><iframe id="n3xn-proxy-page" title="Proxied page" src="' + safeUrl + '" sandbox="' + sandbox + '" allow="' + allow + '" allowfullscreen referrerpolicy="no-referrer" loading="eager"></iframe></body></html>';
+    layer.setAttribute("sandbox", sandbox);
+    layer.srcdoc = wrapper;
   } catch (error) {
     document.title = "Dexx Pop-out · Invalid URL";
     document.documentElement.dataset.n3xnTargetUrl = "";
-    page.remove();
+    layer.remove();
     const message = document.createElement("p");
-    message.textContent = "This pop-out needs a valid page URL. Return to Dexx and try opening the page again.";
+    message.textContent = "This pop-out needs a valid shuffled page URL. Return to Dexx and try opening the page again.";
     Object.assign(message.style, { position:"fixed", inset:"50% 20px auto", transform:"translateY(-50%)", color:"#fff", textAlign:"center", font:"14px system-ui" });
     document.body.append(message);
     console.warn("[Dexx pop-out] Invalid destination:", error);
   }
 })();
 </script>
-<script src="/js/proxy-page-shell-controller.js?v=dexx-popout-controls-2"></script>
+<script src="/js/proxy-page-shell-controller.js?v=dexx-popout-controls-3"></script>
 </body>
 </html>

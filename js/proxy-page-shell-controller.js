@@ -37,7 +37,7 @@
       windowControls?.refresh();
     }
   };
-  import("/dexx/window-controls.js?v=dexx-popout-settings-1").then(({ initWindowControls }) => {
+  import("/dexx/window-controls.js?v=dexx-popout-settings-2").then(({ initWindowControls }) => {
     shellTab = {
       url: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
       title: document.title || "n3xn",

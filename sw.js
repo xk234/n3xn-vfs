@@ -53,6 +53,8 @@ const DEXX_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href
 const DEXX_WASM_REMOTE = "https://cdn.jsdelivr.net/gh/xk234/n3xn-vfs@beta/scramjet.wasm.wasm";
 const DEXX_DB_STORES = ["config", "cookies", "redirectTrackers", "referrerPolicies", "publicSuffixList"];
 let dexxActiveWisp = null;
+// Per-document preferences are keyed by the actual service-worker client ID.
+const DEXX_WINDOW_SETTINGS = new Map();
 let dexxWorker = null;
 let dexxWorkerReady = Promise.resolve(null);
 let dexxWorkerError = null;
@@ -242,6 +244,15 @@ function dexxRouteEvent(event, worker, policy = {}) {
   if (!/^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(normalizedTarget)) return event;
   const headerOverrides = new Headers(request.headers);
   let headersChanged = false;
+  const windowPrefs = DEXX_WINDOW_SETTINGS.get(event.clientId || "");
+  if (windowPrefs && !headerOverrides.has("Accept-Language")) {
+    const lang = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i.test(windowPrefs.language || "") ? windowPrefs.language : "en-US";
+    const englishFirst = windowPrefs.englishFirst !== false;
+    const languageHeader = englishFirst && !/^en(?:-|$)/i.test(lang)
+      ? "en-US,en;q=0.9," + lang + ";q=0.7"
+      : lang + "," + lang.split("-")[0] + ";q=0.9";
+    try { headerOverrides.set("Accept-Language", languageHeader); headersChanged = true; } catch (_) {}
+  }
   for (const line of String(policy.customHeaders || "").split(/[\n]/)) {
     const split = line.indexOf("|");
     if (split < 0) continue;
@@ -2710,6 +2721,23 @@ self.addEventListener("message", (event) => {
         });
       })()
     );
+  }
+});
+
+// Receive language preferences from each proxied document. FetchEvent.clientId
+// identifies the tab that initiated a request, so one window cannot change another.
+self.addEventListener("message", event => {
+  const data = event.data || {};
+  if (data.type !== "N3XN_DEXX_WINDOW_SETTINGS" || !event.source?.id) return;
+  const language = String(data.language || "en-US").slice(0,32);
+  const region = String(data.region || "US").slice(0,8);
+  if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i.test(language)) return;
+  DEXX_WINDOW_SETTINGS.set(event.source.id, {
+    language, region, englishFirst: data.englishFirst !== false, updatedAt: Date.now()
+  });
+  if (DEXX_WINDOW_SETTINGS.size > 250) {
+    const cutoff = Date.now() - 30 * 60 * 1000;
+    for (const [clientId, prefs] of DEXX_WINDOW_SETTINGS) if (prefs.updatedAt < cutoff) DEXX_WINDOW_SETTINGS.delete(clientId);
   }
 });
 

@@ -297,6 +297,10 @@ function initPopoutSettings() {
 async function initTargetPolicies() {
   try {
     const saved = await readSettingsValue("policies",{});
+    $("inner-frame-sandbox-enabled").checked = !!saved.innerSandboxEnabled;
+    $("inner-frame-sandbox").value = saved.innerSandbox || "allow-scripts allow-same-origin allow-forms";
+    $("inner-frame-allow").value = saved.innerAllow || "fullscreen; autoplay";
+    $("inner-frame-fullscreen").checked = saved.innerAllowFullscreen !== false;
     $("disable-js-patterns").value = String(saved.disableJsPatterns || "");
     $("proxy-custom-headers").value = String(saved.customHeaders || "");
     $("vfs-route-rules").value = String(saved.vfsRouteRules || "");
@@ -305,7 +309,9 @@ async function initTargetPolicies() {
   $("target-policy-save").addEventListener("click",async()=>{
     try {
       const saved = await readSettingsValue("policies",{});
-      const value = {...saved,disableJsPatterns:$("disable-js-patterns").value,customHeaders:$("proxy-custom-headers").value,vfsRouteRules:$("vfs-route-rules").value};
+      const value = {...saved,innerSandboxEnabled:$("inner-frame-sandbox-enabled").checked,innerSandbox:$("inner-frame-sandbox").value.trim(),
+        innerAllow:$("inner-frame-allow").value.trim(),innerAllowFullscreen:$("inner-frame-fullscreen").checked,
+        disableJsPatterns:$("disable-js-patterns").value,customHeaders:$("proxy-custom-headers").value,vfsRouteRules:$("vfs-route-rules").value};
       await writeSettingsValue("policies",value);
       navigator.serviceWorker?.controller?.postMessage({type:"N3XN_DEXX_POLICY_UPDATED"});
       setStatus("target-policy-status","Saved. Matching documents will have page scripts removed; matching proxied requests will receive these headers.");

@@ -6,6 +6,13 @@
       "url": "/dexx/",
       "icon": "🌐",
       "shelf": true
+    },
+    {
+      "id": "app-n3xn-music-player",
+      "name": "n3xn Music Player",
+      "url": "/music/",
+      "icon": "🎵",
+      "shelf": true
     }
   ]
 }

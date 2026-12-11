@@ -65,7 +65,8 @@ function dexxCodecEncode(value) {
     }
     case "base64": {
       const bytes = new TextEncoder().encode(target);
-      return "~.b(" + routeBytesToB64Url(bytes) + ")";
+      const encoded = routeBytesToB64Url(bytes);
+      return "~.b(" + encoded + "=".repeat((4 - encoded.length % 4) % 4) + ")";
     }
     case "base64url":
       return "~.b(" + routeBytesToB64Url(new TextEncoder().encode(target)) + ")";
@@ -73,9 +74,7 @@ function dexxCodecEncode(value) {
       return "~.h" + Array.from(new TextEncoder().encode(target), byte => byte.toString(16).padStart(2, "0")).join("");
     case "uri":
       return "~u0" + encodeURIComponent(target);
-    case "raw":
-      return target;
-    case "shuffle":
+        case "shuffle":
     default: {
       const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
       const bytes = new Uint32Array(1);
@@ -104,7 +103,7 @@ function dexxCodecDecode(value) {
   const raw = String(value);
   try {
     if (/^(?:~n0|~u0)/i.test(raw)) return decodeURIComponent(raw.slice(3));
-    const b64 = /^~\.b\(([A-Za-z0-9_-]+)\)$/i.exec(raw);
+    const b64 = /^~\.b\(([A-Za-z0-9_=-]+)\)$/i.exec(raw);
     if (b64) return routeB64UrlToText(b64[1]);
     const hex = /^~\.h([0-9a-f]+)$/i.exec(raw);
     if (hex && hex[1].length % 2 === 0) {
@@ -144,7 +143,7 @@ export function setRoutePrefix(prefix) {
 }
 export function getRouteMode() { return routeMode; }
 export function setRouteMode(mode) {
-  const allowed = ["shuffle","percent","scramjet","host","base64","base64url","hex","uri","raw"];
+  const allowed = ["shuffle","percent","scramjet","host","base64","base64url","hex","uri"];
   if (!allowed.includes(mode)) throw new TypeError("Unsupported route encoding mode: " + mode);
   routeMode = mode;
   routeShuffleEnabled = mode === "shuffle";

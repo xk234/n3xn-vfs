@@ -29,67 +29,132 @@ let routeShuffleEnabled = (() => {
 })();
 
 
+function routeBytesToB64Url(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function routeB64UrlToText(value) {
+  let b64 = String(value).replace(/-/g, "+").replace(/_/g, "/");
+  b64 += "=".repeat((4 - b64.length % 4) % 4);
+  const binary = atob(b64), bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+const ROUTE_MODE_KEY = "n3xn_dexx_route_mode";
+const ROUTE_PREFIX_KEY = "n3xn_dexx_route_prefix";
+const ROUTE_PREFIXES = ["/dexx/", "/Dexx/", "/scramjet/", "/Scramjet/"];
+let routeMode = (() => { try { return localStorage.getItem(ROUTE_MODE_KEY) || "shuffle"; } catch (_) { return "shuffle"; } })();
+let PREFIX = (() => { try { const p = localStorage.getItem(ROUTE_PREFIX_KEY); return ROUTE_PREFIXES.includes(p) ? p : "/dexx/"; } catch (_) { return "/dexx/"; } })();
 function dexxCodecEncode(value) {
   if (!value) return value;
-  if (globalThis["dexx.25"] === false) return "~n0" + encodeURIComponent(String(value));
-  const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
-  const bytes = new Uint32Array(1);
-  if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(bytes);
-  else bytes[0] = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-  const nonce = (bytes[0] || 0x6d2b79f5) >>> 0;
-  let state = (nonce ^ 0x9e3779b9) >>> 0;
-  if (!state) state = 0x6d2b79f5;
-  const random = () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return state >>> 0; };
-  const dict = base.split("");
-  for (let i = dict.length - 1; i > 0; i--) { const j = random() % (i + 1); [dict[i], dict[j]] = [dict[j], dict[i]]; }
-  const input = encodeURIComponent(String(value));
-  let out = "";
-  for (let i = 0; i < input.length; i++) {
-    const ch = input.charAt(i);
-    if (ch === "%" && i + 2 < input.length && /^[0-9a-f]{2}$/i.test(input.slice(i + 1, i + 3))) { out += input.slice(i, i + 3); i += 2; continue; }
-    const idx = base.indexOf(ch);
-    out += idx < 0 ? ch : dict[(idx + i) % base.length];
+  const target = String(value);
+  switch (routeMode) {
+    case "scramjet":
+    case "percent":
+      return encodeURIComponent(target);
+    case "host": {
+      const noScheme = target.replace(/^https?:\/\//i, "");
+      return encodeURIComponent(noScheme);
+    }
+    case "base64": {
+      const bytes = new TextEncoder().encode(target);
+      return "~.b(" + routeBytesToB64Url(bytes) + ")";
+    }
+    case "base64url":
+      return "~.b(" + routeBytesToB64Url(new TextEncoder().encode(target)) + ")";
+    case "hex":
+      return "~.h" + Array.from(new TextEncoder().encode(target), byte => byte.toString(16).padStart(2, "0")).join("");
+    case "uri":
+      return "~n0" + encodeURIComponent(target);
+    case "raw":
+      return target;
+    case "shuffle":
+    default: {
+      const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
+      const bytes = new Uint32Array(1);
+      if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+      else bytes[0] = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+      const nonce = (bytes[0] || 0x6d2b79f5) >>> 0;
+      let state = (nonce ^ 0x9e3779b9) >>> 0;
+      if (!state) state = 0x6d2b79f5;
+      const random = () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return state >>> 0; };
+      const dict = base.split("");
+      for (let i = dict.length - 1; i > 0; i--) { const j = random() % (i + 1); [dict[i], dict[j]] = [dict[j], dict[i]]; }
+      const input = encodeURIComponent(target);
+      let out = "";
+      for (let i = 0; i < input.length; i++) {
+        const ch = input.charAt(i);
+        if (ch === "%" && i + 2 < input.length && /^[0-9a-f]{2}$/i.test(input.slice(i + 1, i + 3))) { out += input.slice(i, i + 3); i += 2; continue; }
+        const idx = base.indexOf(ch);
+        out += idx < 0 ? ch : dict[(idx + i) % base.length];
+      }
+      return "_n3" + nonce.toString(16).padStart(8, "0") + "_" + out;
+    }
   }
-  return "_n3" + nonce.toString(16).padStart(8, "0") + "_" + out;
 }
 function dexxCodecDecode(value) {
   if (!value) return value;
   const raw = String(value);
-  if (/^~n0/i.test(raw)) {
-    try { return decodeURIComponent(raw.slice(3)); } catch (_) { return raw.slice(3); }
-  }
-  const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
-  const m = /^_n3([0-9a-f]{8})_/i.exec(raw);
-  if (!m) { try { return decodeURIComponent(raw); } catch (_) { return raw; } }
-  const nonce = parseInt(m[1], 16) >>> 0;
-  let state = (nonce ^ 0x9e3779b9) >>> 0;
-  if (!state) state = 0x6d2b79f5;
-  const random = () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return state >>> 0; };
-  const dict = base.split("");
-  for (let i = dict.length - 1; i > 0; i--) { const j = random() % (i + 1); [dict[i], dict[j]] = [dict[j], dict[i]]; }
-  const input = raw.slice(m[0].length);
-  let out = "";
-  for (let i = 0; i < input.length; i++) {
-    const ch = input.charAt(i);
-    if (ch === "%" && i + 2 < input.length && /^[0-9a-f]{2}$/i.test(input.slice(i + 1, i + 3))) { out += input.slice(i, i + 3); i += 2; continue; }
-    const idx = dict.indexOf(ch);
-    if (idx < 0) { out += ch; continue; }
-    out += base.charAt(((idx - i) % base.length + base.length) % base.length);
-  }
-  try { return decodeURIComponent(out); } catch (_) { return out; }
+  try {
+    if (/^~n0/i.test(raw)) return decodeURIComponent(raw.slice(3));
+    const b64 = /^~\.b\(([A-Za-z0-9_-]+)\)$/i.exec(raw);
+    if (b64) return routeB64UrlToText(b64[1]);
+    const hex = /^~\.h([0-9a-f]+)$/i.exec(raw);
+    if (hex && hex[1].length % 2 === 0) {
+      const bytes = new Uint8Array(hex[1].length / 2);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex[1].slice(i * 2, i * 2 + 2), 16);
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    }
+    const m = /^_n3([0-9a-f]{8})_/i.exec(raw);
+    if (m) {
+      const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
+      const nonce = parseInt(m[1], 16) >>> 0;
+      let state = (nonce ^ 0x9e3779b9) >>> 0;
+      if (!state) state = 0x6d2b79f5;
+      const random = () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return state >>> 0; };
+      const dict = base.split("");
+      for (let i = dict.length - 1; i > 0; i--) { const j = random() % (i + 1); [dict[i], dict[j]] = [dict[j], dict[i]]; }
+      const input = raw.slice(m[0].length);
+      let out = "";
+      for (let i = 0; i < input.length; i++) {
+        const ch = input.charAt(i);
+        if (ch === "%" && i + 2 < input.length && /^[0-9a-f]{2}$/i.test(input.slice(i + 1, i + 3))) { out += input.slice(i, i + 3); i += 2; continue; }
+        const idx = dict.indexOf(ch);
+        out += idx < 0 ? ch : base.charAt(((idx - i) % base.length + base.length) % base.length);
+      }
+      return decodeURIComponent(out);
+    }
+    return decodeURIComponent(raw);
+  } catch (_) { return raw; }
 }
-
 export function getRoutePrefix() { return PREFIX; }
 export function setRoutePrefix(prefix) {
   const value = String(prefix || "");
-  if (value !== UI_PREFIX) throw new TypeError("Dexx browser routes are fixed to /dexx/; /scramjet/ is proxy-only.");
-  PREFIX = UI_PREFIX;
+  if (!ROUTE_PREFIXES.includes(value)) throw new TypeError("Unsupported Dexx/Scramjet route prefix.");
+  PREFIX = value;
+  try { localStorage.setItem(ROUTE_PREFIX_KEY, value); } catch (_) {}
   return PREFIX;
+}
+export function getRouteMode() { return routeMode; }
+export function setRouteMode(mode) {
+  const allowed = ["shuffle","percent","scramjet","host","base64","base64url","hex","uri","raw"];
+  if (!allowed.includes(mode)) throw new TypeError("Unsupported route encoding mode: " + mode);
+  routeMode = mode;
+  routeShuffleEnabled = mode === "shuffle";
+  globalThis["dexx.25"] = routeShuffleEnabled;
+  try {
+    localStorage.setItem(ROUTE_MODE_KEY, mode);
+    localStorage.setItem(URL_SHUFFLE_STORAGE_KEY, routeShuffleEnabled ? "1" : "0");
+  } catch (_) {}
+  return routeMode;
 }
 
 export function isUrlShuffleEnabled() { return routeShuffleEnabled; }
 export function setUrlShuffleEnabled(enabled) {
   routeShuffleEnabled = !!enabled;
+  routeMode = routeShuffleEnabled ? "shuffle" : "percent";
+  try { localStorage.setItem(ROUTE_MODE_KEY, routeMode); } catch (_) {}
   globalThis["dexx.25"] = routeShuffleEnabled;
   const message = { type: "N3XN_URL_SHUFFLE", enabled: routeShuffleEnabled };
   try {

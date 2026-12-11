@@ -46,6 +46,7 @@ function vfsUrl(value) {
   if (parts.some((part) => part === "." || part === "..")) throw new Error("VFS paths cannot traverse outside the virtual root.");
   return location.origin + "/__n3xn__/vfs/" + parts.map(encodeURIComponent).join("/") + parsed.search + parsed.hash;
 }
+function safeStoredFavicon(value) { const icon=String(value||"").slice(0,1200); return /google\\.com\\/s2\\/favicons/i.test(icon) ? "" : icon; }
 function safeStoredUrl(value) {
   const url = String(value || "");
   return !url || /^(https?:|vfs:|n3xn:|file:)/i.test(url) ? url : "";
@@ -60,13 +61,13 @@ function readBrowserState() {
         id: Number(tab.id) || 0,
         url: safeStoredUrl(tab.url),
         title: String(tab.title || "").slice(0, 300),
-        favicon: String(tab.favicon || "").slice(0, 1200),
+        favicon: safeStoredFavicon(tab.favicon),
         history: Array.isArray(tab.history) ? tab.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [],
         historyIndex: Number.isInteger(tab.historyIndex) ? tab.historyIndex : -1,
         windowSettings: tab.windowSettings && typeof tab.windowSettings === "object" ? tab.windowSettings : null
       })).filter((tab) => tab.id > 0) : [],
       bookmarks: Array.isArray(value.bookmarks) ? value.bookmarks.slice(0, 200).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160) })) : [],
-      closedTabs: Array.isArray(value.closedTabs) ? value.closedTabs.slice(0, 10).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160), favicon: String(item.favicon || "").slice(0, 1200), history: Array.isArray(item.history) ? item.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [], historyIndex: Number(item.historyIndex) || -1 })) : []
+      closedTabs: Array.isArray(value.closedTabs) ? value.closedTabs.slice(0, 10).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160), favicon: safeStoredFavicon(item.favicon), history: Array.isArray(item.history) ? item.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [], historyIndex: Number(item.historyIndex) || -1 })) : []
     };
   } catch (_) { return null; }
 }
@@ -317,6 +318,19 @@ function syncTabMetadata(tab) {
     addVisit(tab.realUrl||tab.url,tab.title);renderTabs();persistState();
   }catch(error){/* Cross-origin DOM can be opaque; Scramjet urlchange remains authoritative. */}
 }
+
+window.addEventListener("message",event=>{
+  const data=event.data;
+  if(data?.type!=="n3xn-proxy-page-chrome"||!data.url)return;
+  const tab=tabs.find(item=>{try{return item.frame.frame.contentWindow===event.source;}catch(_){return false;}});
+  if(!tab)return;
+  let changed=false;
+  if(/^https?:\/\//i.test(data.url)&&data.url!==tab.realUrl){tab.realUrl=data.url;tab.url=data.url;changed=true;}
+  if(data.title&&data.title!==tab.title){tab.title=String(data.title).slice(0,300);changed=true;}
+  if(data.iconUrl&&/^(https?:|data:image\/|blob:)/i.test(data.iconUrl)&&data.iconUrl!==tab.favicon){tab.favicon=data.iconUrl;changed=true;}
+  if(changed){if(tab.historyIndex>=0&&tab.url)tab.history[tab.historyIndex]=tab.url;if(tab.id===activeId)updateControls();addVisit(tab.realUrl||tab.url,tab.title);renderTabs();persistState();}
+});
+
 function addVisit(url, title) {
   if (!url || !/^https?:\/\//i.test(url)) return;
   try {

@@ -42,6 +42,19 @@
   },
   "shortcuts": [
     {
+      "name": "Dexx Browser",
+      "short_name": "Dexx",
+      "description": "Open the experimental Dexx Browser",
+      "url": "./dexx/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Home",
       "short_name": "Home",
       "description": "Return to the n3xn home workspace",
@@ -85,6 +98,71 @@
       "short_name": "Settings",
       "description": "Manage n3xn settings and themes",
       "url": "./settings/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Minecraft",
+      "short_name": "Minecraft",
+      "description": "Open the n3xn Minecraft client",
+      "url": "./mc/index.html",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "GUST Browser",
+      "short_name": "GUST",
+      "description": "Launch the standalone GUST browser",
+      "url": "./GUST/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Connectors",
+      "short_name": "Connectors",
+      "description": "Open n3xn connected apps",
+      "url": "./connectors/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "HTML+ Studio",
+      "short_name": "HTML+",
+      "description": "Open the HTML+ website builder",
+      "url": "./html-visual/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Mobile VFS",
+      "short_name": "Mobile",
+      "description": "Open the touch-first mobile workspace",
+      "url": "./mobile.html",
       "icons": [
         {
           "src": "icons/icon-192.png",

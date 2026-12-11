@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080b12">
   <title>n3xn (Beta): Dexx Proxy</title>
   <base href="/dexx/">
-  <link rel="stylesheet" href="./app.css?v=dexx-browser-7">
+  <link rel="stylesheet" href="./app.css?v=dexx-browser-8">
   <script>globalThis.__N3XN_FORCE_PROXY_CLOAK = true;</script>
   <script src="../js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="/"></script>
   <script src="../js/eruda-controls.js" data-n3xn-eruda-controls="1"></script>
@@ -71,10 +71,37 @@
         <select id="wisp-select"></select>
         <input id="wisp-custom" type="url" placeholder="wss://your-wisp.example/" hidden>
         <div class="settings-actions"><button id="apply-wisp" class="primary" type="button">Test and apply transport</button><button id="security-shuffle-toggle" type="button" aria-pressed="true">Toggle URL shuffling</button></div>
+        <label for="route-mode">Generated proxy URL format</label>
+        <select id="route-mode">
+          <option value="shuffle">1 · Current shuffled format (default)</option>
+          <option value="percent">2 · Current plain / percent format</option>
+          <option value="scramjet">3 · Original Scramjet encodeURIComponent format</option>
+          <option value="host">4 · Host-only shorthand (google.com%2F)</option>
+          <option value="base64">5 · ~.b(Base64URL)</option>
+          <option value="base64url">6 · Base64URL wrapper</option>
+          <option value="hex">7 · Hex bytes</option>
+          <option value="uri">8 · ~n0 URI wrapper</option>
+          <option value="raw">9 · Raw target URL</option>
+        </select>
+        <label for="route-prefix">Generated route prefix</label>
+        <select id="route-prefix">
+          <option value="/dexx/">/dexx/</option><option value="/Dexx/">/Dexx/</option>
+          <option value="/scramjet/">/scramjet/</option><option value="/Scramjet/">/Scramjet/</option>
+        </select>
         <p>URL shuffling is reversible route obfuscation, not encryption. It does not improve browser security.</p>
         <div class="settings-actions"><button id="monaco-warm-all" type="button">Cache all Monaco assets offline</button></div>
         <p id="monaco-warm-status">Full Monaco package cache is on demand.</p>
         <div id="transport-status" class="settings-status" role="status">Loading Dexx transport settings…</div>
+      </section>
+      <section class="settings-card">
+        <h2>Service worker network inspector</h2>
+        <p>Live requests observed by the root service worker. Dexx proxy entries include response status, headers, duration, target URL, frame destination, request mode, credentials, and request headers. Other SW-dispatched requests are marked as observed when response handling belongs to another subsystem.</p>
+        <label class="checkline"><input id="network-log-enabled" type="checkbox"> Stream service-worker requests</label>
+        <div class="settings-actions"><button id="network-log-clear" type="button">Clear log</button><button id="network-log-export" type="button">Export JSON</button></div>
+        <label for="network-log-filter">Filter URL, method, phase, or status</label>
+        <input id="network-log-filter" type="search" placeholder="Filter requests…">
+        <div id="network-log-status" class="settings-status" role="status">Network inspector is paused.</div>
+        <div id="network-log-list" class="network-log-list" aria-live="polite"></div>
       </section>
       <section class="settings-card">
         <h2>Service worker updates</h2>
@@ -86,6 +113,12 @@
         <h2>UserScript</h2>
         <p>One persistent JavaScript UserScript. When enabled, it runs in the page context on HTML documents loaded through Dexx, including nested frames. It is injected at document start when the response allows script execution.</p>
         <label class="checkline"><input id="userscript-enabled" type="checkbox"> Enable UserScript on proxied pages</label>
+        <label for="userscript-frames">Run UserScript in</label>
+        <select id="userscript-frames"><option value="both">Top-level pages and iframes</option><option value="top">Top-level pages only</option><option value="iframes">Iframes only</option></select>
+        <label for="userscript-matches">URL include patterns (one per line; * wildcard)</label>
+        <textarea id="userscript-matches" class="small-code" rows="3" placeholder="*"></textarea>
+        <label for="userscript-excludes">URL exclude patterns (one per line; * wildcard)</label>
+        <textarea id="userscript-excludes" class="small-code" rows="2" placeholder="https://example.com/private*"></textarea>
         <label for="userscript-code">JavaScript</label>
         <textarea id="userscript-code" spellcheck="false" autocomplete="off" placeholder="// Runs on each HTML page loaded through Dexx.&#10;console.log('[Dexx UserScript]', location.href);"></textarea>
         <div class="settings-actions"><button id="userscript-save" class="primary" type="button">Save UserScript</button><button id="userscript-clear" type="button">Clear script</button></div>
@@ -101,7 +134,7 @@
     // Use the same cloak shell as n3xn, forced on for the Dexx app window.
     // Its nested HTTPS document sees window.top !== window and will not recurse.
     if (!cloakShellResult.activated) {
-      import("./app.js?v=dexx-browser-7").catch(error => {
+      import("./app.js?v=dexx-browser-8").catch(error => {
         console.error("[Dexx Proxy] Browser UI startup failed:", error);
         const status = document.getElementById("status-text");
         if (status) status.textContent = "Browser UI failed: " + (error.message || error);

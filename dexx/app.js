@@ -1,4 +1,5 @@
 import * as proxy from "../js/offline-proxy.js";
+import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-1";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
 import { toggleEruda } from "../js/eruda.js";
 import { initSettingsExtras } from "./settings-page.js?v=dexx-browser-12";
@@ -15,6 +16,7 @@ let nextId = 1;
 let bookmarks = [];
 let closedTabs = [];
 let saveTimer = null;
+let windowControls = null;
 
 function status(message, state = "loading") {
   $("status-text").textContent = message;
@@ -60,7 +62,8 @@ function readBrowserState() {
         title: String(tab.title || "").slice(0, 300),
         favicon: String(tab.favicon || "").slice(0, 1200),
         history: Array.isArray(tab.history) ? tab.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [],
-        historyIndex: Number.isInteger(tab.historyIndex) ? tab.historyIndex : -1
+        historyIndex: Number.isInteger(tab.historyIndex) ? tab.historyIndex : -1,
+        windowSettings: tab.windowSettings && typeof tab.windowSettings === "object" ? tab.windowSettings : null
       })).filter((tab) => tab.id > 0) : [],
       bookmarks: Array.isArray(value.bookmarks) ? value.bookmarks.slice(0, 200).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160) })) : [],
       closedTabs: Array.isArray(value.closedTabs) ? value.closedTabs.slice(0, 10).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160), favicon: String(item.favicon || "").slice(0, 1200), history: Array.isArray(item.history) ? item.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [], historyIndex: Number(item.historyIndex) || -1 })) : []
@@ -74,7 +77,8 @@ function flushState() {
       version: 1, activeId, bookmarks, closedTabs: closedTabs.slice(0, 10),
       tabs: tabs.slice(0, MAX_TABS).map((tab) => ({
         id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon || "",
-        history: tab.history.slice(-80), historyIndex: tab.historyIndex
+        history: tab.history.slice(-80), historyIndex: tab.historyIndex,
+        windowSettings: tab.windowSettings || null
       }))
     }));
   } catch (error) {
@@ -172,6 +176,7 @@ function updateControls() {
   $("forward").disabled = !tab || tab.historyIndex >= tab.history.length - 1;
   $("active-wisp").textContent = "Wisp: " + (proxy.getStatus().wisp || "—");
   updateBookmarkButton();
+  windowControls?.refresh();
 }
 function switchTab(id) {
   activeId = id;
@@ -205,6 +210,7 @@ async function newTab(url = "", options = {}) {
     id, frame, url: "", title: options.title || "New tab", favicon: options.favicon || "",
     history: Array.isArray(options.history) ? options.history.slice(-80) : [],
     historyIndex: Number.isInteger(options.historyIndex) ? options.historyIndex : -1,
+    windowSettings: options.windowSettings && typeof options.windowSettings === "object" ? options.windowSettings : null,
     localUrl: false
   };
   const syncMetadata = () => syncTabMetadata(tab);
@@ -225,7 +231,9 @@ async function newTab(url = "", options = {}) {
   frame.frame.addEventListener("load", () => {
     syncMetadata();
     injectErudaIntoTab(tab);
+    windowControls?.apply(tab);
   });
+  windowControls?.apply(tab);
   tab._metadataTimer = window.setInterval(syncMetadata, 900);
   tabs.push(tab);
   switchTab(id);
@@ -446,6 +454,7 @@ async function restoreSession() {
 async function boot() {
   const settings = createSettingsController(proxy, status);
   settings.init();
+  windowControls = initWindowControls({ getActiveTab: activeTab, onChange: () => persistState() });
   initSettingsExtras().catch(error => {
     const output = $("userscript-status");
     if (output) output.textContent = "Settings tools failed to initialize: " + (error.message || error);

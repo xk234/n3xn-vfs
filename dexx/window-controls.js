@@ -20,12 +20,19 @@ let getActiveTab = () => null;
 let onChange = () => {};
 let hudTimer = 0, rafCount = 0, fpsValue = 0, lastFpsAt = 0;
 function readSettings(tab) { return { ...DEFAULTS, ...(tab?.windowSettings || {}) }; }
-function settingsForUrl(url) { const host=hostKey(url); return { ...DEFAULTS, ...(host ? (readSitePrefs()[host] || {}) : {}) }; }
+function settingsForUrl(url) { const host=hostKey(url); const saved=host ? readSitePrefs()[host] : null; return saved && typeof saved === "object" ? { ...saved } : null; }
 function saveSettings(tab, value) {
   if (!tab) return;
   tab.windowSettings = { ...DEFAULTS, ...value };
   const host=hostKey(tab.url);
   if(host) { const all=readSitePrefs(); all[host]=tab.windowSettings; saveSitePrefs(all); }
+  onChange(tab);
+}
+function resetSiteSettings(tab) {
+  if (!tab) return;
+  const host=hostKey(tab.url);
+  if(host) { const all=readSitePrefs(); delete all[host]; saveSitePrefs(all); }
+  tab.windowSettings=null;
   onChange(tab);
 }
 function el(tag, attrs = {}, text = "") {
@@ -98,7 +105,7 @@ function applyToTab(tab) {
   } catch (_) { /* A non-readable frame still receives frame-level visual/permission settings. */ }
   renderHud(tab);
 }
-function renderHud(tab) {
+function safeDisplayUrl(value) {\n  try { const url=new URL(value); for(const key of [...url.searchParams.keys()]) if(/token|auth|signature|secret|api.?key|code/i.test(key)) url.searchParams.set(key,"[redacted]"); return url.href; } catch (_) { return String(value || "").slice(0,500); }\n}\nfunction renderHud(tab) {
   const hud = $("dexx-window-hud"); if (!hud) return;
   const prefs = readSettings(tab);
   hud.hidden = !(prefs.extraInfo || prefs.fps);
@@ -114,14 +121,14 @@ function renderHud(tab) {
   } catch (_) {}
   const rows = [];
   if (prefs.extraInfo) rows.push(
-    ["PAGE", title],["URL", target],["VIEWPORT", pageSize],
+    ["PAGE", title],["URL", safeDisplayUrl(target)],["VIEWPORT", pageSize],
     ["CONNECTION", connection ? [connection.effectiveType || "unknown", connection.downlink ? connection.downlink+" Mbps" : "", connection.rtt ? connection.rtt+" ms RTT" : ""].filter(Boolean).join(" · ") : "Browser network info unavailable"],
     ["REGION / LANG", prefs.region+" · "+prefs.language],
     ["WEBRTC", prefs.webrtc.toUpperCase()],["CLOAK", prefs.cloak ? "ON" : "OFF"],
     ["DOCUMENT", (()=>{try{return frame.contentDocument.readyState;}catch(_){return "cross-origin";}})()],
     ["NETWORK", navigator.onLine ? "online" : "offline"],
     ["USER AGENT", navigator.userAgent],
-    ["RESOURCES", (()=>{try{return frame.contentWindow.performance.getEntriesByType("resource").length+" loaded";}catch(_){return "unavailable";}})()]
+    ["RESOURCES", (()=>{try{return frame.contentWindow.performance.getEntriesByType("resource").length+" loaded";}catch(_){return "unavailable";}})()],\n    ["JS MEMORY", (()=>{try{const m=frame.contentWindow.performance.memory;return m?Math.round(m.usedJSHeapSize/1048576)+" / "+Math.round(m.jsHeapSizeLimit/1048576)+" MB":"not exposed";}catch(_){return "unavailable";}})()]
   );
   if (prefs.fps) rows.push(["FPS", String(fpsValue)+" (Dexx shell refresh)"]);
   hud.replaceChildren(...rows.map(([k,v]) => {
@@ -202,7 +209,7 @@ function buildControls() {
     try{tab.frame.frame.contentWindow.location.reload();}catch(_){}
   });
   reset.addEventListener("click",()=>{
-    const tab=getActiveTab();if(!tab)return;saveSettings(tab,{...DEFAULTS});applyToTab(tab);renderControls();
+    const tab=getActiveTab();if(!tab)return;resetSiteSettings(tab);applyToTab(tab);renderControls();
   });
   apply.addEventListener("click",()=>{
     const tab=getActiveTab();if(!tab)return;applyToTab(tab);onChange(tab);

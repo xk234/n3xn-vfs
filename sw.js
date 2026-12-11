@@ -220,7 +220,7 @@ function isDexxProxyPath(url) {
     // Host-only shorthand must include an encoded/real path or query delimiter.
     // Without one, ordinary shell assets such as app.css and api.js look like
     // hostnames and get incorrectly sent through Scramjet.
-    /^[a-z0-9.-]+(?::\d+)?(?:%2f|\/|%3f|%23)/i.test(payload);
+    /^[a-z0-9.-]+(?::\d+)?(?:%2f|%3f|%23)/i.test(payload);
 }
 
 function dexxRouteEvent(event, worker, policy = {}) {

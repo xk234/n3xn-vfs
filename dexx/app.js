@@ -29,7 +29,8 @@ function normalizeInput(value) {
   if (/^(https?|vfs|n3xn|file):\/\//i.test(raw)) return raw;
   if (raw.startsWith("~/")) return "vfs:///" + raw.slice(2);
   if (raw.startsWith("/")) return "vfs://" + raw;
-  if (/^localhost(?::\d+)?(?:\/|$)/i.test(raw) || /^[\w.-]+\.[a-z]{2,}(?::\d+)?(?:\/|$)/i.test(raw)) return "https://" + raw;
+  // Bare hostnames are intentionally not auto-prefixed. Enter a complete
+  // URL (including https://) to navigate; other text is treated as a search.
   return "https://www.google.com/search?q=" + encodeURIComponent(raw);
 }
 function vfsUrl(value) {

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dexx Pop-out</title>
 <link id="n3xn-proxy-icon" rel="icon" href="/icons/icon-192.png">
-<link rel="stylesheet" href="/dexx/popout.css?v=dexx-popout-5">
+<link rel="stylesheet" href="/dexx/popout.css?v=dexx-popout-6">
 </head>
 <body>
 <button id="site-settings-toggle" type="button" aria-label="Open Site Settings" title="Global / This Window settings" aria-haspopup="true" aria-expanded="false" aria-controls="site-settings-menu" hidden>D</button>
@@ -34,7 +34,7 @@
     layer.addEventListener("load", () => {
       const attachControls = () => {
         const controls = document.createElement("script");
-        controls.src = "/js/proxy-page-shell-controller.js?v=dexx-popout-controls-10";
+        controls.src = "/js/proxy-page-shell-controller.js?v=dexx-popout-controls-11";
         document.body.append(controls);
       };
       const nested = layer.contentDocument?.getElementById("n3xn-nested-shell");
@@ -47,7 +47,7 @@
     document.documentElement.dataset.n3xnTargetUrl = "";
     layer.remove();
     const message = document.createElement("p");
-    message.textContent = "This pop-out needs a valid shuffled page URL. Return to Dexx and try opening the page again.";
+    message.textContent = "This pop-out needs a valid encoded page URL. Return to Dexx and try opening the page again.";
     Object.assign(message.style, { position:"fixed", inset:"50% 20px auto", transform:"translateY(-50%)", color:"#fff", textAlign:"center", font:"14px system-ui" });
     document.body.append(message);
     console.warn("[Dexx pop-out] Invalid destination:", error);

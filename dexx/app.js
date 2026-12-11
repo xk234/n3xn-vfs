@@ -183,7 +183,15 @@ async function newTab(url = "", options = {}) {
   }
   const id = Number(options.id) || nextId++;
   nextId = Math.max(nextId, id + 1);
-  const frame = await proxy.createFrame($("viewport"), "", { title: "n3xn browser tab" });
+  let framePolicy = {};
+  try { framePolicy = JSON.parse(localStorage.getItem("dexx.framePolicy") || "{}") || {}; } catch (_) {}
+  const frameOptions = {
+    title: "n3xn browser tab",
+    allow: String(framePolicy.allow || "fullscreen; autoplay; clipboard-read; clipboard-write; gamepad"),
+    allowFullscreen: framePolicy.allowFullscreen !== false
+  };
+  if (framePolicy.sandboxEnabled) frameOptions.sandbox = String(framePolicy.sandbox || "allow-scripts allow-same-origin allow-forms allow-popups");
+  const frame = await proxy.createFrame($("viewport"), "", frameOptions);
   frame.frame.classList.add("browser-frame");
   frame.frame.hidden = true;
   const tab = {

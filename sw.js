@@ -1447,7 +1447,7 @@ function dexxTargetUrlFromRoute(requestUrl) {
   }
 }
 
-function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest = true) {
+function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest = true, destination = "document") {
   if (!response || response.status === 204 || response.status === 304 || !isDocumentRequest) return Promise.resolve(response);
   const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
   if (!contentType.includes("text/html")) return Promise.resolve(response);
@@ -1482,8 +1482,21 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
     tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + nonceAttr + '></script>\n';
     const userScript = await readDexxUserScript();
     if (userScript) {
-      const code = userScript.code.replace(/<\/script/gi, "<\\/script");
-      tags += '<script data-n3xn-userscript="1"' + nonceAttr + '>' + code + '</script>\n';
+      const target = dexxTargetUrlFromRoute(requestUrl) || requestUrl;
+      const isTop = destination === "document";
+      const frameMode = userScript.frames || "both";
+      const scopeAllowed = (isTop && frameMode !== "iframes") || (!isTop && frameMode !== "top");
+      const matches = String(userScript.matches || "*").split(/\n|,/).map(x => x.trim()).filter(Boolean);
+      const excludes = String(userScript.excludes || "").split(/\n|,/).map(x => x.trim()).filter(Boolean);
+      const glob = pattern => {
+        if (pattern === "*") return true;
+        const parts = pattern.split("*");
+        return target.startsWith(parts[0]) && (parts.length < 2 || target.includes(parts[1]));
+      };
+      if (scopeAllowed && matches.some(glob) && !excludes.some(glob)) {
+        const code = String(userScript.code || "").replace(/<\/script/gi, "<\\/script");
+        tags += '<script data-n3xn-userscript="1" data-n3xn-userscript-frame="' + (isTop ? "top" : "iframe") + '"' + nonceAttr + '>' + code + '</script>\n';
+      }
     }
     if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");
     else out = out.replace(/<head(?:\s[^>]*)?>/i, match => match + tags);
@@ -1498,14 +1511,14 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
   });
 }
 
-async function fetchDexxOffline(event) {
+async function fetchDexxOfflineInternal(event) {
   const cache = await caches.open(DEXX_CACHE);
   const isGet = event.request.method === "GET";
   const requestUrl = new URL(event.request.url);
   const privateRequest = event.request.headers.has("Authorization") || /[?&](?:token|access_token|auth|signature|sig|key)=/i.test(requestUrl.search);
   if (isGet && !privateRequest) {
     const hit = await cache.match(event.request);
-    if (hit) return event.request.method === "HEAD" ? hit : await injectN3xnRuntimeIntoDexxHtml(hit, requestUrl.href, event.request.destination === "document");
+    if (hit) return event.request.method === "HEAD" ? hit : await injectN3xnRuntimeIntoDexxHtml(hit, requestUrl.href, ["document","iframe"].includes(event.request.destination), event.request.destination);
   }
 
   // A shuffled Dexx route can point back to this Pages origin (for example,
@@ -1533,7 +1546,7 @@ async function fetchDexxOffline(event) {
         // top-level document runtime. The route URL (not targetUrl) is passed
         // so the cloak shell can preserve the decoded destination.
         if (method === "HEAD") return sameOriginResponse;
-        return await injectN3xnRuntimeIntoDexxHtml(sameOriginResponse, requestUrl.href, event.request.destination === "document");
+        return await injectN3xnRuntimeIntoDexxHtml(sameOriginResponse, requestUrl.href, ["document","iframe"].includes(event.request.destination), event.request.destination);
       }
     } catch (error) {
       console.warn("[n3xn sw] Same-origin target decode/bypass failed; falling back to Dexx:", error);
@@ -1553,7 +1566,7 @@ async function fetchDexxOffline(event) {
     const routedEvent = dexxRouteEvent(event, worker);
     if (!worker.route(routedEvent)) return new Response("Not a Dexx Proxy route", { status: 404 });
     let response = await worker.fetch(routedEvent);
-    if (event.request.method !== "HEAD") response = await injectN3xnRuntimeIntoDexxHtml(response, requestUrl.href, event.request.destination === "document");
+    if (event.request.method !== "HEAD") response = await injectN3xnRuntimeIntoDexxHtml(response, requestUrl.href, ["document","iframe"].includes(event.request.destination), event.request.destination);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
     const cacheControl = response.headers.get("Cache-Control") || "";
     const cacheableType = /(?:text\/html|javascript|ecmascript|text\/css|image\/|font\/|application\/wasm)/i.test(contentType);
@@ -1570,6 +1583,21 @@ async function fetchDexxOffline(event) {
       status: 502,
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3xn-Offline-Miss": "1" }
     });
+  }
+}
+
+async function fetchDexxOffline(event) {
+  const started = performance.now();
+  dexxNetworkLog(event, "start", { handler:"dexx-proxy", target:dexxTargetUrlFromRoute(event.request.url) || "" });
+  try {
+    const response = await fetchDexxOfflineInternal(event);
+    dexxNetworkLog(event, "complete", { handler:"dexx-proxy", durationMs:Math.round(performance.now()-started),
+      target:dexxTargetUrlFromRoute(event.request.url) || "", status:response.status, statusText:response.statusText,
+      responseType:response.type, responseUrl:response.url || "", responseHeaders:Object.fromEntries(response.headers.entries()) });
+    return response;
+  } catch (error) {
+    dexxNetworkLog(event, "error", { handler:"dexx-proxy", durationMs:Math.round(performance.now()-started), error:error?.stack || error?.message || String(error) });
+    throw error;
   }
 }
 

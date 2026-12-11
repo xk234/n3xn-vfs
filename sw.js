@@ -1760,7 +1760,10 @@ async function fetchDexxOfflineInternal(event) {
         method: fallbackSource.method,
         headers: fallbackSource.headers,
         credentials: fallbackSource.credentials,
-        cache: fallbackSource.cache,
+        // "only-if-cached" is legal only with mode:"same-origin".
+        // Rebuilt proxy requests use the default CORS mode, so normalize this
+        // navigation/cache hint instead of letting Request construction fail.
+        cache: fallbackSource.cache === "only-if-cached" ? "default" : fallbackSource.cache,
         redirect: fallbackSource.redirect,
         referrer: fallbackSource.referrer,
         referrerPolicy: fallbackSource.referrerPolicy,

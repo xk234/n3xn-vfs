@@ -94,6 +94,27 @@
         <div id="transport-status" class="settings-status" role="status">Loading Dexx transport settings…</div>
       </section>
       <section class="settings-card">
+        <h2>Proxy frame policy</h2>
+        <p>These settings apply to the outer iframe that hosts each proxied tab. Sandbox restrictions can break sites; leave sandbox off unless you know which capabilities are required.</p>
+        <label class="checkline"><input id="frame-sandbox-enabled" type="checkbox"> Enable iframe sandbox</label>
+        <label for="frame-sandbox">Sandbox tokens</label>
+        <input id="frame-sandbox" type="text" value="allow-scripts allow-same-origin allow-forms allow-popups">
+        <label for="frame-allow">Iframe allow policy</label>
+        <input id="frame-allow" type="text" value="fullscreen; autoplay; clipboard-read; clipboard-write; gamepad">
+        <label class="checkline"><input id="frame-fullscreen" type="checkbox" checked> Allow fullscreen</label>
+        <div class="settings-actions"><button id="frame-policy-save" class="primary" type="button">Save frame policy</button></div>
+        <div id="frame-policy-status" class="settings-status" role="status">Frame policy applies to newly created tabs.</div>
+      </section>
+      <section class="settings-card">
+        <h2>Network AdBlock</h2>
+        <p>Blocks known advertising and tracking hosts, plus optional custom domains, for requests routed through Dexx. This is a service-worker/proxy filter, not a guarantee against first-party or inline ads.</p>
+        <label class="checkline"><input id="adblock-enabled" type="checkbox"> Enable proxy-level AdBlock</label>
+        <label for="adblock-domains">Additional blocked domains (one hostname per line)</label>
+        <textarea id="adblock-domains" class="small-code" rows="4" placeholder="ads.example.com"></textarea>
+        <div class="settings-actions"><button id="adblock-save" class="primary" type="button">Save AdBlock rules</button></div>
+        <div id="adblock-status" class="settings-status" role="status">AdBlock is disabled.</div>
+      </section>
+      <section class="settings-card">
         <h2>Service worker network inspector</h2>
         <p>Live requests observed by the root service worker. Dexx proxy entries include response status, headers, duration, target URL, frame destination, request mode, credentials, and request headers. Other SW-dispatched requests are marked as observed when response handling belongs to another subsystem.</p>
         <label class="checkline"><input id="network-log-enabled" type="checkbox"> Stream service-worker requests</label>

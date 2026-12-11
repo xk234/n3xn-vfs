@@ -1,5 +1,5 @@
 import * as proxy from "../js/offline-proxy.js";
-import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-9";
+import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-10";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
 import { toggleEruda } from "../js/eruda.js";
 import { initSettingsExtras } from "./settings-page.js?v=dexx-browser-12";
@@ -93,9 +93,10 @@ function persistState() {
 }
 function activeTab() { return tabs.find((tab) => tab.id === activeId) || null; }
 function globalIdentityOverrides() { try { return JSON.parse(localStorage.getItem("n3xn_dexx_identity_overrides_v1") || "{}") || {}; } catch (_) { return {}; } }
-function displayTabTitle(tab) { const override=String(globalIdentityOverrides().title||"").trim(); return override || tab.title || tab.url || "New tab"; }
+function displayTabTitle(tab) { const prefs=windowControls?.getSettings(tab)||tab?.windowSettings||{};const override=String(prefs.titleOverride||globalIdentityOverrides().title||"").trim();return override||tab.title||tab.url||"New tab"; }
 function faviconForTab(tab) {
-  const override=String(globalIdentityOverrides().favicon||"").trim();
+  const prefs=windowControls?.getSettings(tab)||tab?.windowSettings||{};
+  const override=String(prefs.faviconOverride||globalIdentityOverrides().favicon||"").trim();
   if(override)return override;
   if(tab.favicon)return tab.favicon;
   if(tab._faviconFallbackAllowed){try{const url=new URL(tab.realUrl||tab.url||"");if(/^https?:$/.test(url.protocol))return new URL("/favicon.ico",url.origin).href;}catch(_){}}
@@ -348,6 +349,8 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
     const local = vfsUrl(url);
     if (!local && /^https?:\/\//i.test(url) && windowControls?.forUrl) {
       tab.windowSettings = windowControls.forUrl(url);
+      // Publish this window's request profile before the proxy navigation starts.
+      windowControls.apply(tab);
     }
     if (local) {
       tab.localUrl = true;
@@ -419,6 +422,21 @@ function openPopout() {
   const url=new URL("/dexx/popout.html",location.origin);url.searchParams.set("url",proxy.encodePopoutTarget(tab.realUrl||tab.url));
   const opened=window.open(url.href,"n3xn-dexx-popout",features);
   if(!opened)status("Pop-out blocked by the browser. Allow pop-ups for this site and retry.","failed");
+}
+function openCloakedPopout() {
+  const tab=activeTab();if(!tab?.url){status("There is no active page to cloak-pop out.","failed");return;}
+  let prefs={};try{prefs=JSON.parse(localStorage.getItem("dexx.popoutPrefs")||"{}")||{};}catch(_){}
+  const width=Math.max(480,Math.min(2400,Number(prefs.width)||1100)),height=Math.max(360,Math.min(1600,Number(prefs.height)||800));
+  const features="popup=yes,width="+width+",height="+height+",resizable="+(prefs.resizable===false?"no":"yes");
+  const shellUrl=new URL("/dexx/popout.html",location.origin);
+  shellUrl.searchParams.set("url",proxy.encodePopoutTarget(tab.realUrl||tab.url));
+  shellUrl.searchParams.set("aboutblank","1");
+  const popup=window.open("about:blank","_blank",features);
+  if(!popup){status("Cloaked pop-out blocked. Allow pop-ups for this site and retry.","failed");return;}
+  const src=shellUrl.href.replace(/&/g,"&amp;").replace(/"/g,"&quot;");
+  const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading cloaked window…</title><link id="n3xn-aboutblank-icon" rel="icon" href="/icons/icon-192.png"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-aboutblank-frame{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}</style></head><body><iframe id="n3xn-aboutblank-frame" title="Cloaked Dexx pop-out" src="'+src+'"></iframe><script>(function(){const frame=document.getElementById("n3xn-aboutblank-frame"),icon=document.getElementById("n3xn-aboutblank-icon");window.addEventListener("message",event=>{const data=event.data;if(event.origin!==location.origin||event.source!==frame.contentWindow||data?.type!=="n3xn-aboutblank-cloak")return;if(data.title)document.title=String(data.title).slice(0,180);if(data.iconUrl&&/^(https?:|data:image\\/)/i.test(data.iconUrl))icon.href=data.iconUrl;});})();<\\/script></body></html>';
+  try{popup.document.open();popup.document.write(html);popup.document.close();status("Opened current page in an about:blank cloaked window.","ready");}
+  catch(error){try{popup.close();}catch(_){}status("Could not initialize the cloaked pop-out: "+(error.message||error),"failed");}
 }
 function showHome() {
   const tab = activeTab();
@@ -504,6 +522,7 @@ async function boot() {
       bookmark: toggleBookmark,
       focusAddress: () => { $("address").focus(); $("address").select(); },
       popout: openPopout,
+      cloakedPopout: openCloakedPopout,
       devtools: () => toggleEruda(),
       reopenClosedTab
     }
@@ -526,6 +545,7 @@ async function boot() {
   $("home").addEventListener("click", showHome);
   $("bookmark").addEventListener("click", toggleBookmark);
   $("popout-tab")?.addEventListener("click", openPopout);
+  $("cloaked-popout-tab")?.addEventListener("click", openCloakedPopout);
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
   // All keyboard shortcuts are opt-in and configured from D → Global settings.
   window.addEventListener("beforeunload", flushState);

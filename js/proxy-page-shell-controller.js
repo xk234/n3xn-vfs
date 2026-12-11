@@ -29,7 +29,7 @@
     const identity = readIdentityOverrides();
     const prefs = shellTab && windowControls?.getSettings(shellTab);
     document.title = prefs?.titleOverride || identity.title || realTitle || "n3xn";
-    if (prefs?.faviconOverride && /^(https?:|data:image\\/)/i.test(prefs.faviconOverride)) icon.href = prefs.faviconOverride;
+    if (prefs?.faviconOverride && (/^https?:/i.test(prefs.faviconOverride)||prefs.faviconOverride.startsWith("data:image/"))) icon.href = prefs.faviconOverride;
     else if (identity.favicon) icon.href = identity.favicon;
     else if (realIcon) icon.href = realIcon;
     publishAboutBlankIdentity();

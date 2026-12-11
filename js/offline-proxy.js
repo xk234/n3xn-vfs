@@ -55,8 +55,9 @@ function dexxCodecEncode(value) {
   if (!value) return value;
   const target = String(value);
   switch (routeMode) {
-    case "scramjet":
     case "percent":
+      return "~n0" + encodeURIComponent(target);
+    case "scramjet":
       return encodeURIComponent(target);
     case "host": {
       const noScheme = target.replace(/^https?:\/\//i, "");
@@ -71,7 +72,7 @@ function dexxCodecEncode(value) {
     case "hex":
       return "~.h" + Array.from(new TextEncoder().encode(target), byte => byte.toString(16).padStart(2, "0")).join("");
     case "uri":
-      return "~n0" + encodeURIComponent(target);
+      return "~u0" + encodeURIComponent(target);
     case "raw":
       return target;
     case "shuffle":
@@ -102,7 +103,7 @@ function dexxCodecDecode(value) {
   if (!value) return value;
   const raw = String(value);
   try {
-    if (/^~n0/i.test(raw)) return decodeURIComponent(raw.slice(3));
+    if (/^(?:~n0|~u0)/i.test(raw)) return decodeURIComponent(raw.slice(3));
     const b64 = /^~\.b\(([A-Za-z0-9_-]+)\)$/i.exec(raw);
     if (b64) return routeB64UrlToText(b64[1]);
     const hex = /^~\.h([0-9a-f]+)$/i.exec(raw);

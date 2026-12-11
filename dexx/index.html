@@ -116,6 +116,10 @@
       <section class="settings-card">
         <h2>Per-target request and JavaScript policies</h2>
         <p>Patterns use * wildcards and match the decoded destination URL. Headers use one rule per line: <code>URL pattern | Header-Name: value</code>.</p>
+        <label class="checkline"><input id="inner-frame-sandbox-enabled" type="checkbox"> Sandbox iframes created inside proxied pages</label>
+        <label for="inner-frame-sandbox">Inner iframe sandbox tokens</label><input id="inner-frame-sandbox" type="text" value="allow-scripts allow-same-origin allow-forms">
+        <label for="inner-frame-allow">Inner iframe allow policy</label><input id="inner-frame-allow" type="text" value="fullscreen; autoplay">
+        <label class="checkline"><input id="inner-frame-fullscreen" type="checkbox" checked> Allow fullscreen in inner iframes</label>
         <label for="disable-js-patterns">Disable JavaScript for matching targets</label>
         <textarea id="disable-js-patterns" class="small-code" rows="3" placeholder="https://example.com/locked-page*"></textarea>
         <label for="vfs-route-rules">Route matching requests to VFS files (URL pattern | /VFS/path)</label>

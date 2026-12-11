@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080b12">
   <title>n3xn (Beta): Dexx Proxy</title>
   <base href="/">
-  <link rel="stylesheet" href="/dexx/app.css?v=dexx-browser-13">
+  <link rel="stylesheet" href="/dexx/app.css?v=dexx-browser-14">
   <script src="../js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="/"></script>
   <script src="../js/eruda-controls.js" data-n3xn-eruda-controls="1"></script>
   <!-- Cloak the Dexx app shell itself. The nested /dexx/ document is deliberately not force-cloaked. -->
@@ -28,6 +28,12 @@
       <button id="forward" title="Forward" disabled>→</button>
       <button id="reload" title="Reload">↻</button>
       <button id="home" title="Home">⌂</button>
+    </div>
+    <div class="site-settings-wrap">
+      <button id="site-settings-toggle" class="tool-button site-settings-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="site-settings-menu">⚙ Site Settings…</button>
+      <section id="site-settings-menu" class="site-settings-menu" aria-label="Settings for this window" hidden>
+        <div class="site-settings-head"><strong id="site-settings-title">Window Settings</strong><span>THIS WINDOW ONLY</span></div>
+      </section>
     </div>
     <form id="address-form" class="address-form">
       <span class="scheme">⌕</span>
@@ -59,6 +65,7 @@
       <p class="beta-note">VERY BETA · Not a replacement for your regular browser. Some sites, downloads, sign-ins, and media may fail.</p>
     </section>
   </main>
+  <aside id="dexx-window-hud" class="dexx-window-hud" hidden aria-live="polite"></aside>
   <footer class="statusbar"><span id="status-text">Preparing Dexx Proxy…</span><button id="active-wisp" class="tool-button" type="button" title="Open Dexx settings">Wisp: —</button></footer>
   <dialog id="settings" class="settings-dialog" aria-labelledby="settings-title">
     <div class="settings-panel settings-full">
@@ -179,7 +186,7 @@
     // Dexx's own browser shell is a normal same-origin application.
     // Scramjet is initialized by api.js and used only by tab frames created in app.js.
     import "/dexx/api.js";
-    import("/dexx/app.js?v=dexx-browser-14").catch(error => {
+    import("/dexx/app.js?v=dexx-browser-15").catch(error => {
       console.error("[Dexx Proxy] Browser UI startup failed:", error);
       const status = document.getElementById("status-text");
       if (status) status.textContent = "Browser UI failed: " + (error.message || error);

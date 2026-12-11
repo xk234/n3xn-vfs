@@ -411,6 +411,15 @@ function reload() {
   try { tab.frame.frame.contentWindow?.location.reload(); }
   catch (_) { tab.frame.go(tab.url); }
 }
+function openPopout() {
+  const tab=activeTab();if(!tab?.url){status("There is no active page to pop out.","failed");return;}
+  let prefs={};try{prefs=JSON.parse(localStorage.getItem("dexx.popoutPrefs")||"{}")||{};}catch(_){}
+  const width=Math.max(480,Math.min(2400,Number(prefs.width)||1100)),height=Math.max(360,Math.min(1600,Number(prefs.height)||800));
+  const features="popup=yes,width="+width+",height="+height+",resizable="+(prefs.resizable===false?"no":"yes");
+  const url=new URL("/dexx/popout.html",location.origin);url.searchParams.set("url",proxy.encodePopoutTarget(tab.realUrl||tab.url));
+  const opened=window.open(url.href,"n3xn-dexx-popout",features);
+  if(!opened)status("Pop-out blocked by the browser. Allow pop-ups for this site and retry.","failed");
+}
 function showHome() {
   const tab = activeTab();
   if (!tab) return;
@@ -490,7 +499,13 @@ async function boot() {
       back: () => goHistory(-1),
       forward: () => goHistory(1),
       newTab: () => newTab().catch(console.error),
-      closeTab: () => { if(activeTab())closeTab(activeId); }
+      closeTab: () => { if(activeTab())closeTab(activeId); },
+      home: showHome,
+      bookmark: toggleBookmark,
+      focusAddress: () => { $("address").focus(); $("address").select(); },
+      popout: openPopout,
+      devtools: () => toggleEruda(),
+      reopenClosedTab
     }
   });
   initSettingsExtras().catch(error => {
@@ -510,21 +525,7 @@ async function boot() {
   $("reload").addEventListener("click", reload);
   $("home").addEventListener("click", showHome);
   $("bookmark").addEventListener("click", toggleBookmark);
-  $("popout-tab")?.addEventListener("click", () => {
-    const tab = activeTab();
-    if (!tab?.url) { status("There is no active page to pop out.", "failed"); return; }
-    let prefs = {};
-    try { prefs = JSON.parse(localStorage.getItem("dexx.popoutPrefs") || "{}") || {}; } catch (_) {}
-    const width = Math.max(480, Math.min(2400, Number(prefs.width) || 1100));
-    const height = Math.max(360, Math.min(1600, Number(prefs.height) || 800));
-    const features = "popup=yes,width=" + width + ",height=" + height + ",resizable=" + (prefs.resizable === false ? "no" : "yes");
-    // Use a static pop-out shell and load the proxied destination inside
-    // its iframe. This keeps the target page out of the top-level document.
-    const url = new URL("/dexx/popout.html", location.origin);
-    url.searchParams.set("url", proxy.encodePopoutTarget(tab.url));
-    const opened = window.open(url.href, "n3xn-dexx-popout", features);
-    if (!opened) status("Pop-out blocked by the browser. Allow pop-ups for this site and retry.", "failed");
-  });
+  $("popout-tab")?.addEventListener("click", openPopout);
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
   // All keyboard shortcuts are opt-in and configured from D → Global settings.
   window.addEventListener("beforeunload", flushState);

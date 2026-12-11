@@ -158,7 +158,7 @@ function n3xnUnshuffleRoutePayload(value) {
 
 function unshuffleRoutePayload(value) {
   const raw = String(value || "");
-  const b64 = /^~\.b\(([A-Za-z0-9_-]+)\)$/i.exec(raw);
+  const b64 = /^~\.b\(([A-Za-z0-9_=-]+)\)$/i.exec(raw);
   if (b64) {
     let value = b64[1].replace(/-/g,"+").replace(/_/g,"/");
     value += "=".repeat((4-value.length%4)%4);

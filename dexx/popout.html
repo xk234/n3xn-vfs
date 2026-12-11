@@ -17,7 +17,7 @@
 (async function () {
   const encoded = new URLSearchParams(location.search).get("url") || "";
   const layer = document.getElementById("n3xn-cloak-layer");
-  const decodeShuffle = async (raw) => { const { decodePopoutTarget } = await import("/js/offline-proxy.js"); return decodePopoutTarget(raw); };
+  const decodeShuffle = async (raw) => { const { decodePopoutTarget } = await import("/js/offline-proxy.js?v=popout-shuffle-1"); return decodePopoutTarget(raw); };
   try {
     const target = new URL(await decodeShuffle(encoded));
     if (!["http:", "https:", "vfs:", "n3xn:", "file:"].includes(target.protocol)) throw new Error("Unsupported URL scheme");

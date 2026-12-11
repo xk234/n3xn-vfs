@@ -36,12 +36,13 @@ async function writeUserScript(value) {
 function setStatus(id, message) { const node = $(id); if (node) node.textContent = message; }
 
 async function initUserScript() {
-  const enabled = $("userscript-enabled"), code = $("userscript-code"), frames = $("userscript-frames"), matches = $("userscript-matches"), excludes = $("userscript-excludes");
+  const enabled = $("userscript-enabled"), code = $("userscript-code"), frames = $("userscript-frames"), runAt = $("userscript-runat"), matches = $("userscript-matches"), excludes = $("userscript-excludes");
   try {
     const saved = await readUserScript();
     enabled.checked = !!saved.enabled;
     code.value = String(saved.code || "");
     frames.value = saved.frames || "both";
+    runAt.value = saved.runAt || "document-start";
     matches.value = String(saved.matches || "*");
     excludes.value = String(saved.excludes || "");
     setStatus("userscript-status", saved.enabled ? "Enabled · saved locally" : "Disabled · saved locally");
@@ -49,7 +50,7 @@ async function initUserScript() {
     setStatus("userscript-status", "Could not load UserScript: " + (error.message || error));
   }
   $("userscript-save").addEventListener("click", async () => {
-    const value = { enabled: enabled.checked, code: code.value, frames: frames.value, matches: matches.value, excludes: excludes.value, updatedAt: Date.now() };
+    const value = { enabled: enabled.checked, code: code.value, frames: frames.value, runAt: runAt.value, matches: matches.value, excludes: excludes.value, updatedAt: Date.now() };
     try {
       await writeUserScript(value);
       setStatus("userscript-status", (value.enabled ? "Enabled" : "Disabled") + " · saved " + new Date(value.updatedAt).toLocaleTimeString() + " · applies to newly loaded proxied pages");
@@ -61,7 +62,7 @@ async function initUserScript() {
     code.value = "";
     enabled.checked = false;
     try {
-      await writeUserScript({ enabled: false, code: "", frames: "both", matches: "*", excludes: "", updatedAt: Date.now() });
+      await writeUserScript({ enabled: false, code: "", frames: "both", runAt: "document-start", matches: "*", excludes: "", updatedAt: Date.now() });
       setStatus("userscript-status", "Cleared and disabled.");
     } catch (error) {
       setStatus("userscript-status", "Clear failed: " + (error.message || error));

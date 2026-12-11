@@ -157,7 +157,7 @@ function renderHud(tab) {
     const info=el("div",{className:"hud-info","aria-label":"Drag F5 page details to reposition"});
     const lines=["F5 · DEXX PAGE INFO"];
     if(prefs.f5Title)lines.push("TITLE "+title);
-    if(prefs.f5Location)lines.push("UNPROXIED LOCATION "+safeDisplayUrl(target));
+    if(prefs.f5Location)lines.push("UNPROXIED LOCATION "+String(target));
     if(prefs.f5Viewport)lines.push("VIEWPORT "+pageSize);
     if(prefs.f5Network)lines.push("NETWORK "+(navigator.onLine?"online":"offline")+" · "+(connection?[connection.effectiveType||"unknown",connection.downlink?connection.downlink+" Mbps":"",connection.rtt?connection.rtt+" ms RTT":""].filter(Boolean).join(" · "):"connection info unavailable"));
     lines.push("LANG / REGION "+prefs.language+" · "+prefs.region,"WEBRTC "+prefs.webrtc.toUpperCase()+" · CLOAK "+(prefs.cloak?"ON":"OFF"));

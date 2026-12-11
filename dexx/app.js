@@ -1,5 +1,5 @@
 import * as proxy from "../js/offline-proxy.js";
-import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-1";
+import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-2";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
 import { toggleEruda } from "../js/eruda.js";
 import { initSettingsExtras } from "./settings-page.js?v=dexx-browser-12";
@@ -323,6 +323,9 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
   status("Navigating…");
   try {
     const local = vfsUrl(url);
+    if (!local && /^https?:\/\//i.test(url) && windowControls?.forUrl) {
+      tab.windowSettings = windowControls.forUrl(url);
+    }
     if (local) {
       tab.localUrl = true;
       tab.frame.frame.src = local;

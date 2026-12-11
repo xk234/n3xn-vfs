@@ -1310,3 +1310,23 @@
 .n3xn-security-badge[data-level=high]{background:#7f1d1d;color:#fee2e2}
 .n3xn-security-badge[data-level=medium]{background:#78350f;color:#fef3c7}
 .n3xn-security-badge[data-level=info]{background:#1e3a8a;color:#dbeafe}
+
+
+/* Scrollable topbar controls with always-visible navigation buttons. */
+.topbar-controls{display:flex;align-items:center;gap:3px;flex:0 0 auto}
+.topbar-controls .btn{min-width:30px;padding-left:7px;padding-right:7px}
+.user-area{flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--accent-blue,#007acc) transparent;scroll-behavior:smooth;touch-action:pan-x}
+.user-area>*{flex:0 0 auto;white-space:nowrap}
+.user-area::-webkit-scrollbar{height:5px}
+.user-area::-webkit-scrollbar-thumb{background:var(--accent-blue,#007acc);border-radius:8px}
+.topbar.topbar-fit .user-area{gap:3px}
+.topbar.topbar-fit .user-area .btn{font-size:10px;padding:3px 6px;min-height:24px}
+.topbar.topbar-fit .user-area #current-user{font-size:10px}
+@media(max-width:700px){
+  .topbar{height:auto;min-height:42px;flex-wrap:wrap;padding:5px 6px;row-gap:4px}
+  .topbar .brand{order:1;flex:0 0 auto}
+  .topbar .path-bar{order:2;flex:1 1 70px}
+  .topbar .topbar-controls{order:3;margin-left:auto}
+  .topbar .user-area{order:4;flex:1 1 100%;width:100%;max-width:100%;padding:2px 0 5px}
+  .topbar .user-area .btn{min-height:30px}
+}

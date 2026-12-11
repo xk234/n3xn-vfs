@@ -22,3 +22,10 @@
 .settings-dialog .settings-status{margin-top:10px;padding:10px 12px;border-radius:8px;background:#0a1422;color:#b9c9df;font:11px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .settings-dialog .warning{border-left:3px solid #d69a42;padding-left:12px}
 .settings-footnote{margin:0;color:#71849c;font:10px ui-monospace,monospace;text-align:center}
+
+/* Dexx live service-worker network inspector */
+.settings-dialog .settings-card textarea.small-code{min-height:62px}
+.network-log-list{display:grid;gap:6px;max-height:420px;overflow:auto;margin-top:10px}
+.network-log-entry{border:1px solid #2b405b;border-radius:7px;background:#091321;min-width:0}
+.network-log-entry summary{padding:8px 10px;cursor:pointer;color:#d7e6fa;font:11px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.network-log-entry pre{margin:0;padding:10px;border-top:1px solid #263b55;color:#a9c5e4;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.45 ui-monospace,monospace;max-height:300px;overflow:auto}

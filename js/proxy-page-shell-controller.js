@@ -65,6 +65,7 @@
 
   let observer = null;
   let currentTargetUrl = document.documentElement.dataset.n3xnTargetUrl || "";
+  let faviconFallbackAttempted = false;
 
   async function decodeProxyRoute(href) {
     try {
@@ -106,12 +107,23 @@
       document.documentElement.dataset.n3xnTargetUrl = currentTargetUrl || "";
       syncShellTab(currentTargetUrl, title);
 
-      const link = doc.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');
+      const link = doc.querySelector('link[rel~="icon"],link[rel="shortcut icon"],link[rel="apple-touch-icon"]');
+      let realIcon = "";
       if (link) {
-        const iconHref = new URL(link.getAttribute("href") || link.href, page.contentWindow.location.href);
-        if (["https:", "http:", "data:", "blob:"].includes(iconHref.protocol)) applyIdentity(title, iconHref.href);
+        try {
+          const base = currentTargetUrl || page.contentWindow.location.href;
+          const iconHref = new URL(link.getAttribute("href") || link.href, base);
+          if (["https:", "http:", "data:", "blob:"].includes(iconHref.protocol)) realIcon = iconHref.href;
+        } catch (_) {}
+      } else if (currentTargetUrl && !faviconFallbackAttempted) {
+        faviconFallbackAttempted = true;
+        try { realIcon = new URL("/favicon.ico", currentTargetUrl).href; } catch (_) {}
+        icon.onerror = () => {
+          if (readIdentityOverrides().favicon || !currentTargetUrl) return;
+          try { const host = new URL(currentTargetUrl).hostname; icon.href = "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=64"; } catch (_) {}
+        };
       }
-      applyIdentity(title, icon.href);
+      applyIdentity(title, realIcon || icon.href);
 
       if (observer) observer.disconnect();
       if (doc.documentElement && typeof MutationObserver !== "undefined") {

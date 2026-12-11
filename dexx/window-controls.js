@@ -105,7 +105,10 @@ function applyToTab(tab) {
   } catch (_) { /* A non-readable frame still receives frame-level visual/permission settings. */ }
   renderHud(tab);
 }
-function safeDisplayUrl(value) {\n  try { const url=new URL(value); for(const key of [...url.searchParams.keys()]) if(/token|auth|signature|secret|api.?key|code/i.test(key)) url.searchParams.set(key,"[redacted]"); return url.href; } catch (_) { return String(value || "").slice(0,500); }\n}\nfunction renderHud(tab) {
+function safeDisplayUrl(value) {
+  try { const url=new URL(value); for(const key of [...url.searchParams.keys()]) if(/token|auth|signature|secret|api.?key|code/i.test(key)) url.searchParams.set(key,"[redacted]"); return url.href; } catch (_) { return String(value || "").slice(0,500); }
+}
+function renderHud(tab) {
   const hud = $("dexx-window-hud"); if (!hud) return;
   const prefs = readSettings(tab);
   hud.hidden = !(prefs.extraInfo || prefs.fps);
@@ -128,7 +131,8 @@ function safeDisplayUrl(value) {\n  try { const url=new URL(value); for(const ke
     ["DOCUMENT", (()=>{try{return frame.contentDocument.readyState;}catch(_){return "cross-origin";}})()],
     ["NETWORK", navigator.onLine ? "online" : "offline"],
     ["USER AGENT", navigator.userAgent],
-    ["RESOURCES", (()=>{try{return frame.contentWindow.performance.getEntriesByType("resource").length+" loaded";}catch(_){return "unavailable";}})()],\n    ["JS MEMORY", (()=>{try{const m=frame.contentWindow.performance.memory;return m?Math.round(m.usedJSHeapSize/1048576)+" / "+Math.round(m.jsHeapSizeLimit/1048576)+" MB":"not exposed";}catch(_){return "unavailable";}})()]
+    ["RESOURCES", (()=>{try{return frame.contentWindow.performance.getEntriesByType("resource").length+" loaded";}catch(_){return "unavailable";}})()],
+    ["JS MEMORY", (()=>{try{const m=frame.contentWindow.performance.memory;return m?Math.round(m.usedJSHeapSize/1048576)+" / "+Math.round(m.jsHeapSizeLimit/1048576)+" MB":"not exposed";}catch(_){return "unavailable";}})()]
   );
   if (prefs.fps) rows.push(["FPS", String(fpsValue)+" (Dexx shell refresh)"]);
   hud.replaceChildren(...rows.map(([k,v]) => {

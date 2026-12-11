@@ -2,7 +2,8 @@ const DEFAULTS = {
   language: "en-US", region: "US", englishFirst: true, webrtc: "block",
   cloak: true, brightness: 100, contrast: 100, saturation: 100, zoom: 100,
   graphics: "auto", dock: "bottom", buttonDock: "bottom-right", extraInfo: false, fps: false,
-  f5Location: true, f5Title: true, f5Network: true, f5Viewport: true
+  f5Location: true, f5Title: true, f5Network: true, f5Viewport: true,
+  deviceProfile: "auto", titleOverride: "", faviconOverride: ""
 };
 const $ = id => document.getElementById(id);
 const SITE_PREFS_KEY = "n3xn_dexx_site_window_settings_v1";
@@ -11,6 +12,26 @@ const IDENTITY_KEY = "n3xn_dexx_identity_overrides_v1";
 const KEYBINDS_KEY = "n3xn_dexx_keybinds_v1";
 const D_POSITION_KEY = "n3xn_dexx_d_position_v1";
 const F5_POSITION_KEY = "n3xn_dexx_f5_position_v1";
+const DEVICE_PROFILES = {
+  laptop: { label:"Laptop", platform:"Win32", vendor:"Google Inc.", maxTouchPoints:0, userAgent:"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36" },
+  pc: { label:"PC", platform:"Win32", vendor:"Google Inc.", maxTouchPoints:0, userAgent:"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36" },
+  phone: { label:"Phone", platform:"Linux armv8l", vendor:"Google Inc.", maxTouchPoints:5, userAgent:"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Mobile Safari/537.36" },
+  ipod: { label:"iPod", platform:"iPod", vendor:"Apple Computer, Inc.", maxTouchPoints:5, userAgent:"Mozilla/5.0 (iPod touch; CPU iPhone OS 12_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1" },
+  tablet: { label:"Tablet", platform:"iPad", vendor:"Apple Computer, Inc.", maxTouchPoints:5, userAgent:"Mozilla/5.0 (iPad; CPU OS 13_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0 Mobile/15E148 Safari/604.1" },
+  chromebook: { label:"Chromebook", platform:"Linux x86_64", vendor:"Google Inc.", maxTouchPoints:0, userAgent:"Mozilla/5.0 (X11; CrOS x86_64 130.0.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36" },
+  windows: { label:"Windows", platform:"Win32", vendor:"Google Inc.", maxTouchPoints:0, userAgent:"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36" }
+};
+function detectDeviceProfile() {
+  const ua=navigator.userAgent||"", platform=navigator.userAgentData?.platform||navigator.platform||"";
+  if(/iPod/i.test(ua))return "ipod";
+  if(/iPad|Tablet/i.test(ua)||(/Mac/i.test(platform)&&navigator.maxTouchPoints>1))return "tablet";
+  if(/iPhone|Android.*Mobile|Mobile/i.test(ua))return "phone";
+  if(/CrOS/i.test(ua)||/Chrome OS/i.test(platform))return "chromebook";
+  if(/Windows/i.test(ua)||/Win/i.test(platform))return (screen.width||innerWidth)>=1600?"pc":"laptop";
+  if(/Mac/i.test(ua)||/Linux/i.test(ua))return (screen.width||innerWidth)>=1600?"pc":"laptop";
+  return "laptop";
+}
+function resolveDeviceProfile(value) { const key=value&&value!=="auto"?value:detectDeviceProfile();return DEVICE_PROFILES[key]||DEVICE_PROFILES.laptop; }
 let settingsScope = "global", keybindCapture = null, actionHandlers = {};
 function readSitePrefs() { try { return JSON.parse(localStorage.getItem(SITE_PREFS_KEY) || "{}") || {}; } catch (_) { return {}; } }
 function saveSitePrefs(value) { try { localStorage.setItem(SITE_PREFS_KEY, JSON.stringify(value)); } catch (_) {} }
@@ -108,11 +129,26 @@ function applyToTab(tab) {
       const lang = prefs.language === "auto" ? ((navigator.language || "en").split("-")[0] + "-" + prefs.region) : prefs.language;
       doc.documentElement.lang = lang;
       doc.documentElement.setAttribute("data-n3xn-region", prefs.region);
-      try { win.__N3XN_REGION = prefs.region; } catch (_) {}
+      const device=resolveDeviceProfile(prefs.deviceProfile);
+      doc.documentElement.setAttribute("data-n3xn-device-profile",prefs.deviceProfile||"auto");
+      try { win.__N3XN_REGION = prefs.region; win.__N3XN_DEVICE_PROFILE = prefs.deviceProfile||"auto"; } catch (_) {}
       try {
         Object.defineProperty(win.navigator, "language", { configurable:true, get:()=>lang });
         Object.defineProperty(win.navigator, "languages", { configurable:true, get:()=>[lang, lang.split("-")[0]] });
+        Object.defineProperty(win.navigator, "userAgent", { configurable:true, get:()=>device.userAgent });
+        Object.defineProperty(win.navigator, "appVersion", { configurable:true, get:()=>device.userAgent.replace(/^Mozilla\\//,"") });
+        Object.defineProperty(win.navigator, "platform", { configurable:true, get:()=>device.platform });
+        Object.defineProperty(win.navigator, "vendor", { configurable:true, get:()=>device.vendor });
+        Object.defineProperty(win.navigator, "maxTouchPoints", { configurable:true, get:()=>device.maxTouchPoints });
       } catch (_) {}
+      const titleOverride=String(prefs.titleOverride||"").trim();
+      if(titleOverride)doc.title=titleOverride;
+      const faviconOverride=String(prefs.faviconOverride||"").trim();
+      if(faviconOverride&&/^(https?:|data:image\\/)/i.test(faviconOverride)){
+        let favicon=doc.querySelector('link#n3xn-proxy-icon,link[rel~="icon"]');
+        if(!favicon){favicon=doc.createElement("link");favicon.rel="icon";(doc.head||doc.documentElement).append(favicon);}
+        favicon.href=faviconOverride;
+      }
       if (prefs.webrtc === "block") {
         try {
           if (win.RTCPeerConnection) Object.defineProperty(win, "RTCPeerConnection", { configurable:true, writable:true, value:undefined });
@@ -126,7 +162,9 @@ function applyToTab(tab) {
         const currentLang = current.language === "auto" ? ((navigator.language || "en").split("-")[0] + "-" + current.region) : current.language;
         try { win.navigator.serviceWorker?.controller?.postMessage({
           type:"N3XN_DEXX_WINDOW_SETTINGS", language:currentLang, region:current.region,
-          englishFirst:!!current.englishFirst
+          englishFirst:!!current.englishFirst,
+          deviceProfile:current.deviceProfile||"auto",
+          userAgent:resolveDeviceProfile(current.deviceProfile).userAgent
         }); } catch (_) {}
       };
       sendWindowPrefs();
@@ -195,18 +233,20 @@ function buildControls() {
   const cloak=el("button",{type:"button",id:"site-cloak-toggle",className:"site-cloak"},"Cloak tab: ON");host.append(cloak);
   section("Display and performance");addRange("brightness","Window brightness",35,150);addRange("contrast","Window contrast",50,150);addRange("saturation","Window color",0,200);addRange("zoom","Page zoom",75,125);addSelect("graphics","Graphics profile",[["auto","Automatic"],["performance","Performance"],["quality","Quality"],["pixelated","Low-power / pixelated"]]);addSelect("buttonDock","D button default position",[["bottom-right","Bottom right"],["bottom-left","Bottom left"],["left","Left side"],["right","Right side"],["top-right","Top right"],["top-left","Top left"],["hidden","Hidden"]]);
   section("F5 overlay");addCheck("extraInfo","Show F5 page information");addCheck("fps","Show VSync FPS");addCheck("f5Location","Show unproxied destination URL");addCheck("f5Title","Show real page title");addCheck("f5Viewport","Show page viewport");addCheck("f5Network","Show network status");
-  const identitySection=section("Global tab identity overrides");addField(identitySection,"Tab title override",el("input",{id:"global-title-override",type:"text",placeholder:"Blank = use real page title"}));addField(identitySection,"Favicon image URL",el("input",{id:"global-favicon-override",type:"url",placeholder:"https://… · blank = iframe favicon"}));
+  section("Device compatibility");addSelect("deviceProfile","Request device profile",[["auto","Auto-detect this device"],["laptop","Laptop"],["pc","PC / desktop"],["phone","Phone"],["ipod","iPod"],["tablet","Tablet / iPad"],["chromebook","Chromebook"],["windows","Windows desktop"]]);
+  const windowIdentity=section("This-window title / favicon");addField(windowIdentity,"Window tab title override",el("input",{type:"text","data-setting":"titleOverride",placeholder:"Blank = real page title"}));addField(windowIdentity,"Window favicon URL",el("input",{type:"url","data-setting":"faviconOverride",placeholder:"https://… · blank = real favicon"}));
+  const identitySection=section("Global title / favicon overrides");addField(identitySection,"Global tab title override",el("input",{id:"global-title-override",type:"text",placeholder:"Blank = use real page title"}));addField(identitySection,"Global favicon image URL",el("input",{id:"global-favicon-override",type:"url",placeholder:"https://… · blank = iframe favicon"}));
   const identityActions=el("div",{className:"site-settings-actions"}),saveIdentity=el("button",{type:"button",className:"primary"},"Save title / favicon overrides"),clearIdentity=el("button",{type:"button"},"Clear overrides");identityActions.append(saveIdentity,clearIdentity);host.append(identityActions);
   saveIdentity.addEventListener("click",()=>{const value={title:String($("global-title-override")?.value||"").trim().slice(0,180),favicon:String($("global-favicon-override")?.value||"").trim().slice(0,1200)};if(value.favicon&&!/^(https?:|data:image\/)/i.test(value.favicon)){alert("Favicon must be an HTTP(S) image URL or data:image URL.");return;}writeJson(IDENTITY_KEY,value);onChange(getActiveTab());renderControls();});
   clearIdentity.addEventListener("click",()=>{writeJson(IDENTITY_KEY,{});renderControls();onChange(getActiveTab());});
-  section("Global keybinds");const keyActions=[["toggleSettings","Toggle D settings"],["toggleF5","Toggle F5 overlay"],["reload","Reload page"],["back","Back"],["forward","Forward"],["newTab","New tab"],["closeTab","Close tab"],["home","New tab / Home"],["bookmark","Toggle bookmark"],["focusAddress","Focus address bar"],["popout","Open pop-out window"],["devtools","Toggle Eruda"],["reopenClosedTab","Reopen closed tab"]],keyList=el("div",{className:"site-keybind-list"});host.append(keyList);
+  section("Global keybinds");const keyActions=[["toggleSettings","Toggle D settings"],["toggleF5","Toggle F5 overlay"],["reload","Reload page"],["back","Back"],["forward","Forward"],["newTab","New tab"],["closeTab","Close tab"],["home","New tab / Home"],["bookmark","Toggle bookmark"],["focusAddress","Focus address bar"],["popout","Open pop-out window"],["cloakedPopout","Open about:blank cloaked pop-out"],["devtools","Toggle Eruda"],["reopenClosedTab","Reopen closed tab"]],keyList=el("div",{className:"site-keybind-list"});host.append(keyList);
   const renderKeybinds=()=>{keyList.replaceChildren();const saved=getKeybinds();for(const [action,label] of keyActions){const row=el("div",{className:"site-keybind-row"});row.append(el("span",{},label));const bind=el("button",{type:"button"},keybindLabel(saved[action]));bind.addEventListener("click",()=>{keybindCapture=action;bind.textContent="Press a key…";});const clear=el("button",{type:"button"},"×");clear.title="Clear keybind";clear.addEventListener("click",()=>{const next=getKeybinds();delete next[action];writeJson(KEYBINDS_KEY,next);renderKeybinds();});row.append(bind,clear);keyList.append(row);}};renderKeybinds();
   const actions=el("div",{className:"site-settings-actions"}),reset=el("button",{type:"button",id:"site-reset-settings"},"Reset global defaults"),apply=el("button",{type:"button",id:"site-apply-settings",className:"primary"},"Save global defaults");actions.append(reset,apply);host.append(actions);
   host.append(el("p",{className:"site-settings-note"},"Global settings are defaults for every Dexx window. This Window settings override them for the current page. D and F5 positions save globally and clamp after resizing. Keybinds are unassigned until recorded."));
-  host.addEventListener("input",event=>{const control=event.target.closest("[data-setting]");if(!control)return;const value=control.type==="checkbox"?control.checked:(control.type==="range"?Number(control.value):control.value);if(settingsScope==="global"){DEFAULTS[control.dataset.setting]=value;saveGlobalDefaults();const tab=getActiveTab();if(tab)applyToTab(tab);}else{const tab=getActiveTab();if(!tab)return;const prefs=readSettings(tab);prefs[control.dataset.setting]=value;saveSettings(tab,prefs);applyToTab(tab);}const out=host.querySelector('[data-output="'+control.dataset.setting+'"]');if(out)out.textContent=control.value+(["brightness","contrast","saturation"].includes(control.dataset.setting)?"%":"");renderHud(getActiveTab());});
+  host.addEventListener("input",event=>{const control=event.target.closest("[data-setting]");if(!control)return;if(control.dataset.setting==="faviconOverride"&&control.value&&!/^(https?:|data:image\\/)/i.test(control.value)){control.setCustomValidity("Use an HTTP(S) or data:image favicon URL.");control.reportValidity();return;}control.setCustomValidity?.("");const value=control.type==="checkbox"?control.checked:(control.type==="range"?Number(control.value):control.value);if(settingsScope==="global"){DEFAULTS[control.dataset.setting]=value;saveGlobalDefaults();const tab=getActiveTab();if(tab)applyToTab(tab);}else{const tab=getActiveTab();if(!tab)return;const prefs=readSettings(tab);prefs[control.dataset.setting]=value;saveSettings(tab,prefs);applyToTab(tab);}const out=host.querySelector('[data-output="'+control.dataset.setting+'"]');if(out)out.textContent=control.value+(["brightness","contrast","saturation"].includes(control.dataset.setting)?"%":"");renderHud(getActiveTab());});
   host.addEventListener("change",event=>{const control=event.target.closest("[data-setting]");if(!control)return;const tab=getActiveTab();if(tab)applyToTab(tab);onChange(tab);});
   cloak.addEventListener("click",()=>{const tab=getActiveTab();if(settingsScope==="global"){DEFAULTS.cloak=!DEFAULTS.cloak;saveGlobalDefaults();if(tab)applyToTab(tab);renderControls();return;}if(!tab||tab.shellManaged)return;const prefs=readSettings(tab);prefs.cloak=!prefs.cloak;saveSettings(tab,prefs);applyToTab(tab);renderControls();try{tab.frame.frame.contentWindow.location.reload();}catch(_){}});
-  reset.addEventListener("click",()=>{const tab=getActiveTab();if(settingsScope==="global"){Object.assign(DEFAULTS,{language:"en-US",region:"US",englishFirst:true,webrtc:"block",cloak:true,brightness:100,contrast:100,saturation:100,zoom:100,graphics:"auto",buttonDock:"bottom-right",extraInfo:false,fps:false,f5Location:true,f5Title:true,f5Network:true,f5Viewport:true});saveGlobalDefaults();}else if(tab){resetSiteSettings(tab);applyToTab(tab);}renderControls();});
+  reset.addEventListener("click",()=>{const tab=getActiveTab();if(settingsScope==="global"){Object.assign(DEFAULTS,{language:"en-US",region:"US",englishFirst:true,webrtc:"block",cloak:true,brightness:100,contrast:100,saturation:100,zoom:100,graphics:"auto",buttonDock:"bottom-right",extraInfo:false,fps:false,f5Location:true,f5Title:true,f5Network:true,f5Viewport:true,deviceProfile:"auto",titleOverride:"",faviconOverride:""});saveGlobalDefaults();}else if(tab){resetSiteSettings(tab);applyToTab(tab);}renderControls();});
   apply.addEventListener("click",()=>{const tab=getActiveTab();if(tab)applyToTab(tab);onChange(tab);host.hidden=true;host.classList.remove("floating-open");$("site-settings-toggle")?.setAttribute("aria-expanded","false");});
   document.addEventListener("keydown",event=>{
     if(keybindCapture){event.preventDefault();event.stopImmediatePropagation();if(event.key==="Escape"){keybindCapture=null;renderKeybinds();return;}if(["Shift","Control","Alt","Meta"].includes(event.key))return;const next=getKeybinds();next[keybindCapture]={code:event.code,ctrl:event.ctrlKey,alt:event.altKey,shift:event.shiftKey,meta:event.metaKey};writeJson(KEYBINDS_KEY,next);keybindCapture=null;renderKeybinds();return;}

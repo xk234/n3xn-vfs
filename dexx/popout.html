@@ -14,30 +14,12 @@
 <div id="dexx-window-hud" class="dexx-window-hud" hidden></div>
 <iframe id="n3xn-cloak-layer" title="Dexx cloaked content layer" src="about:blank" referrerpolicy="no-referrer" loading="eager" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen; microphone; camera; display-capture" allowfullscreen></iframe>
 <script>
-(function () {
+(async function () {
   const encoded = new URLSearchParams(location.search).get("url") || "";
   const layer = document.getElementById("n3xn-cloak-layer");
-  const decodeShuffle = (raw) => {
-    const match = /^_n3([0-9a-f]{8})_(.*)$/i.exec(String(raw));
-    if (!match) return decodeURIComponent(String(raw));
-    const base = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz~-";
-    const nonce = parseInt(match[1], 16) >>> 0;
-    let state = (nonce ^ 0x9e3779b9) >>> 0;
-    if (!state) state = 0x6d2b79f5;
-    const random = () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return state >>> 0; };
-    const dict = base.split("");
-    for (let i = dict.length - 1; i > 0; i--) { const j = random() % (i + 1); [dict[i], dict[j]] = [dict[j], dict[i]]; }
-    const input = match[2]; let out = "";
-    for (let i = 0; i < input.length; i++) {
-      const ch = input.charAt(i);
-      if (ch === "%" && i + 2 < input.length && /^[0-9a-f]{2}$/i.test(input.slice(i + 1, i + 3))) { out += input.slice(i, i + 3); i += 2; continue; }
-      const index = dict.indexOf(ch);
-      out += index < 0 ? ch : base.charAt(((index - i) % base.length + base.length) % base.length);
-    }
-    return decodeURIComponent(out);
-  };
+  const decodeShuffle = async (raw) => { const { decodePopoutTarget } = await import("/js/offline-proxy.js"); return decodePopoutTarget(raw); };
   try {
-    const target = new URL(decodeShuffle(encoded));
+    const target = new URL(await decodeShuffle(encoded));
     if (!["http:", "https:", "vfs:", "n3xn:", "file:"].includes(target.protocol)) throw new Error("Unsupported URL scheme");
     const proxiedUrl = "/dexx/" + encodeURIComponent(target.href);
     document.documentElement.dataset.n3xnTargetUrl = target.href;

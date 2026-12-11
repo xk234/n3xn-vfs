@@ -130,6 +130,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 </head>
 <body>
 <button id="n3xn-proxy-home" type="button" aria-label="Return to Dexx home" title="Home · Return to /dexx/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-7h6v7"/></svg><span>Home</span></button>
+<button id="site-settings-toggle" type="button" aria-label="Open Site Settings" title="Site Settings · This page only" aria-haspopup="true" aria-expanded="false" aria-controls="site-settings-menu" hidden>D</button>
 <button id="dexx-floating-button" class="dexx-floating-button dock-bottom-right" type="button" aria-label="Open Site Settings" title="Site Settings · This page only">D</button>
 <section id="site-settings-menu" class="site-settings-menu" aria-label="Settings for this page" hidden><div class="site-settings-head"><strong id="site-settings-title">Site Settings</strong><span>THIS WINDOW ONLY</span></div></section>
 <div id="dexx-window-hud" class="dexx-window-hud" hidden></div>

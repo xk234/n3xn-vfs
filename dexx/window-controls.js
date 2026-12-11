@@ -65,7 +65,10 @@ function applyToTab(tab) {
   frame.style.transform = prefs.graphics === "quality" ? "translateZ(0)" : "";
   frame.style.contain = prefs.graphics === "performance" ? "paint" : "";
   frame.style.zoom = (Number(prefs.zoom) || 100) + "%";
-  if (prefs.cloak) frame.setAttribute("data-n3xn-proxy-top-level","1");
+  // A standalone proxy pop-out is already the cloak shell. Do not mark its
+  // inner content iframe as a new top-level tab or it will recursively shell.
+  if (tab.shellManaged) frame.removeAttribute("data-n3xn-proxy-top-level");
+  else if (prefs.cloak) frame.setAttribute("data-n3xn-proxy-top-level","1");
   else frame.removeAttribute("data-n3xn-proxy-top-level");
   const allowed = new Set(String(frame.getAttribute("allow") || "fullscreen; autoplay; clipboard-read; clipboard-write; gamepad").split(";").map(x=>x.trim()).filter(Boolean));
   for (const feature of ["camera","microphone","display-capture"]) allowed.delete(feature);
@@ -166,7 +169,7 @@ function renderControls() {
     if(output) output.textContent=String(prefs[key])+(["brightness","contrast","saturation"].includes(key)?"%":"");
   });
   $("site-settings-title").textContent = tab?.url ? "Site Settings · "+new URL(tab.url).hostname : "Window Settings";
-  const cloak=$("site-cloak-toggle"); if(cloak) cloak.textContent=prefs.cloak?"Cloak tab: ON":"Cloak tab: OFF";
+  const cloak=$("site-cloak-toggle"); if(cloak) { cloak.textContent=tab?.shellManaged?"Cloak shell: ON (pop-out)":(prefs.cloak?"Cloak tab: ON":"Cloak tab: OFF"); cloak.disabled=!!tab?.shellManaged; }
   renderFloatingButton(tab);
   renderHud(tab);
 }
@@ -221,7 +224,7 @@ function buildControls() {
     const tab=getActiveTab(); if(tab) {applyToTab(tab);onChange(tab);}
   });
   cloak.addEventListener("click",()=>{
-    const tab=getActiveTab();if(!tab)return;
+    const tab=getActiveTab();if(!tab || tab.shellManaged)return;
     const prefs=readSettings(tab);prefs.cloak=!prefs.cloak;saveSettings(tab,prefs);applyToTab(tab);renderControls();
     try{tab.frame.frame.contentWindow.location.reload();}catch(_){}
   });

@@ -222,8 +222,7 @@ function isDexxProxyPath(url) {
   // remain static assets and continue through the normal Pages asset pipeline.
   return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~[nu]n?[012]/i.test(payload) ||
     /^~\.b\(/i.test(payload) || /^~\.h/i.test(payload) ||
-    /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a)(?:\/\/|%2f%2f)/i.test(payload) ||
-    /^[a-z0-9.-]+(?::\d+)?(?:%2f|%3f|%23)/i.test(payload);
+    /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a)(?:\/\/|%2f%2f)/i.test(payload);
 }
 
 function dexxRouteEvent(event, worker, policy = {}) {

@@ -74,6 +74,21 @@
         <button id="settings-close" type="button" aria-label="Close settings" title="Close settings">×</button>
       </div>
       <section class="settings-card">
+        <h2>Language &amp; region defaults</h2>
+        <p>Dexx requests English content first when supported. These defaults apply to new sites; per-site language and region overrides are saved from the Site Settings menu for each hostname. No translation service or page rewriting is used.</p>
+        <label for="global-page-language">Default page language</label>
+        <select id="global-page-language">
+          <option value="en-US">English (United States)</option><option value="en-GB">English (United Kingdom)</option><option value="en-CA">English (Canada)</option>
+          <option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="pt-BR">Portuguese</option>
+          <option value="ja-JP">Japanese</option><option value="ko-KR">Korean</option><option value="zh-CN">Chinese (Simplified)</option><option value="zh-TW">Chinese (Traditional)</option><option value="auto">Use browser default</option>
+        </select>
+        <label for="global-page-region">Default region</label>
+        <select id="global-page-region"><option>US</option><option>GB</option><option>CA</option><option>AU</option><option>NZ</option><option>IE</option><option>IN</option><option>MX</option><option>BR</option><option>FR</option><option>DE</option><option>ES</option><option>JP</option><option>KR</option><option>TW</option><option>CN</option><option>NL</option><option>SE</option><option>NO</option><option>SG</option></select>
+        <label class="checkline"><input id="global-english-first" type="checkbox" checked> Prefer English pages and send English first in language requests</label>
+        <div class="settings-actions"><button id="global-window-defaults-save" class="primary" type="button">Save language defaults</button></div>
+        <div class="settings-status">Language is sent as an Accept-Language request preference. A site can ignore it or choose its own locale.</div>
+      </section>
+      <section class="settings-card">
         <h2>Transport &amp; routing</h2>
         <p>Choose the Wisp transport used by Dexx. Settings are stored locally in this browser profile.</p>
         <label for="wisp-select">Wisp transport</label>

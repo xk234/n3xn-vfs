@@ -113,6 +113,7 @@
         <h2>UserScript</h2>
         <p>One persistent JavaScript UserScript. When enabled, it runs in the page context on HTML documents loaded through Dexx, including nested frames. It is injected at document start when the response allows script execution.</p>
         <label class="checkline"><input id="userscript-enabled" type="checkbox"> Enable UserScript on proxied pages</label>
+        <label for="userscript-runat">Execution phase</label><select id="userscript-runat"><option value="document-start">Document start</option><option value="document-end">Document end</option><option value="document-idle">Document idle</option></select>
         <label for="userscript-frames">Run UserScript in</label>
         <select id="userscript-frames"><option value="both">Top-level pages and iframes</option><option value="top">Top-level pages only</option><option value="iframes">Iframes only</option></select>
         <label for="userscript-matches">URL include patterns (one per line; * wildcard)</label>

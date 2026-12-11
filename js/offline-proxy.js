@@ -85,6 +85,8 @@ if (typeof window !== "undefined") {
     syncDexxRouteMode();
   });
 }
+// Seed the active service worker with the saved format on first load as well.
+syncDexxRouteMode();
 
 let PREFIX = (() => { try { const p = localStorage.getItem(ROUTE_PREFIX_KEY); return ROUTE_PREFIXES.includes(p) ? p : "/dexx/"; } catch (_) { return "/dexx/"; } })();
 function dexxCodecEncode(value) {

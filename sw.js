@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.99-beta — Dexx route palette, policies, and network inspector */
-const SHELL = "n3xn-shell-v4-0-99";
+/* n3xn VFS SW v4.0.100-beta — Scramjet route canonicalization fix */
+const SHELL = "n3xn-shell-v4-0-100";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v24";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v25";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -256,7 +256,15 @@ function dexxRouteEvent(event, worker, policy = {}) {
   // New proxy URLs are always canonicalized to /dexx/. Keep accepting
   // /scramjet/ in the source path for old bookmarks, but never generate it.
   const activePrefix = worker?.config?.prefix || DEXX_PREFIX;
-  url.pathname = activePrefix + (normalizeDexxTarget(normalizedPayload) || normalizedPayload);
+  // Scramjet expects its destination URL percent-encoded in the route path.
+  // A raw target such as "/dexx/https://app.css?v=..." is parsed as a proxy
+  // URL with an unrelated query string; Scramjet then throws "Invalid URL".
+  // Fold any query carried outside the route payload into the destination,
+  // encode the complete destination once, and leave no proxy-level query.
+  const routeTarget = (normalizeDexxTarget(normalizedPayload) || normalizedPayload) + url.search;
+  url.pathname = activePrefix + encodeURIComponent(routeTarget);
+  url.search = "";
+  url.hash = "";
   if (url.href === request.url && !headersChanged) return event;
   const wrapRequest = original => new Proxy(original, {
     get(target, property) {

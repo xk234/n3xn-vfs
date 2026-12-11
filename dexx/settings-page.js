@@ -36,17 +36,20 @@ async function writeUserScript(value) {
 function setStatus(id, message) { const node = $(id); if (node) node.textContent = message; }
 
 async function initUserScript() {
-  const enabled = $("userscript-enabled"), code = $("userscript-code");
+  const enabled = $("userscript-enabled"), code = $("userscript-code"), frames = $("userscript-frames"), matches = $("userscript-matches"), excludes = $("userscript-excludes");
   try {
     const saved = await readUserScript();
     enabled.checked = !!saved.enabled;
     code.value = String(saved.code || "");
+    frames.value = saved.frames || "both";
+    matches.value = String(saved.matches || "*");
+    excludes.value = String(saved.excludes || "");
     setStatus("userscript-status", saved.enabled ? "Enabled · saved locally" : "Disabled · saved locally");
   } catch (error) {
     setStatus("userscript-status", "Could not load UserScript: " + (error.message || error));
   }
   $("userscript-save").addEventListener("click", async () => {
-    const value = { enabled: enabled.checked, code: code.value, updatedAt: Date.now() };
+    const value = { enabled: enabled.checked, code: code.value, frames: frames.value, matches: matches.value, excludes: excludes.value, updatedAt: Date.now() };
     try {
       await writeUserScript(value);
       setStatus("userscript-status", (value.enabled ? "Enabled" : "Disabled") + " · saved " + new Date(value.updatedAt).toLocaleTimeString() + " · applies to newly loaded proxied pages");
@@ -58,7 +61,7 @@ async function initUserScript() {
     code.value = "";
     enabled.checked = false;
     try {
-      await writeUserScript({ enabled: false, code: "", updatedAt: Date.now() });
+      await writeUserScript({ enabled: false, code: "", frames: "both", matches: "*", excludes: "", updatedAt: Date.now() });
       setStatus("userscript-status", "Cleared and disabled.");
     } catch (error) {
       setStatus("userscript-status", "Clear failed: " + (error.message || error));
@@ -165,10 +168,66 @@ async function initUpdateChecker() {
   }
 }
 
+
+const networkRecords = [];
+function renderNetworkRecords() {
+  const host = $("network-log-list"), filter = String($("network-log-filter")?.value || "").toLowerCase();
+  if (!host) return;
+  host.replaceChildren();
+  const rows = networkRecords.filter(item => !filter || [item.url,item.method,item.phase,item.status,item.target,item.handler].join(" ").toLowerCase().includes(filter)).slice(-250).reverse();
+  for (const item of rows) {
+    const details = document.createElement("details");
+    details.className = "network-log-entry";
+    const summary = document.createElement("summary");
+    const status = item.status ? " · " + item.status : "";
+    summary.textContent = new Date(item.at || Date.now()).toLocaleTimeString() + " · " + (item.method || "?") + " · " + (item.phase || "event") + status + " · " + (item.url || "");
+    const pre = document.createElement("pre");
+    pre.textContent = JSON.stringify(item, null, 2);
+    details.append(summary, pre); host.append(details);
+  }
+  setStatus("network-log-status", "Live records: " + networkRecords.length + " · showing " + rows.length + " · maximum retained: 500");
+}
+function initNetworkInspector() {
+  const enabled = $("network-log-enabled");
+  if (!enabled) return;
+  const send = (type) => navigator.serviceWorker?.controller?.postMessage({type});
+  enabled.addEventListener("change", () => {
+    if (enabled.checked) {
+      if (!navigator.serviceWorker?.controller) {
+        enabled.checked = false;
+        setStatus("network-log-status", "No active service-worker controller. Reload Dexx after the root worker activates.");
+        return;
+      }
+      send("N3XN_SW_NETWORK_LOG_SUBSCRIBE");
+      setStatus("network-log-status", "Listening for service-worker requests…");
+    } else {
+      send("N3XN_SW_NETWORK_LOG_UNSUBSCRIBE");
+      setStatus("network-log-status", "Paused · " + networkRecords.length + " records retained.");
+    }
+  });
+  navigator.serviceWorker?.addEventListener("message", event => {
+    const data = event.data || {};
+    if (data.type !== "N3XN_SW_NETWORK_LOG") return;
+    networkRecords.push(data);
+    if (networkRecords.length > 500) networkRecords.splice(0, networkRecords.length - 500);
+    renderNetworkRecords();
+  });
+  $("network-log-filter")?.addEventListener("input", renderNetworkRecords);
+  $("network-log-clear")?.addEventListener("click", () => { networkRecords.length = 0; renderNetworkRecords(); });
+  $("network-log-export")?.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(networkRecords, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = "dexx-service-worker-network-log.json"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  renderNetworkRecords();
+}
+
 let settingsExtrasInitialized = false;
 export async function initSettingsExtras() {
   if (settingsExtrasInitialized) return;
   settingsExtrasInitialized = true;
   setStatus("transport-status", "Settings loaded · transport initializes when you test a Wisp.");
   await Promise.all([initUserScript(), initUpdateChecker()]);
+  initNetworkInspector();
 }

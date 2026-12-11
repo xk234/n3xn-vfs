@@ -63,7 +63,7 @@ function applyToTab(tab) {
   frame.style.imageRendering = prefs.graphics === "pixelated" ? "pixelated" : "auto";
   frame.style.willChange = prefs.graphics === "performance" ? "transform" : "auto";
   frame.style.transform = prefs.graphics === "quality" ? "translateZ(0)" : "";
-  frame.style.contain = prefs.graphics === "performance" ? "strict" : "";
+  frame.style.contain = prefs.graphics === "performance" ? "paint" : "";
   frame.style.zoom = (Number(prefs.zoom) || 100) + "%";
   if (prefs.cloak) frame.setAttribute("data-n3xn-proxy-top-level","1");
   else frame.removeAttribute("data-n3xn-proxy-top-level");
@@ -74,9 +74,10 @@ function applyToTab(tab) {
   try {
     const win = frame.contentWindow, doc = frame.contentDocument;
     if (doc?.documentElement) {
-      const lang = prefs.language === "auto" ? (navigator.language || "en-US") : prefs.language;
+      const lang = prefs.language === "auto" ? ((navigator.language || "en").split("-")[0] + "-" + prefs.region) : prefs.language;
       doc.documentElement.lang = lang;
       doc.documentElement.setAttribute("data-n3xn-region", prefs.region);
+      try { win.__N3XN_REGION = prefs.region; } catch (_) {}
       try {
         Object.defineProperty(win.navigator, "language", { configurable:true, get:()=>lang });
         Object.defineProperty(win.navigator, "languages", { configurable:true, get:()=>[lang, lang.split("-")[0]] });
@@ -91,7 +92,7 @@ function applyToTab(tab) {
       // The page's own service-worker client supplies its per-window request language.
       const sendWindowPrefs = () => {
         const current = readSettings(tab);
-        const currentLang = current.language === "auto" ? (navigator.language || "en-US") : current.language;
+        const currentLang = current.language === "auto" ? ((navigator.language || "en").split("-")[0] + "-" + current.region) : current.language;
         try { win.navigator.serviceWorker?.controller?.postMessage({
           type:"N3XN_DEXX_WINDOW_SETTINGS", language:currentLang, region:current.region,
           englishFirst:!!current.englishFirst

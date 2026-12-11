@@ -1,0 +1,54 @@
+/* n3xn VFS dedicated touch-first layout. Uses the same app, origin and storage as index.html. */
+html.n3xn-mobile-mode, html.n3xn-mobile-mode body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-behavior:none}
+html.n3xn-mobile-mode body{font-size:14px;-webkit-text-size-adjust:100%;touch-action:pan-y}
+html.n3xn-mobile-mode .screen{height:100dvh;min-height:0}
+html.n3xn-mobile-mode #auth-screen{padding:14px;overflow:auto;box-sizing:border-box}
+html.n3xn-mobile-mode .auth-container{width:min(100%,440px);max-width:100%;padding:24px 18px;box-sizing:border-box}
+html.n3xn-mobile-mode .auth-container input,html.n3xn-mobile-mode .auth-container button{font-size:16px;min-height:44px}
+html.n3xn-mobile-mode .topbar{padding:6px;gap:5px}
+html.n3xn-mobile-mode .brand{font-size:13px}
+html.n3xn-mobile-mode .path-bar{font-size:11px}
+html.n3xn-mobile-mode .topbar-controls .btn{min-width:38px;min-height:36px}
+html.n3xn-mobile-mode .user-area{gap:5px;padding:4px 0 7px;scroll-snap-type:x proximity}
+html.n3xn-mobile-mode .user-area .btn,html.n3xn-mobile-mode .user-area button{min-height:38px;padding:7px 10px;font-size:12px;scroll-snap-align:start}
+html.n3xn-mobile-mode .main-layout{min-height:0}
+html.n3xn-mobile-mode .workspace{flex-direction:column;min-height:0}
+html.n3xn-mobile-mode .activity-bar{order:0;width:100%;height:42px;min-height:42px;flex:0 0 42px;flex-direction:row;align-items:stretch;padding:2px 5px;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--border)}
+html.n3xn-mobile-mode .activity-item{width:48px;min-width:48px;height:38px;min-height:38px;border-left:0;border-bottom:2px solid transparent;font-size:18px;touch-action:manipulation}
+html.n3xn-mobile-mode .activity-item.active{border-bottom-color:var(--accent-blue,#007acc)}
+html.n3xn-mobile-mode .activity-spacer{display:none}
+html.n3xn-mobile-mode .sidebar{width:100%;max-width:100%;min-width:0;max-height:38dvh;flex:0 1 38dvh;border-right:0;border-bottom:1px solid var(--border)}
+html.n3xn-mobile-mode .main-layout.explorer-mode .sidebar{flex:1 1 auto;max-height:none}
+html.n3xn-mobile-mode .main-layout.editing-mode .sidebar{width:100%;flex:0 0 30dvh;max-height:30dvh}
+html.n3xn-mobile-mode .sidebar-header{min-height:44px;gap:6px;padding:6px 8px;flex-wrap:wrap}
+html.n3xn-mobile-mode .sidebar-actions{display:flex;gap:4px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+html.n3xn-mobile-mode .sidebar-actions .icon-btn{min-width:38px;min-height:38px}
+html.n3xn-mobile-mode .file-tree{min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+html.n3xn-mobile-mode .tree-item{min-height:38px;touch-action:pan-y}
+html.n3xn-mobile-mode .editor-area{width:100%;min-width:0;min-height:0;flex:1 1 auto}
+html.n3xn-mobile-mode .editor-toolbar{flex-wrap:wrap;min-height:42px}
+html.n3xn-mobile-mode .tabs{flex:1 1 100%;min-height:34px;max-width:100%;overflow-x:auto}
+html.n3xn-mobile-mode .run-bar{flex:1 1 100%;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:5px;gap:5px;touch-action:pan-x}
+html.n3xn-mobile-mode .run-bar>*{flex:0 0 auto;min-height:36px}
+html.n3xn-mobile-mode .run-bar select{max-width:150px}
+html.n3xn-mobile-mode .editor-split{min-height:0}
+html.n3xn-mobile-mode .terminal-panel{max-height:42dvh;height:160px;min-height:34px}
+html.n3xn-mobile-mode .terminal-header{min-height:40px;height:40px}
+html.n3xn-mobile-mode .terminal-header-actions .icon-btn{min-width:38px;min-height:36px}
+html.n3xn-mobile-mode .terminal-input-row{min-height:42px}
+html.n3xn-mobile-mode #terminal-input{font-size:16px;min-height:34px}
+html.n3xn-mobile-mode .statusbar{min-height:24px;padding:0 7px}
+html.n3xn-mobile-mode .chat-sidebar{width:100vw;height:100dvh;top:0;right:0}
+html.n3xn-mobile-mode .chat-sidebar-header{min-height:52px}
+html.n3xn-mobile-mode .chat-sidebar-body{overflow-y:auto;-webkit-overflow-scrolling:touch}
+html.n3xn-mobile-mode .chat-rooms input,html.n3xn-mobile-mode .chat-rooms select,html.n3xn-mobile-mode .chat-compose textarea{font-size:16px;min-height:42px}
+html.n3xn-mobile-mode .modal-overlay{padding:8px;align-items:flex-end}
+html.n3xn-mobile-mode .modal{width:100%;max-width:100%;max-height:88dvh;overflow:auto;padding:18px;box-sizing:border-box}
+html.n3xn-mobile-mode .modal-actions{position:sticky;bottom:0;background:var(--bg-panel);padding-top:10px}
+html.n3xn-mobile-mode button,html.n3xn-mobile-mode a,html.n3xn-mobile-mode select{touch-action:manipulation}
+html.n3xn-mobile-mode input,html.n3xn-mobile-mode textarea,html.n3xn-mobile-mode select{max-width:100%}
+@media(orientation:landscape) and (max-height:520px){
+  html.n3xn-mobile-mode .topbar{max-height:92px;overflow:hidden}
+  html.n3xn-mobile-mode .main-layout.editing-mode .sidebar{flex-basis:24dvh;max-height:24dvh}
+  html.n3xn-mobile-mode .terminal-panel{max-height:32dvh}
+}

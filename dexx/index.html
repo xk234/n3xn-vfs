@@ -34,6 +34,7 @@
       <button type="submit">Go</button>
     </form>
     <button id="bookmark" class="tool-button bookmark-action" type="button" title="Bookmark this page (Ctrl+D)" aria-label="Bookmark this page" aria-pressed="false">☆</button>
+    <button id="popout-tab" class="tool-button" type="button" title="Open current page in a separate window">↗ Pop out</button>
     <button id="new-tab" class="new-tab" title="New tab">＋</button>
   </nav>
   <div class="tab-strip" id="tabs" role="tablist" aria-label="Browser tabs"></div>
@@ -92,6 +93,14 @@
         <div class="settings-actions"><button id="monaco-warm-all" type="button">Cache all Monaco assets offline</button></div>
         <p id="monaco-warm-status">Full Monaco package cache is on demand.</p>
         <div id="transport-status" class="settings-status" role="status">Loading Dexx transport settings…</div>
+      </section>
+      <section class="settings-card">
+        <h2>Pop-out window preferences</h2>
+        <label for="popout-width">Window width</label><input id="popout-width" type="number" min="480" max="2400" value="1100">
+        <label for="popout-height">Window height</label><input id="popout-height" type="number" min="360" max="1600" value="800">
+        <label class="checkline"><input id="popout-resizable" type="checkbox" checked> Resizable pop-out</label>
+        <div class="settings-actions"><button id="popout-save" class="primary" type="button">Save pop-out preferences</button></div>
+        <div id="popout-status" class="settings-status" role="status">Pop-outs use the same routing, UserScript, and frame settings.</div>
       </section>
       <section class="settings-card">
         <h2>Proxy frame policy</h2>

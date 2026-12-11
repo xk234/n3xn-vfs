@@ -1632,11 +1632,11 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
         const code = String(userScript.code || "").replace(/<\/script/gi, "<\\/script");
         const runAt = userScript.runAt || "document-start";
         const wrapped = runAt === "document-end"
-          ? 'var n3xnRun=function(){\\n' + code + '\\n};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",n3xnRun,{once:true});else setTimeout(n3xnRun,0);'
+          ? 'var n3xnRun=function(){\n' + code + '\n};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",n3xnRun,{once:true});else setTimeout(n3xnRun,0);'
           : runAt === "document-idle"
-            ? 'var n3xnRun=function(){\\n' + code + '\\n};var n3xnIdle=function(){if("requestIdleCallback" in window)requestIdleCallback(n3xnRun);else setTimeout(n3xnRun,50);};if(document.readyState==="complete")n3xnIdle();else window.addEventListener("load",n3xnIdle,{once:true});'
+            ? 'var n3xnRun=function(){\n' + code + '\n};var n3xnIdle=function(){if("requestIdleCallback" in window)requestIdleCallback(n3xnRun);else setTimeout(n3xnRun,50);};if(document.readyState==="complete")n3xnIdle();else window.addEventListener("load",n3xnIdle,{once:true});'
             : code;
-        tags += '<script data-n3xn-userscript="1" data-n3xn-userscript-frame="' + (isTop ? "top" : "iframe") + '" data-n3xn-userscript-runat="' + runAt + '"' + nonceAttr + '>' + wrapped + '</script>\\n';
+        tags += '<script data-n3xn-userscript="1" data-n3xn-userscript-frame="' + (isTop ? "top" : "iframe") + '" data-n3xn-userscript-runat="' + runAt + '"' + nonceAttr + '>' + wrapped + '</script>\n';
       }
     }
     if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, tags + "</head>");

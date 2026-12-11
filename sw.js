@@ -1433,18 +1433,21 @@ function unwrapDexxRoutePayload(payload) {
   return current;
 }
 
+function normalizeDexxTarget(value) {
+  const target = String(value || "").trim();
+  if (/^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(target)) return target;
+  if (/^(?:localhost|[a-z0-9][a-z0-9.-]*)(?::\d+)?(?:[\/?#]|$)/i.test(target)) return "https://" + target.replace(/^\/+/,"");
+  return target;
+}
 function dexxTargetUrlFromRoute(requestUrl) {
   try {
     const url = new URL(requestUrl);
     const prefix = DEXX_PREFIXES.find(item => url.pathname.startsWith(item));
     if (!prefix) return "";
     const payload = unwrapDexxRoutePayload(url.pathname.slice(prefix.length));
-    const target = /^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(payload) ? payload :
-      (/^(?:localhost|[a-z0-9][a-z0-9.-]*)(?::\d+)?(?:[\/?#]|$)/i.test(payload) ? "https://" + payload : "");
-    return target;
-  } catch (_) {
-    return "";
-  }
+    const target = normalizeDexxTarget(payload);
+    return /^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(target) ? target : "";
+  } catch (_) { return ""; }
 }
 
 function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest = true, destination = "document") {

@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/dexx/popout.css?v=dexx-popout-5">
 </head>
 <body>
-<button id="site-settings-toggle" type="button" aria-label="Open Site Settings" title="Site Settings · This page only" aria-haspopup="true" aria-expanded="false" aria-controls="site-settings-menu" hidden>D</button>
+<button id="site-settings-toggle" type="button" aria-label="Open Site Settings" title="Global / This Window settings" aria-haspopup="true" aria-expanded="false" aria-controls="site-settings-menu" hidden>D</button>
 <button id="dexx-floating-button" class="dexx-floating-button dock-bottom-right" type="button" aria-label="Open Site Settings" title="Site Settings · This page only">D</button>
 <section id="site-settings-menu" class="site-settings-menu" aria-label="Settings for this page" hidden><div class="site-settings-head"><strong id="site-settings-title">Site Settings</strong><span>THIS WINDOW ONLY</span></div></section>
 <div id="dexx-window-hud" class="dexx-window-hud" hidden></div>
@@ -34,7 +34,7 @@
     layer.addEventListener("load", () => {
       const attachControls = () => {
         const controls = document.createElement("script");
-        controls.src = "/js/proxy-page-shell-controller.js?v=dexx-popout-controls-7";
+        controls.src = "/js/proxy-page-shell-controller.js?v=dexx-popout-controls-8";
         document.body.append(controls);
       };
       const nested = layer.contentDocument?.getElementById("n3xn-nested-shell");

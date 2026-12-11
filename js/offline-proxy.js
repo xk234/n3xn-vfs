@@ -48,6 +48,8 @@ let routeMode = (() => {
     return ["0","false","off","disabled"].includes(String(legacy || "").toLowerCase()) ? "percent" : "shuffle";
   } catch (_) { return "shuffle"; }
 })();
+routeShuffleEnabled = routeMode === "shuffle";
+globalThis["dexx.25"] = routeShuffleEnabled;
 let PREFIX = (() => { try { const p = localStorage.getItem(ROUTE_PREFIX_KEY); return ROUTE_PREFIXES.includes(p) ? p : "/dexx/"; } catch (_) { return "/dexx/"; } })();
 function dexxCodecEncode(value) {
   if (!value) return value;

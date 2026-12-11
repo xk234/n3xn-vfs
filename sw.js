@@ -245,9 +245,11 @@ function dexxRouteEvent(event, worker, policy = {}) {
   const headerOverrides = new Headers(request.headers);
   let headersChanged = false;
   const windowPrefs = DEXX_WINDOW_SETTINGS.get(event.clientId || "");
-  if (windowPrefs && !headerOverrides.has("Accept-Language")) {
-    const lang = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i.test(windowPrefs.language || "") ? windowPrefs.language : "en-US";
-    const englishFirst = windowPrefs.englishFirst !== false;
+  if (!headerOverrides.has("Accept-Language")) {
+    // English is the safe first-request default too, before a newly created
+    // iframe has had a chance to register its own per-window preferences.
+    const lang = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i.test(windowPrefs?.language || "") ? windowPrefs.language : "en-US";
+    const englishFirst = windowPrefs ? windowPrefs.englishFirst !== false : true;
     const languageHeader = englishFirst && !/^en(?:-|$)/i.test(lang)
       ? "en-US,en;q=0.9," + lang + ";q=0.7"
       : lang + "," + lang.split("-")[0] + ";q=0.9";

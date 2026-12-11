@@ -62,3 +62,23 @@
 .hud-row b{color:#78baff;font-weight:700;letter-spacing:.05em}
 .hud-row span{overflow-wrap:anywhere;color:#e1ebf8}
 @media(max-width:650px){.site-settings-toggle{font-size:10px;padding:6px}.site-settings-menu{position:fixed;top:100px;left:8px;width:calc(100vw - 16px);max-height:calc(100dvh - 120px)}.dexx-window-hud.dock-left,.dexx-window-hud.dock-right{max-width:calc(100% - 24px);max-height:38%;top:auto;bottom:12px}.dexx-window-hud.dock-right{left:auto}}
+
+
+/* Optional floating Dexx quick-control button */
+.dexx-floating-button{position:fixed;z-index:9500;right:16px;bottom:16px;width:44px;height:44px;border:1px solid #83b9ff88;border-radius:50%;background:linear-gradient(145deg,#24558a,#12243a);color:#fff;font:900 16px system-ui;box-shadow:0 6px 24px #0009;cursor:pointer;display:grid;place-items:center}
+.dexx-floating-button:hover{filter:brightness(1.2);transform:translateY(-1px)}
+.dexx-floating-button[hidden]{display:none}
+.dexx-floating-button.dock-bottom-right{right:16px;bottom:16px;left:auto;top:auto}
+.dexx-floating-button.dock-bottom-left{left:16px;bottom:16px;right:auto;top:auto}
+.dexx-floating-button.dock-left{left:12px;top:50%;right:auto;bottom:auto;transform:translateY(-50%)}
+.dexx-floating-button.dock-right{right:12px;top:50%;left:auto;bottom:auto;transform:translateY(-50%)}
+.dexx-floating-button.dock-top-right{right:16px;top:62px;left:auto;bottom:auto}
+.dexx-floating-button.dock-top-left{left:16px;top:62px;right:auto;bottom:auto}
+.site-settings-menu.floating-open{position:fixed;z-index:10001;top:auto;left:auto;right:14px;bottom:70px}
+.site-settings-menu.floating-open.anchor-bottom-left{left:14px;right:auto;bottom:70px;top:auto}
+.site-settings-menu.floating-open.anchor-bottom-right{right:14px;left:auto;bottom:70px;top:auto}
+.site-settings-menu.floating-open.anchor-left{left:68px;right:auto;top:50%;bottom:auto;transform:translateY(-50%)}
+.site-settings-menu.floating-open.anchor-right{right:68px;left:auto;top:50%;bottom:auto;transform:translateY(-50%)}
+.site-settings-menu.floating-open.anchor-top-right{right:14px;left:auto;top:112px;bottom:auto}
+.site-settings-menu.floating-open.anchor-top-left{left:14px;right:auto;top:112px;bottom:auto}
+.site-settings-menu.floating-open.anchor-hidden{right:14px;left:auto;bottom:14px;top:auto}

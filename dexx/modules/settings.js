@@ -56,6 +56,7 @@ export function createSettingsController(proxy, status) {
     const button = $("security-shuffle-toggle");
     if (!button) return;
     const enabled = proxy.isUrlShuffleEnabled();
+    if ($("route-mode")) $("route-mode").value = proxy.getRouteMode();
     button.textContent = enabled ? "Disable Security Shuffling" : "Enable Security Shuffling";
     button.setAttribute("aria-pressed", String(enabled));
     button.title = enabled

@@ -238,6 +238,9 @@ function dexxRouteEvent(event, worker, policy = {}) {
   // URL pointing back at this origin, which Scramjet correctly rejects.
   const normalizedPayload = unwrapDexxRoutePayload(payload);
   const normalizedTarget = normalizeDexxTarget(normalizedPayload);
+  // A proxy route must decode to an explicit destination URL. Never let an
+  // ambiguous relative path fall through to the local n3xn/VFS origin.
+  if (!/^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(normalizedTarget)) return event;
   const headerOverrides = new Headers(request.headers);
   let headersChanged = false;
   for (const line of String(policy.customHeaders || "").split(/[\n]/)) {
@@ -1537,7 +1540,7 @@ function unwrapDexxRoutePayload(payload) {
 function normalizeDexxTarget(value) {
   const target = String(value || "").trim();
   if (/^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(target)) return target;
-  if (/^(?:localhost|[a-z0-9][a-z0-9.-]*)(?::\d+)?(?:[\/?#]|$)/i.test(target)) return "https://" + target.replace(/^\/+/,"");
+  // Bare hostnames are not destinations; require an explicit scheme.
   return target;
 }
 function dexxTargetUrlFromRoute(requestUrl) {
@@ -2718,7 +2721,7 @@ self.addEventListener("message", event => {
     self["dexx.25"] = data.enabled;
   }
   if (data.type === "N3XN_URL_ROUTE_MODE" && typeof data.mode === "string" &&
-      ["shuffle","percent","scramjet","host","base64","base64url","hex","uri"].includes(data.mode)) {
+      ["shuffle","percent","scramjet","base64","base64url","hex","uri"].includes(data.mode)) {
     self.__n3xnDexxRouteMode = data.mode;
     self["dexx.25"] = data.mode === "shuffle";
   }

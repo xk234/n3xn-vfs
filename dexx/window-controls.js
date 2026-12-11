@@ -1,11 +1,17 @@
 const DEFAULTS = {
   language: "en-US", region: "US", englishFirst: true, webrtc: "block",
   cloak: true, brightness: 100, contrast: 100, saturation: 100, zoom: 100,
-  graphics: "auto", dock: "bottom", buttonDock: "bottom-right", extraInfo: false, fps: false
+  graphics: "auto", dock: "bottom", buttonDock: "bottom-right", extraInfo: false, fps: false,
+  f5Location: true, f5Title: true, f5Network: true, f5Viewport: true
 };
 const $ = id => document.getElementById(id);
 const SITE_PREFS_KEY = "n3xn_dexx_site_window_settings_v1";
 const GLOBAL_PREFS_KEY = "n3xn_dexx_window_defaults_v1";
+const IDENTITY_KEY = "n3xn_dexx_identity_overrides_v1";
+const KEYBINDS_KEY = "n3xn_dexx_keybinds_v1";
+const D_POSITION_KEY = "n3xn_dexx_d_position_v1";
+const F5_POSITION_KEY = "n3xn_dexx_f5_position_v1";
+let settingsScope = "window", keybindCapture = null, actionHandlers = {};
 function readSitePrefs() { try { return JSON.parse(localStorage.getItem(SITE_PREFS_KEY) || "{}") || {}; } catch (_) { return {}; } }
 function saveSitePrefs(value) { try { localStorage.setItem(SITE_PREFS_KEY, JSON.stringify(value)); } catch (_) {} }
 function hostKey(url) { try { return new URL(url).hostname.toLowerCase(); } catch (_) { return ""; } }
@@ -19,7 +25,7 @@ const REGIONS = ["US","GB","CA","AU","NZ","IE","IN","MX","BR","FR","DE","ES","JP
 let getActiveTab = () => null;
 let onChange = () => {};
 let hudTimer = 0, rafCount = 0, fpsValue = 0, lastFpsAt = 0;
-function readSettings(tab) { return { ...DEFAULTS, ...(tab?.windowSettings || {}) }; }
+function readSettings(tab) { return { ...DEFAULTS, ...(settingsForUrl(tab?.url) || {}), ...(tab?.windowSettings || {}) }; }
 function settingsForUrl(url) { const host=hostKey(url); const saved=host ? readSitePrefs()[host] : null; return saved && typeof saved === "object" ? { ...saved } : null; }
 function saveSettings(tab, value) {
   if (!tab) return;
@@ -35,6 +41,25 @@ function resetSiteSettings(tab) {
   tab.windowSettings=null;
   onChange(tab);
 }
+function readJson(key, fallback={}) { try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; } catch (_) { return fallback; } }
+function writeJson(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {} }
+function applyStoredPosition(node, key) {
+  const pos=readJson(key,null);if(!node||!pos||!Number.isFinite(pos.x)||!Number.isFinite(pos.y))return;
+  const rect=node.getBoundingClientRect(),x=Math.max(0,Math.min(innerWidth-rect.width,pos.x)),y=Math.max(0,Math.min(innerHeight-rect.height,pos.y));
+  Object.assign(node.style,{position:"fixed",left:x+"px",top:y+"px",right:"auto",bottom:"auto",margin:"0",transform:"none",touchAction:"none"});
+  if(x!==pos.x||y!==pos.y)writeJson(key,{x,y});
+}
+function installDrag(node,key,onTap) {
+  if(!node||node.dataset.dragReady==="1")return;node.dataset.dragReady="1";applyStoredPosition(node,key);let drag=null;
+  node.addEventListener("pointerdown",event=>{if(event.button!==0||!event.isPrimary)return;const rect=node.getBoundingClientRect();drag={id:event.pointerId,sx:event.clientX,sy:event.clientY,x:rect.left,y:rect.top,moved:false};try{node.setPointerCapture(event.pointerId);}catch(_){}});
+  node.addEventListener("pointermove",event=>{if(!drag||drag.id!==event.pointerId)return;const dx=event.clientX-drag.sx,dy=event.clientY-drag.sy;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;event.preventDefault();const rect=node.getBoundingClientRect(),x=Math.max(0,Math.min(innerWidth-rect.width,drag.x+dx)),y=Math.max(0,Math.min(innerHeight-rect.height,drag.y+dy));Object.assign(node.style,{position:"fixed",left:x+"px",top:y+"px",right:"auto",bottom:"auto",margin:"0",transform:"none",touchAction:"none"});writeJson(key,{x,y});});
+  const finish=event=>{if(!drag||drag.id!==event.pointerId)return;const moved=drag.moved;drag=null;try{node.releasePointerCapture(event.pointerId);}catch(_){}if(moved){event.preventDefault();event.stopPropagation();}};
+  node.addEventListener("pointerup",finish);node.addEventListener("pointercancel",finish);if(onTap)node.addEventListener("click",onTap);
+}
+function saveGlobalDefaults(){writeJson(GLOBAL_PREFS_KEY,DEFAULTS);}
+function getKeybinds(){return readJson(KEYBINDS_KEY,{});}
+function keybindLabel(binding){return binding?[binding.ctrl&&"Ctrl",binding.alt&&"Alt",binding.shift&&"Shift",binding.meta&&"Meta",binding.code].filter(Boolean).join("+"):"Not set";}
+function isTypingTarget(target){return !!target?.closest?.("input,textarea,select,[contenteditable=true]");}
 function el(tag, attrs = {}, text = "") {
   const node = document.createElement(tag);
   for (const [key,value] of Object.entries(attrs)) {
@@ -55,6 +80,7 @@ function renderFloatingButton(tab) {
   const dock=readSettings(tab).buttonDock || "bottom-right";
   button.hidden=dock==="hidden";
   button.className="dexx-floating-button dock-"+dock;
+  applyStoredPosition(button,D_POSITION_KEY);
   const fallback=$("site-settings-toggle");
   if (fallback && tab?.shellManaged) fallback.hidden=dock!=="hidden";
 }
@@ -122,137 +148,83 @@ function safeDisplayUrl(value) {
   try { const url=new URL(value); for(const key of [...url.searchParams.keys()]) if(/token|auth|signature|secret|api.?key|code/i.test(key)) url.searchParams.set(key,"[redacted]"); return url.href; } catch (_) { return String(value || "").slice(0,500); }
 }
 function renderHud(tab) {
-  const hud = $("dexx-window-hud"); if (!hud) return;
-  const prefs = readSettings(tab);
-  hud.hidden = !(prefs.extraInfo || prefs.fps);
-  hud.className = "dexx-window-hud";
-  if (hud.hidden) return;
-  const frame = tab?.frame?.frame;
-  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  let target = tab?.url || "New tab", title = tab?.title || "New tab", pageSize = "—";
-  try { const doc = frame?.contentDocument; if (doc) { title = doc.title || title; pageSize = doc.documentElement.clientWidth + " × " + doc.documentElement.clientHeight; } } catch (_) {}
+  const hud=$("dexx-window-hud");if(!hud)return;const prefs=readSettings(tab);hud.hidden=!(prefs.extraInfo||prefs.fps);hud.className="dexx-window-hud";if(hud.hidden)return;
+  const frame=tab?.frame?.frame,connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection,target=tab?.realUrl||tab?.url||"New tab";
+  let title=tab?.title||"New tab",pageSize="—";
+  try{let win=frame?.contentWindow,doc=frame?.contentDocument;for(let depth=0;depth<8&&doc;depth++){const inner=doc.querySelector("#n3xn-proxy-page");if(!inner)break;win=inner.contentWindow;doc=inner.contentDocument||doc;}if(doc){title=doc.title||title;pageSize=doc.documentElement.clientWidth+" × "+doc.documentElement.clientHeight;}}catch(_){}
   hud.replaceChildren();
-  if (prefs.extraInfo) {
-    const info = el("div", { className: "hud-info" });
-    info.textContent = ["F5 · DEXX PAGE INFO",title,safeDisplayUrl(target),"VIEWPORT " + pageSize,"NETWORK " + (navigator.onLine ? "online" : "offline"),"CONNECTION " + (connection ? [connection.effectiveType || "unknown",connection.downlink ? connection.downlink + " Mbps" : "",connection.rtt ? connection.rtt + " ms RTT" : ""].filter(Boolean).join(" · ") : "unavailable"),"LANG / REGION " + prefs.language + " · " + prefs.region,"WEBRTC " + prefs.webrtc.toUpperCase() + " · CLOAK " + (prefs.cloak ? "ON" : "OFF")].join("\n");
-    hud.append(info);
+  if(prefs.extraInfo){
+    const info=el("div",{className:"hud-info","aria-label":"Drag F5 page details to reposition"});
+    const lines=["F5 · DEXX PAGE INFO"];
+    if(prefs.f5Title)lines.push("TITLE "+title);
+    if(prefs.f5Location)lines.push("UNPROXIED LOCATION "+safeDisplayUrl(target));
+    if(prefs.f5Viewport)lines.push("VIEWPORT "+pageSize);
+    if(prefs.f5Network)lines.push("NETWORK "+(navigator.onLine?"online":"offline")+" · "+(connection?[connection.effectiveType||"unknown",connection.downlink?connection.downlink+" Mbps":"",connection.rtt?connection.rtt+" ms RTT":""].filter(Boolean).join(" · "):"connection info unavailable"));
+    lines.push("LANG / REGION "+prefs.language+" · "+prefs.region,"WEBRTC "+prefs.webrtc.toUpperCase()+" · CLOAK "+(prefs.cloak?"ON":"OFF"));
+    info.textContent=lines.join("\n");hud.append(info);installDrag(info,F5_POSITION_KEY);applyStoredPosition(info,F5_POSITION_KEY);
   }
-  if (prefs.fps) { const fps = el("div", { className: "hud-fps" }); fps.textContent = "FPS " + fpsValue; hud.append(fps); }
+  if(prefs.fps){const fps=el("div",{className:"hud-fps"});fps.textContent="FPS "+fpsValue;hud.append(fps);}
 }
 function updateFps() {
   rafCount++;
   const now=performance.now();
-  if (now-lastFpsAt>=1000) { fpsValue=Math.round(rafCount*1000/(now-lastFpsAt||1000)); rafCount=0; lastFpsAt=now; renderHud(getActiveTab()); }
+  if (now-lastFpsAt>=1000) { fpsValue=Math.round(rafCount*1000/(now-lastFpsAt||1000)); rafCount=0; lastFpsAt=now; const label=$("dexx-window-hud")?.querySelector(".hud-fps"); if(label)label.textContent="FPS "+fpsValue; }
   requestAnimationFrame(updateFps);
 }
 function renderControls() {
-  const tab=getActiveTab(), prefs=readSettings(tab), host=$("site-settings-menu");
-  if (!host) return;
-  host.classList.remove("anchor-bottom-right","anchor-bottom-left","anchor-left","anchor-right","anchor-top-right","anchor-top-left");
-  host.classList.add("anchor-"+(prefs.buttonDock || "bottom-right"));
-  host.querySelectorAll("[data-setting]").forEach(control => {
-    const key=control.dataset.setting;
-    if (control.type==="checkbox") control.checked=!!prefs[key];
-    else control.value=String(prefs[key]);
-    const output=host.querySelector('[data-output="'+key+'"]');
-    if(output) output.textContent=String(prefs[key])+(["brightness","contrast","saturation"].includes(key)?"%":"");
-  });
-  $("site-settings-title").textContent = tab?.url ? "Site Settings · "+new URL(tab.url).hostname : "Window Settings";
-  const cloak=$("site-cloak-toggle"); if(cloak) { cloak.textContent=tab?.shellManaged?"Cloak shell: ON (pop-out)":(prefs.cloak?"Cloak tab: ON":"Cloak tab: OFF"); cloak.disabled=!!tab?.shellManaged; }
-  renderFloatingButton(tab);
-  renderHud(tab);
+  const tab=getActiveTab(),prefs=settingsScope==="global"?DEFAULTS:readSettings(tab),host=$("site-settings-menu");if(!host)return;
+  host.querySelectorAll("[data-setting]").forEach(control=>{const key=control.dataset.setting;if(control.type==="checkbox")control.checked=!!prefs[key];else control.value=String(prefs[key]);const out=host.querySelector('[data-output="'+key+'"]');if(out)out.textContent=String(prefs[key])+([ "brightness","contrast","saturation"].includes(key)?"%":"");});
+  $("site-settings-title").textContent=settingsScope==="global"?"Global Dexx Settings":(tab?.url?"This Window · "+hostKey(tab.url):"This Window Settings");
+  const scopeLabel=host.querySelector("[data-scope-label]");if(scopeLabel)scopeLabel.textContent=settingsScope==="global"?"GLOBAL DEFAULTS":"THIS WINDOW ONLY";
+  const identity=readJson(IDENTITY_KEY,{}),titleInput=$("global-title-override"),faviconInput=$("global-favicon-override");
+  if(titleInput&&document.activeElement!==titleInput)titleInput.value=identity.title||"";if(faviconInput&&document.activeElement!==faviconInput)faviconInput.value=identity.favicon||"";
+  const cloak=$("site-cloak-toggle");if(cloak){cloak.textContent=tab?.shellManaged?"Cloak shell: ON (pop-out)":(prefs.cloak?"Cloak tab: ON":"Cloak tab: OFF");cloak.disabled=!!tab?.shellManaged;}
+  host.querySelectorAll("[data-scope]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.scope===settingsScope)));
+  renderFloatingButton(tab);renderHud(tab);
 }
 function buildControls() {
-  const host=$("site-settings-menu"); if(!host || host.dataset.ready==="1") return; host.dataset.ready="1";
-  const addSelect=(key,label,options)=>{
-    const select=el("select",{"data-setting":key});
-    for(const [value,name] of options) select.append(el("option",{value},name));
-    addField(host,label,select);
-  };
-  const addCheck=(key,label)=>{
-    const input=el("input",{type:"checkbox","data-setting":key});
-    const wrap=el("label",{className:"site-check"}); wrap.append(input,el("span",{},label)); host.append(wrap);
-  };
-  const addRange=(key,label,min,max)=>{
-    const input=el("input",{type:"range",min:String(min),max:String(max),step:"5","data-setting":key});
-    const field=el("label",{className:"site-field"});
-    const head=el("span",{},label); const out=el("output",{"data-output":key},"100%");
-    head.append(out); field.append(head,input); host.append(field);
-  };
-  addCheck("englishFirst","Prefer English pages and request English content where supported");
-  addSelect("language","Language for this window",LANGUAGES);
-  addSelect("region","Region",REGIONS.map(x=>[x,x]));
-  addSelect("webrtc","WebRTC / camera / microphone", [["block","Block WebRTC and media capture"],["allow","Allow when the site requests it"]]);
-  const cloak=el("button",{type:"button",id:"site-cloak-toggle",className:"site-cloak"},"Cloak tab: ON"); host.append(cloak);
-  addRange("brightness","Window brightness",35,150);
-  addRange("contrast","Window contrast",50,150);
-  addRange("saturation","Window color",0,200);
-  addRange("zoom","Page zoom",75,125);
-  addSelect("graphics","Graphics profile",[["auto","Automatic"],["performance","Performance"],["quality","Quality"],["pixelated","Low-power / pixelated"]]);
-  addSelect("buttonDock","Dexx quick button position",[["bottom-right","Bottom right"],["bottom-left","Bottom left"],["left","Left side"],["right","Right side"],["top-right","Top right"],["top-left","Top left"],["hidden","Hidden"]]);
-  addCheck("extraInfo","Display extra page and connection information (F5-style)");
-  addCheck("fps","Show FPS counter");
-  const actions=el("div",{className:"site-settings-actions"});
-  const reset=el("button",{type:"button"},"Reset this window");
-  const apply=el("button",{type:"button",className:"primary"},"Apply to this window");
-  actions.append(reset,apply); host.append(actions);
-  const note=el("p",{className:"site-settings-note"},"Per-tab controls. English preference sends an Accept-Language request hint; sites may ignore it. Cloaking reloads the current page when toggled. F5 page details and FPS appear as transparent corner text. FPS measures the Dexx shell refresh loop, not the site's internal renderer; it follows requestAnimationFrame / VSync.");
-  host.append(note);
-  host.addEventListener("input",event=>{
-    const control=event.target.closest("[data-setting]"); if(!control)return;
-    const tab=getActiveTab(); if(!tab)return;
-    const prefs=readSettings(tab); prefs[control.dataset.setting]=control.type==="checkbox"?control.checked:(control.type==="range"?Number(control.value):control.value);
-    saveSettings(tab,prefs); applyToTab(tab);
-    const out=host.querySelector('[data-output="'+control.dataset.setting+'"]'); if(out)out.textContent=control.value+"%";
-    if(control.dataset.setting==="buttonDock") renderFloatingButton(tab);
-  });
-  host.addEventListener("change",event=>{
-    const control=event.target.closest("[data-setting]"); if(!control)return;
-    const tab=getActiveTab(); if(tab) {applyToTab(tab);onChange(tab);}
-  });
-  cloak.addEventListener("click",()=>{
-    const tab=getActiveTab();if(!tab || tab.shellManaged)return;
-    const prefs=readSettings(tab);prefs.cloak=!prefs.cloak;saveSettings(tab,prefs);applyToTab(tab);renderControls();
-    try{tab.frame.frame.contentWindow.location.reload();}catch(_){}
-  });
-  reset.addEventListener("click",()=>{
-    const tab=getActiveTab();if(!tab)return;resetSiteSettings(tab);applyToTab(tab);renderControls();
-  });
-  apply.addEventListener("click",()=>{
-    const tab=getActiveTab();if(!tab)return;applyToTab(tab);onChange(tab);
-    if(tab.url && !tab.localUrl) { try { tab.frame.frame.contentWindow.location.reload(); } catch (_) {} }
-    $("site-settings-menu").hidden=true; $("site-settings-menu").classList.remove("floating-open"); $("site-settings-toggle")?.setAttribute("aria-expanded","false");
-  });
+  const host=$("site-settings-menu");if(!host||host.dataset.ready==="1")return;host.dataset.ready="1";
+  const header=host.querySelector(".site-settings-head");
+  if(header){const tabs=el("div",{className:"site-settings-scope"});for(const [scope,label] of [["global","Global settings"],["window","This Window"]]){const button=el("button",{type:"button","data-scope":scope},label);button.addEventListener("click",()=>{settingsScope=scope;renderControls();});tabs.append(button);}header.after(tabs);const badge=header.querySelector("span");if(badge)badge.dataset.scopeLabel="";}
+  const addSelect=(key,label,options)=>{const select=el("select",{"data-setting":key});for(const [value,name] of options)select.append(el("option",{value},name));addField(host,label,select);};
+  const addCheck=(key,label)=>{const input=el("input",{type:"checkbox","data-setting":key});const wrap=el("label",{className:"site-check"});wrap.append(input,el("span",{},label));host.append(wrap);};
+  const addRange=(key,label,min,max)=>{const input=el("input",{type:"range",min:String(min),max:String(max),step:"5","data-setting":key});const field=el("label",{className:"site-field"});const head=el("span",{},label),out=el("output",{"data-output":key},"100%");head.append(out);field.append(head,input);host.append(field);};
+  const section=label=>{const node=el("div",{className:"site-settings-section"});node.append(el("h3",{},label));host.append(node);return node;};
+  section("Page behavior");addCheck("englishFirst","Prefer English pages and request English content where supported");addSelect("language","Language for this window",LANGUAGES);addSelect("region","Region",REGIONS.map(x=>[x,x]));addSelect("webrtc","WebRTC / camera / microphone",[["block","Block WebRTC and media capture"],["allow","Allow when the site requests it"]]);
+  const cloak=el("button",{type:"button",id:"site-cloak-toggle",className:"site-cloak"},"Cloak tab: ON");host.append(cloak);
+  section("Display and performance");addRange("brightness","Window brightness",35,150);addRange("contrast","Window contrast",50,150);addRange("saturation","Window color",0,200);addRange("zoom","Page zoom",75,125);addSelect("graphics","Graphics profile",[["auto","Automatic"],["performance","Performance"],["quality","Quality"],["pixelated","Low-power / pixelated"]]);addSelect("buttonDock","D button default position",[["bottom-right","Bottom right"],["bottom-left","Bottom left"],["left","Left side"],["right","Right side"],["top-right","Top right"],["top-left","Top left"],["hidden","Hidden"]]);
+  section("F5 overlay");addCheck("extraInfo","Show F5 page information");addCheck("fps","Show VSync FPS");addCheck("f5Location","Show unproxied destination URL");addCheck("f5Title","Show real page title");addCheck("f5Viewport","Show page viewport");addCheck("f5Network","Show network status");
+  const identitySection=section("Global tab identity overrides");addField(identitySection,"Tab title override",el("input",{id:"global-title-override",type:"text",placeholder:"Blank = use real page title"}));addField(identitySection,"Favicon image URL",el("input",{id:"global-favicon-override",type:"url",placeholder:"https://… · blank = iframe favicon"}));
+  const identityActions=el("div",{className:"site-settings-actions"}),saveIdentity=el("button",{type:"button",className:"primary"},"Save title / favicon overrides"),clearIdentity=el("button",{type:"button"},"Clear overrides");identityActions.append(saveIdentity,clearIdentity);host.append(identityActions);
+  saveIdentity.addEventListener("click",()=>{const value={title:String($("global-title-override")?.value||"").trim().slice(0,180),favicon:String($("global-favicon-override")?.value||"").trim().slice(0,1200)};if(value.favicon&&!/^(https?:|data:image\/)/i.test(value.favicon)){alert("Favicon must be an HTTP(S) image URL or data:image URL.");return;}writeJson(IDENTITY_KEY,value);onChange(getActiveTab());renderControls();});
+  clearIdentity.addEventListener("click",()=>{writeJson(IDENTITY_KEY,{});renderControls();onChange(getActiveTab());});
+  section("Global keybinds");const keyActions=[["toggleSettings","Toggle D settings"],["toggleF5","Toggle F5 overlay"],["reload","Reload page"],["back","Back"],["forward","Forward"],["newTab","New tab"],["closeTab","Close tab"]],keyList=el("div",{className:"site-keybind-list"});host.append(keyList);
+  const renderKeybinds=()=>{keyList.replaceChildren();const saved=getKeybinds();for(const [action,label] of keyActions){const row=el("div",{className:"site-keybind-row"});row.append(el("span",{},label));const bind=el("button",{type:"button"},keybindLabel(saved[action]));bind.addEventListener("click",()=>{keybindCapture=action;bind.textContent="Press a key…";});const clear=el("button",{type:"button"},"×");clear.title="Clear keybind";clear.addEventListener("click",()=>{const next=getKeybinds();delete next[action];writeJson(KEYBINDS_KEY,next);renderKeybinds();});row.append(bind,clear);keyList.append(row);}};renderKeybinds();
+  const actions=el("div",{className:"site-settings-actions"}),reset=el("button",{type:"button"},"Reset this window"),apply=el("button",{type:"button",className:"primary"},"Apply settings");actions.append(reset,apply);host.append(actions);
+  host.append(el("p",{className:"site-settings-note"},"Global settings are defaults for every Dexx window. This Window settings override them for the current page. D and F5 positions save globally and clamp after resizing. Keybinds are unassigned until recorded."));
+  host.addEventListener("input",event=>{const control=event.target.closest("[data-setting]");if(!control)return;const value=control.type==="checkbox"?control.checked:(control.type==="range"?Number(control.value):control.value);if(settingsScope==="global"){DEFAULTS[control.dataset.setting]=value;saveGlobalDefaults();const tab=getActiveTab();if(tab)applyToTab(tab);}else{const tab=getActiveTab();if(!tab)return;const prefs=readSettings(tab);prefs[control.dataset.setting]=value;saveSettings(tab,prefs);applyToTab(tab);}const out=host.querySelector('[data-output="'+control.dataset.setting+'"]');if(out)out.textContent=control.value+(["brightness","contrast","saturation"].includes(control.dataset.setting)?"%":"");renderHud(getActiveTab());});
+  host.addEventListener("change",event=>{const control=event.target.closest("[data-setting]");if(!control)return;const tab=getActiveTab();if(tab)applyToTab(tab);onChange(tab);});
+  cloak.addEventListener("click",()=>{const tab=getActiveTab();if(!tab||tab.shellManaged)return;const prefs=readSettings(tab);prefs.cloak=!prefs.cloak;saveSettings(tab,prefs);applyToTab(tab);renderControls();try{tab.frame.frame.contentWindow.location.reload();}catch(_){}});
+  reset.addEventListener("click",()=>{const tab=getActiveTab();if(settingsScope==="global"){Object.assign(DEFAULTS,{language:"en-US",region:"US",englishFirst:true,webrtc:"block",cloak:true,brightness:100,contrast:100,saturation:100,zoom:100,graphics:"auto",buttonDock:"bottom-right",extraInfo:false,fps:false,f5Location:true,f5Title:true,f5Network:true,f5Viewport:true});saveGlobalDefaults();}else if(tab){resetSiteSettings(tab);applyToTab(tab);}renderControls();});
+  apply.addEventListener("click",()=>{const tab=getActiveTab();if(tab)applyToTab(tab);onChange(tab);host.hidden=true;host.classList.remove("floating-open");$("site-settings-toggle")?.setAttribute("aria-expanded","false");});
+  document.addEventListener("keydown",event=>{
+    if(keybindCapture){event.preventDefault();event.stopImmediatePropagation();if(event.key==="Escape"){keybindCapture=null;renderKeybinds();return;}if(["Shift","Control","Alt","Meta"].includes(event.key))return;const next=getKeybinds();next[keybindCapture]={code:event.code,ctrl:event.ctrlKey,alt:event.altKey,shift:event.shiftKey,meta:event.metaKey};writeJson(KEYBINDS_KEY,next);keybindCapture=null;renderKeybinds();return;}
+    if(isTypingTarget(event.target)||event.repeat)return;const saved=getKeybinds();for(const [action,binding] of Object.entries(saved)){if(binding&&binding.code===event.code&&!!binding.ctrl===event.ctrlKey&&!!binding.alt===event.altKey&&!!binding.shift===event.shiftKey&&!!binding.meta===event.metaKey){event.preventDefault();actionHandlers[action]?.();break;}}
+  },true);
 }
 export function initWindowControls(options={}) {
-  getActiveTab=options.getActiveTab||getActiveTab; onChange=options.onChange||onChange;
-  try { Object.assign(DEFAULTS, JSON.parse(localStorage.getItem(GLOBAL_PREFS_KEY) || "{}")); } catch (_) {}
+  getActiveTab=options.getActiveTab||getActiveTab;onChange=options.onChange||onChange;actionHandlers=options.actions||actionHandlers;
+  try{Object.assign(DEFAULTS,readJson(GLOBAL_PREFS_KEY,{}));}catch(_){}
   buildControls();
   const globalSave=$("global-window-defaults-save");
-  if(globalSave) {
-    const lang=$("global-page-language"), region=$("global-page-region"), english=$("global-english-first");
-    if(lang) lang.value=DEFAULTS.language;
-    if(region) region.value=DEFAULTS.region;
-    if(english) english.checked=DEFAULTS.englishFirst !== false;
-    globalSave.addEventListener("click",()=>{
-      DEFAULTS.language=lang?.value || "en-US";
-      DEFAULTS.region=region?.value || "US";
-      DEFAULTS.englishFirst=!!english?.checked;
-      try { localStorage.setItem(GLOBAL_PREFS_KEY,JSON.stringify({language:DEFAULTS.language,region:DEFAULTS.region,englishFirst:DEFAULTS.englishFirst})); } catch (_) {}
-      const tab=getActiveTab();
-      if(tab && !tab.windowSettings) applyToTab(tab);
-      globalSave.textContent="Saved";
-      setTimeout(()=>globalSave.textContent="Save language defaults",1400);
-    });
-  }
-  const toggle=$("site-settings-toggle"), menu=$("site-settings-menu"), floating=$("dexx-floating-button");
-  const showMenu=(fromFloat)=>{menu.hidden=!menu.hidden;toggle?.setAttribute("aria-expanded",String(!menu.hidden));menu.classList.toggle("floating-open",!!fromFloat&&!menu.hidden);if(!menu.hidden)renderControls();};
-  toggle?.addEventListener("click",()=>showMenu(false));
-  floating?.addEventListener("click",()=>showMenu(true));
-  document.addEventListener("pointerdown",event=>{
-    if(menu&&!menu.hidden&&!menu.contains(event.target)&&event.target!==toggle&&event.target!==floating){menu.hidden=true;menu.classList.remove("floating-open");toggle?.setAttribute("aria-expanded","false");}
-  });
+  if(globalSave){const lang=$("global-page-language"),region=$("global-page-region"),english=$("global-english-first");if(lang)lang.value=DEFAULTS.language;if(region)region.value=DEFAULTS.region;if(english)english.checked=DEFAULTS.englishFirst!==false;globalSave.addEventListener("click",()=>{DEFAULTS.language=lang?.value||"en-US";DEFAULTS.region=region?.value||"US";DEFAULTS.englishFirst=!!english?.checked;saveGlobalDefaults();const tab=getActiveTab();if(tab)applyToTab(tab);globalSave.textContent="Saved";setTimeout(()=>globalSave.textContent="Save language defaults",1400);});}
+  const toggle=$("site-settings-toggle"),menu=$("site-settings-menu"),floating=$("dexx-floating-button");
+  const showMenu=()=>{menu.hidden=!menu.hidden;toggle?.setAttribute("aria-expanded",String(!menu.hidden));if(!menu.hidden)renderControls();};
+  toggle?.addEventListener("click",showMenu);
+  if(floating)installDrag(floating,D_POSITION_KEY,()=>{if(menu){menu.hidden=!menu.hidden;menu.classList.toggle("floating-open",!menu.hidden);toggle?.setAttribute("aria-expanded",String(!menu.hidden));if(!menu.hidden)renderControls();}});
+  document.addEventListener("pointerdown",event=>{if(menu&&!menu.hidden&&!menu.contains(event.target)&&event.target!==toggle&&event.target!==floating){menu.hidden=true;menu.classList.remove("floating-open");toggle?.setAttribute("aria-expanded","false");}});
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&menu){menu.hidden=true;menu.classList.remove("floating-open");toggle?.setAttribute("aria-expanded","false");}});
+  window.addEventListener("resize",()=>{applyStoredPosition(floating,D_POSITION_KEY);applyStoredPosition($("dexx-window-hud")?.querySelector(".hud-info"),F5_POSITION_KEY);});
   requestAnimationFrame(updateFps);
-  return { apply:applyToTab, refresh:renderControls, defaults:DEFAULTS, forUrl:settingsForUrl };
+  return {apply:applyToTab,refresh:renderControls,defaults:DEFAULTS,forUrl:settingsForUrl,getSettings:readSettings,setSetting:(key,value,scope="window")=>{if(scope==="global"){DEFAULTS[key]=value;saveGlobalDefaults();}else{const tab=getActiveTab();if(!tab)return;const prefs=readSettings(tab);prefs[key]=value;saveSettings(tab,prefs);applyToTab(tab);}renderControls();}};
 }

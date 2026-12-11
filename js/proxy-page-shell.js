@@ -97,6 +97,13 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 .dexx-floating-button[hidden]{display:none}
 .site-settings-menu{position:fixed;z-index:2147483646;right:14px;bottom:66px;width:min(370px,calc(100vw - 24px));max-height:min(78vh,720px);overflow:auto;padding:14px;border:1px solid #38516f;border-radius:12px;background:rgba(8,15,26,.98);box-shadow:0 18px 55px #000c;backdrop-filter:blur(18px);color:#e7edf7;font:12px system-ui,sans-serif}
 .site-settings-menu[hidden]{display:none}
+.site-settings-menu.floating-open.anchor-bottom-left{left:14px;right:auto;bottom:66px;top:auto}
+.site-settings-menu.floating-open.anchor-bottom-right{right:14px;left:auto;bottom:66px;top:auto}
+.site-settings-menu.floating-open.anchor-left{left:66px;right:auto;top:50%;bottom:auto;transform:translateY(-50%)}
+.site-settings-menu.floating-open.anchor-right{right:66px;left:auto;top:50%;bottom:auto;transform:translateY(-50%)}
+.site-settings-menu.floating-open.anchor-top-right{right:14px;left:auto;top:108px;bottom:auto}
+.site-settings-menu.floating-open.anchor-top-left{left:14px;right:auto;top:108px;bottom:auto}
+.site-settings-menu.floating-open.anchor-hidden{right:14px;left:auto;bottom:14px;top:auto}
 .site-settings-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid #283b55;color:#eef5ff}
 .site-settings-head span{font:9px ui-monospace,monospace;letter-spacing:.12em;color:#65dbe8}
 .site-settings-menu .site-field{display:grid;gap:5px;margin:10px 0;color:#c7d6e9;font-size:11px}

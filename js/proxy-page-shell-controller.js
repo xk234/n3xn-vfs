@@ -16,6 +16,16 @@
   let shellTab = null;
   const settingsButton = document.getElementById("dexx-floating-button");
   const hud = document.getElementById("dexx-window-hud");
+  function readIdentityOverrides() {
+    try { return JSON.parse(localStorage.getItem("n3xn_dexx_identity_overrides_v1") || "{}") || {}; }
+    catch (_) { return {}; }
+  }
+  function applyIdentity(realTitle, realIcon) {
+    const identity = readIdentityOverrides();
+    document.title = identity.title || realTitle || "n3xn";
+    if (identity.favicon) icon.href = identity.favicon;
+    else if (realIcon) icon.href = realIcon;
+  }
   const syncShellTab = (url, title) => {
     if (!shellTab) return;
     let changed = false;
@@ -75,7 +85,6 @@
       const doc = page.contentDocument;
       if (!doc) return;
       const title = doc.title || "n3xn";
-      document.title = title;
       page.title = title;
 
       const href = page.contentWindow.location.href;
@@ -100,8 +109,9 @@
       const link = doc.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');
       if (link) {
         const iconHref = new URL(link.getAttribute("href") || link.href, page.contentWindow.location.href);
-        if (["https:", "http:", "data:", "blob:"].includes(iconHref.protocol)) icon.href = iconHref.href;
+        if (["https:", "http:", "data:", "blob:"].includes(iconHref.protocol)) applyIdentity(title, iconHref.href);
       }
+      applyIdentity(title, icon.href);
 
       if (observer) observer.disconnect();
       if (doc.documentElement && typeof MutationObserver !== "undefined") {
@@ -123,8 +133,7 @@
     if (event.source !== page.contentWindow || event.data?.type !== "n3xn-proxy-page-route") return;
     const data = event.data;
     if (data.url) currentTargetUrl = data.url;
-    if (data.title) document.title = data.title;
-    if (data.iconUrl && /^(https?:|data:|blob:)/i.test(data.iconUrl)) icon.href = data.iconUrl;
+    if (data.title || data.iconUrl) applyIdentity(data.title || document.title, data.iconUrl || icon.href);
     document.documentElement.dataset.n3xnTargetUrl = currentTargetUrl || "";
     syncShellTab(currentTargetUrl, document.title);
     try {

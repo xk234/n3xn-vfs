@@ -55,6 +55,8 @@ function renderFloatingButton(tab) {
   const dock=readSettings(tab).buttonDock || "bottom-right";
   button.hidden=dock==="hidden";
   button.className="dexx-floating-button dock-"+dock;
+  const fallback=$("site-settings-toggle");
+  if (fallback && tab?.shellManaged) fallback.hidden=dock!=="hidden";
 }
 function applyToTab(tab) {
   if (!tab?.frame?.frame) return;

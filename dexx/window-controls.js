@@ -82,7 +82,7 @@ function renderFloatingButton(tab) {
   button.className="dexx-floating-button dock-"+dock;
   applyStoredPosition(button,D_POSITION_KEY);
   const fallback=$("site-settings-toggle");
-  if (fallback && tab?.shellManaged) fallback.hidden=dock!=="hidden";
+  if (fallback && tab?.shellManaged) { fallback.hidden=dock!=="hidden"; if(!fallback.hidden){applyStoredPosition(fallback,D_POSITION_KEY);} }
 }
 function applyToTab(tab) {
   if (!tab?.frame?.frame) return;
@@ -222,6 +222,7 @@ export function initWindowControls(options={}) {
   const showMenu=()=>{menu.hidden=!menu.hidden;toggle?.setAttribute("aria-expanded",String(!menu.hidden));if(!menu.hidden)renderControls();};
   toggle?.addEventListener("click",showMenu);
   if(floating)installDrag(floating,D_POSITION_KEY,()=>{if(menu){menu.hidden=!menu.hidden;menu.classList.toggle("floating-open",!menu.hidden);toggle?.setAttribute("aria-expanded",String(!menu.hidden));if(!menu.hidden)renderControls();}});
+  const fallback=$("site-settings-toggle");if(fallback&&getActiveTab()?.shellManaged)installDrag(fallback,D_POSITION_KEY);
   document.addEventListener("pointerdown",event=>{if(menu&&!menu.hidden&&!menu.contains(event.target)&&event.target!==toggle&&event.target!==floating){menu.hidden=true;menu.classList.remove("floating-open");toggle?.setAttribute("aria-expanded","false");}});
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&menu){menu.hidden=true;menu.classList.remove("floating-open");toggle?.setAttribute("aria-expanded","false");}});
   window.addEventListener("resize",()=>{applyStoredPosition(floating,D_POSITION_KEY);applyStoredPosition($("dexx-window-hud")?.querySelector(".hud-info"),F5_POSITION_KEY);});

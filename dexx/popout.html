@@ -46,12 +46,19 @@
     const sandbox = "allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts";
     const allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen; microphone; camera; display-capture";
     const safeUrl = proxiedUrl.replace(/&/g,"&amp;").replace(/"/g,"&quot;");
-    const wrapper = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}</style></head><body><iframe id="n3xn-proxy-page" title="Proxied page" src="' + safeUrl + '" sandbox="' + sandbox + '" allow="' + allow + '" allowfullscreen referrerpolicy="no-referrer" loading="eager"></iframe></body></html>';
+    const inner = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}</style></head><body><iframe id="n3xn-proxy-page" title="Proxied page" src="' + safeUrl + '" sandbox="' + sandbox + '" allow="' + allow + '" allowfullscreen referrerpolicy="no-referrer" loading="eager"></iframe></body></html>';
+    const escapedInner = inner.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    const wrapper = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-nested-shell{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head><body><iframe id="n3xn-nested-shell" title="Dexx nested cloak frame" sandbox="' + sandbox + '" allow="' + allow + '" allowfullscreen referrerpolicy="no-referrer" srcdoc="' + escapedInner + '"></iframe></body></html>';
     layer.setAttribute("sandbox", sandbox);
     layer.addEventListener("load", () => {
-      const controls = document.createElement("script");
-      controls.src = "/js/proxy-page-shell-controller.js?v=dexx-popout-controls-3";
-      document.body.append(controls);
+      const attachControls = () => {
+        const controls = document.createElement("script");
+        controls.src = "/js/proxy-page-shell-controller.js?v=dexx-popout-controls-4";
+        document.body.append(controls);
+      };
+      const nested = layer.contentDocument?.getElementById("n3xn-nested-shell");
+      if (nested?.contentDocument?.readyState === "complete") attachControls();
+      else nested?.addEventListener("load", attachControls, { once: true });
     }, { once: true });
     layer.srcdoc = wrapper;
   } catch (error) {

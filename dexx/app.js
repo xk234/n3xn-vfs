@@ -489,10 +489,10 @@ async function boot() {
     const width = Math.max(480, Math.min(2400, Number(prefs.width) || 1100));
     const height = Math.max(360, Math.min(1600, Number(prefs.height) || 800));
     const features = "popup=yes,width=" + width + ",height=" + height + ",resizable=" + (prefs.resizable === false ? "no" : "yes");
-    // Open the proxied route itself. The service worker injects the forced
-    // top-level cloak, which supplies a standalone page shell rather than
-    // launching another Dexx browser UI with an iframe inside it.
-    const url = new URL("/dexx/" + encodeURIComponent(tab.url), location.origin);
+    // Use a static pop-out shell and load the proxied destination inside
+    // its iframe. This keeps the target page out of the top-level document.
+    const url = new URL("/dexx/popout.html", location.origin);
+    url.searchParams.set("url", tab.url);
     const opened = window.open(url.href, "n3xn-dexx-popout", features);
     if (!opened) status("Pop-out blocked by the browser. Allow pop-ups for this site and retry.", "failed");
   });

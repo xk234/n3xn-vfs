@@ -224,6 +224,54 @@ function initNetworkInspector() {
   renderNetworkRecords();
 }
 
+
+async function readSettingsValue(key, fallback = {}) {
+  const db = await openSettingsDb();
+  try { return await new Promise((resolve,reject) => {
+    const request = db.transaction(STORE,"readonly").objectStore(STORE).get(key);
+    request.onsuccess = () => resolve(request.result || fallback);
+    request.onerror = () => reject(request.error);
+  }); } finally { db.close(); }
+}
+async function writeSettingsValue(key, value) {
+  const db = await openSettingsDb();
+  try { await new Promise((resolve,reject) => {
+    const request = db.transaction(STORE,"readwrite").objectStore(STORE).put(value,key);
+    request.onsuccess = resolve; request.onerror = () => reject(request.error);
+  }); } finally { db.close(); }
+}
+function initFramePolicy() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("dexx.framePolicy") || "{}") || {}; } catch (_) {}
+  $("frame-sandbox-enabled").checked = !!saved.sandboxEnabled;
+  $("frame-sandbox").value = saved.sandbox || "allow-scripts allow-same-origin allow-forms allow-popups";
+  $("frame-allow").value = saved.allow || "fullscreen; autoplay; clipboard-read; clipboard-write; gamepad";
+  $("frame-fullscreen").checked = saved.allowFullscreen !== false;
+  $("frame-policy-save").addEventListener("click", () => {
+    const value = {sandboxEnabled:$("frame-sandbox-enabled").checked,sandbox:$("frame-sandbox").value.trim(),
+      allow:$("frame-allow").value.trim(),allowFullscreen:$("frame-fullscreen").checked};
+    localStorage.setItem("dexx.framePolicy",JSON.stringify(value));
+    setStatus("frame-policy-status","Saved. Applies to newly created tabs; reload existing tabs to apply.");
+  });
+}
+async function initAdblockSettings() {
+  try {
+    const saved = await readSettingsValue("policies",{});
+    $("adblock-enabled").checked = !!saved.adblock;
+    $("adblock-domains").value = String(saved.adblockDomains || "");
+    setStatus("adblock-status",saved.adblock ? "Enabled · proxy request filter active" : "Disabled");
+  } catch(error) { setStatus("adblock-status","Could not read AdBlock settings: "+(error.message||error)); }
+  $("adblock-save").addEventListener("click",async()=>{
+    try {
+      const prior = await readSettingsValue("policies",{});
+      const value = {...prior,adblock:$("adblock-enabled").checked,adblockDomains:$("adblock-domains").value};
+      await writeSettingsValue("policies",value);
+      navigator.serviceWorker?.controller?.postMessage({type:"N3XN_DEXX_POLICY_UPDATED"});
+      setStatus("adblock-status",value.adblock ? "Saved · known ad/tracker hosts and custom domains are blocked on proxied requests." : "Saved · AdBlock disabled.");
+    } catch(error) { setStatus("adblock-status","Save failed: "+(error.message||error)); }
+  });
+}
+
 let settingsExtrasInitialized = false;
 export async function initSettingsExtras() {
   if (settingsExtrasInitialized) return;
@@ -231,4 +279,6 @@ export async function initSettingsExtras() {
   setStatus("transport-status", "Settings loaded · transport initializes when you test a Wisp.");
   await Promise.all([initUserScript(), initUpdateChecker()]);
   initNetworkInspector();
+  initFramePolicy();
+  await initAdblockSettings();
 }

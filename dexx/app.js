@@ -191,7 +191,10 @@ async function newTab(url = "", options = {}) {
   const frameOptions = {
     title: "n3xn browser tab",
     allow: String(framePolicy.allow || "fullscreen; autoplay; clipboard-read; clipboard-write; gamepad"),
-    allowFullscreen: framePolicy.allowFullscreen !== false
+    allowFullscreen: framePolicy.allowFullscreen !== false,
+    // Mark this as a first-party Dexx tab so the injected proxy cloak can
+    // wrap this frame even though it is nested inside the browser UI.
+    proxyTopLevel: true
   };
   if (framePolicy.sandboxEnabled) frameOptions.sandbox = String(framePolicy.sandbox || "allow-scripts allow-same-origin allow-forms allow-popups");
   const frame = await proxy.createFrame($("viewport"), "", frameOptions);
@@ -467,8 +470,10 @@ async function boot() {
     const width = Math.max(480, Math.min(2400, Number(prefs.width) || 1100));
     const height = Math.max(360, Math.min(1600, Number(prefs.height) || 800));
     const features = "popup=yes,width=" + width + ",height=" + height + ",resizable=" + (prefs.resizable === false ? "no" : "yes");
-    const url = new URL("/dexx/", location.origin);
-    url.searchParams.set("popoutUrl", tab.url);
+    // Open the proxied route itself. The service worker injects the forced
+    // top-level cloak, which supplies a standalone page shell rather than
+    // launching another Dexx browser UI with an iframe inside it.
+    const url = new URL("/dexx/" + encodeURIComponent(tab.url), location.origin);
     const opened = window.open(url.href, "n3xn-dexx-popout", features);
     if (!opened) status("Pop-out blocked by the browser. Allow pop-ups for this site and retry.", "failed");
   });

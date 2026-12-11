@@ -46,7 +46,7 @@ function vfsUrl(value) {
   if (parts.some((part) => part === "." || part === "..")) throw new Error("VFS paths cannot traverse outside the virtual root.");
   return location.origin + "/__n3xn__/vfs/" + parts.map(encodeURIComponent).join("/") + parsed.search + parsed.hash;
 }
-function safeStoredFavicon(value) { const icon=String(value||"").slice(0,1200); return /google\\.com\\/s2\\/favicons/i.test(icon) ? "" : icon; }
+function safeStoredFavicon(value) { const icon=String(value||"").slice(0,1200); return icon.toLowerCase().includes("google.com/s2/favicons") ? "" : icon; }
 function safeStoredUrl(value) {
   const url = String(value || "");
   return !url || /^(https?:|vfs:|n3xn:|file:)/i.test(url) ? url : "";

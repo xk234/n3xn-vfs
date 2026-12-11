@@ -249,10 +249,13 @@ function dexxRouteEvent(event, worker, policy = {}) {
     // English is the safe first-request default too, before a newly created
     // iframe has had a chance to register its own per-window preferences.
     const lang = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i.test(windowPrefs?.language || "") ? windowPrefs.language : "en-US";
+    const region = /^[A-Z]{2}$/i.test(windowPrefs?.region || "") ? windowPrefs.region.toUpperCase() : "US";
+    const baseLanguage = lang.split("-")[0];
+    const regionalLanguage = baseLanguage + "-" + region;
     const englishFirst = windowPrefs ? windowPrefs.englishFirst !== false : true;
     const languageHeader = englishFirst && !/^en(?:-|$)/i.test(lang)
-      ? "en-US,en;q=0.9," + lang + ";q=0.7"
-      : lang + "," + lang.split("-")[0] + ";q=0.9";
+      ? "en-US,en;q=0.9," + regionalLanguage + ";q=0.8," + lang + ";q=0.7"
+      : regionalLanguage + "," + baseLanguage + ";q=0.9" + (regionalLanguage.toLowerCase() === lang.toLowerCase() ? "" : "," + lang + ";q=0.8");
     try { headerOverrides.set("Accept-Language", languageHeader); headersChanged = true; } catch (_) {}
   }
   for (const line of String(policy.customHeaders || "").split(/[\n]/)) {

@@ -23,15 +23,19 @@
   const hud = document.getElementById("dexx-window-hud");
   const syncShellTab = (url, title) => {
     if (!shellTab) return;
-    if (url) {
+    let changed = false;
+    if (url && url !== shellTab.url) {
       const previousHost = (() => { try { return new URL(shellTab.url).hostname; } catch (_) { return ""; } })();
       const nextHost = (() => { try { return new URL(url).hostname; } catch (_) { return ""; } })();
       shellTab.url = url;
       if (previousHost !== nextHost && windowControls?.forUrl) shellTab.windowSettings = windowControls.forUrl(url);
+      changed = true;
     }
-    if (title) shellTab.title = title;
-    windowControls?.apply(shellTab);
-    windowControls?.refresh();
+    if (title && title !== shellTab.title) { shellTab.title = title; changed = true; }
+    if (changed) {
+      windowControls?.apply(shellTab);
+      windowControls?.refresh();
+    }
   };
   import("/dexx/window-controls.js?v=dexx-popout-settings-1").then(({ initWindowControls }) => {
     shellTab = {

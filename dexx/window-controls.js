@@ -189,7 +189,6 @@ function buildControls() {
   addRange("saturation","Window color",0,200);
   addRange("zoom","Page zoom",75,125);
   addSelect("graphics","Graphics profile",[["auto","Automatic"],["performance","Performance"],["quality","Quality"],["pixelated","Low-power / pixelated"]]);
-  addSelect("dock","Info / FPS display position",[["bottom","Bottom"],["left","Left side"],["right","Right side"],["top","Top"],["hidden","Hidden"]]);
   addSelect("buttonDock","Dexx quick button position",[["bottom-right","Bottom right"],["bottom-left","Bottom left"],["left","Left side"],["right","Right side"],["top-right","Top right"],["top-left","Top left"],["hidden","Hidden"]]);
   addCheck("extraInfo","Display extra page and connection information (F5-style)");
   addCheck("fps","Show FPS counter");
@@ -197,7 +196,7 @@ function buildControls() {
   const reset=el("button",{type:"button"},"Reset this window");
   const apply=el("button",{type:"button",className:"primary"},"Apply to this window");
   actions.append(reset,apply); host.append(actions);
-  const note=el("p",{className:"site-settings-note"},"Per-tab controls. English preference sends an Accept-Language request hint; sites may ignore it. Cloaking reloads the current page when toggled. FPS measures the Dexx shell refresh loop, not the site's internal renderer.");
+  const note=el("p",{className:"site-settings-note"},"Per-tab controls. English preference sends an Accept-Language request hint; sites may ignore it. Cloaking reloads the current page when toggled. F5 page details and FPS appear as transparent corner text. FPS measures the Dexx shell refresh loop, not the site's internal renderer; it follows requestAnimationFrame / VSync.");
   host.append(note);
   host.addEventListener("input",event=>{
     const control=event.target.closest("[data-setting]"); if(!control)return;
@@ -205,7 +204,6 @@ function buildControls() {
     const prefs=readSettings(tab); prefs[control.dataset.setting]=control.type==="checkbox"?control.checked:(control.type==="range"?Number(control.value):control.value);
     saveSettings(tab,prefs); applyToTab(tab);
     const out=host.querySelector('[data-output="'+control.dataset.setting+'"]'); if(out)out.textContent=control.value+"%";
-    if(control.dataset.setting==="dock") renderHud(tab);
     if(control.dataset.setting==="buttonDock") renderFloatingButton(tab);
   });
   host.addEventListener("change",event=>{

@@ -125,32 +125,19 @@ function renderHud(tab) {
   const hud = $("dexx-window-hud"); if (!hud) return;
   const prefs = readSettings(tab);
   hud.hidden = !(prefs.extraInfo || prefs.fps);
-  hud.className = "dexx-window-hud dock-" + prefs.dock;
+  hud.className = "dexx-window-hud";
   if (hud.hidden) return;
   const frame = tab?.frame?.frame;
-  let connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  let target = tab?.url || "New tab", title = tab?.title || "New tab";
-  let pageSize = "—";
-  try {
-    const doc = frame?.contentDocument;
-    if (doc) { title = doc.title || title; pageSize = doc.documentElement.clientWidth+" × "+doc.documentElement.clientHeight; }
-  } catch (_) {}
-  const rows = [];
-  if (prefs.extraInfo) rows.push(
-    ["PAGE", title],["URL", safeDisplayUrl(target)],["VIEWPORT", pageSize],
-    ["CONNECTION", connection ? [connection.effectiveType || "unknown", connection.downlink ? connection.downlink+" Mbps" : "", connection.rtt ? connection.rtt+" ms RTT" : ""].filter(Boolean).join(" · ") : "Browser network info unavailable"],
-    ["REGION / LANG", prefs.region+" · "+prefs.language],
-    ["WEBRTC", prefs.webrtc.toUpperCase()],["CLOAK", prefs.cloak ? "ON" : "OFF"],
-    ["DOCUMENT", (()=>{try{return frame.contentDocument.readyState;}catch(_){return "cross-origin";}})()],
-    ["NETWORK", navigator.onLine ? "online" : "offline"],
-    ["USER AGENT", navigator.userAgent],
-    ["RESOURCES", (()=>{try{return frame.contentWindow.performance.getEntriesByType("resource").length+" loaded";}catch(_){return "unavailable";}})()],
-    ["JS MEMORY", (()=>{try{const m=frame.contentWindow.performance.memory;return m?Math.round(m.usedJSHeapSize/1048576)+" / "+Math.round(m.jsHeapSizeLimit/1048576)+" MB":"not exposed";}catch(_){return "unavailable";}})()]
-  );
-  if (prefs.fps) rows.push(["FPS", String(fpsValue)+" (Dexx shell refresh)"]);
-  hud.replaceChildren(...rows.map(([k,v]) => {
-    const row=el("div",{className:"hud-row"}); row.append(el("b",{},k),el("span",{},v)); return row;
-  }));
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  let target = tab?.url || "New tab", title = tab?.title || "New tab", pageSize = "—";
+  try { const doc = frame?.contentDocument; if (doc) { title = doc.title || title; pageSize = doc.documentElement.clientWidth + " × " + doc.documentElement.clientHeight; } } catch (_) {}
+  hud.replaceChildren();
+  if (prefs.extraInfo) {
+    const info = el("div", { className: "hud-info" });
+    info.textContent = ["F5 · DEXX PAGE INFO",title,safeDisplayUrl(target),"VIEWPORT " + pageSize,"NETWORK " + (navigator.onLine ? "online" : "offline"),"CONNECTION " + (connection ? [connection.effectiveType || "unknown",connection.downlink ? connection.downlink + " Mbps" : "",connection.rtt ? connection.rtt + " ms RTT" : ""].filter(Boolean).join(" · ") : "unavailable"),"LANG / REGION " + prefs.language + " · " + prefs.region,"WEBRTC " + prefs.webrtc.toUpperCase() + " · CLOAK " + (prefs.cloak ? "ON" : "OFF")].join("\n");
+    hud.append(info);
+  }
+  if (prefs.fps) { const fps = el("div", { className: "hud-fps" }); fps.textContent = "FPS " + fpsValue; hud.append(fps); }
 }
 function updateFps() {
   rafCount++;

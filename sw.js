@@ -1656,7 +1656,34 @@ async function fetchDexxOfflineInternal(event) {
     pinDexxConfig(worker, config);
     const routedEvent = dexxRouteEvent(event, worker, policy);
     if (!worker.route(routedEvent)) return new Response("Not a Dexx Proxy route", { status: 404 });
-    let response = await worker.fetch(routedEvent);
+    const sourcePrefix = DEXX_PREFIXES.find(prefix => requestUrl.pathname.startsWith(prefix));
+    const sourcePayload = sourcePrefix ? unwrapDexxRoutePayload(requestUrl.pathname.slice(sourcePrefix.length)) : "";
+    const mayFallbackHttp = !/^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(sourcePayload) &&
+      /^https:\/\//i.test(policyTarget) && ["GET","HEAD"].includes(event.request.method);
+    let fallbackRoutedEvent = null;
+    if (mayFallbackHttp) {
+      const fallbackUrl = new URL(requestUrl.href);
+      fallbackUrl.pathname = (worker.config?.prefix || DEXX_PREFIX) + policyTarget.replace(/^https:/i,"http:");
+      const fallbackRequest = new Request(fallbackUrl.href, event.request.clone());
+      const fallbackEvent = new Proxy(event, { get(target, property) {
+        if (property === "request") return fallbackRequest;
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      }});
+      fallbackRoutedEvent = dexxRouteEvent(fallbackEvent, worker, policy);
+    }
+    let response;
+    try {
+      response = await worker.fetch(routedEvent);
+      if (mayFallbackHttp && [502,503,504].includes(response.status)) {
+        try { await response.body?.cancel(); } catch (_) {}
+        if (worker.route(fallbackRoutedEvent)) response = await worker.fetch(fallbackRoutedEvent);
+      }
+    } catch (httpsError) {
+      if (!fallbackRoutedEvent || !worker.route(fallbackRoutedEvent)) throw httpsError;
+      console.info("[n3xn sw] HTTPS host shorthand failed; retrying HTTP:", policyTarget);
+      response = await worker.fetch(fallbackRoutedEvent);
+    }
     if (event.request.method !== "HEAD") response = await injectN3xnRuntimeIntoDexxHtml(response, requestUrl.href, ["document","iframe"].includes(event.request.destination), event.request.destination);
     const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
     const cacheControl = response.headers.get("Cache-Control") || "";

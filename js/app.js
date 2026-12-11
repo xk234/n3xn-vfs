@@ -1119,6 +1119,101 @@ function setStatus(msg) {
   document.getElementById("status-msg").textContent = msg;
 }
 
+// GUST is intentionally launched outside WorkSpaces: its standalone HTML document
+// needs a top-level browsing context and must never be put in an iframe.
+const GUST_SOURCE_URL = "./GUST/GUST.hta";
+let gustSourcePromise = null;
+const gustBlobUrls = new Set();
+
+async function loadGustStandaloneHtml() {
+  if (!gustSourcePromise) {
+    gustSourcePromise = (async () => {
+      const response = await fetch(GUST_SOURCE_URL, { cache: "no-store" });
+      if (!response.ok) throw new Error("GUST source returned HTTP " + response.status);
+      let html = await response.text();
+
+      // GUST normally delegates popup/window operations to its embedding shell.
+      // In a top-level blob document there is no parent shell, so restore native
+      // browser popup/navigation behavior while preserving the embedded bridge
+      // for any other context that may use the source file.
+      const openCapture = "const _open = window.open;";
+      const closeCapture = "try {\n  window.close = function() {";
+      const openOverride = "window.open = function(url, target, features) {";
+      if (!html.includes(openCapture) || !html.includes(closeCapture) || !html.includes(openOverride)) {
+        throw new Error("GUST standalone window bridge was not found; refusing to launch an unpatched build.");
+      }
+      html = html.replace(openCapture, "const _open = window.open;\nconst _close = window.close;");
+      html = html.replace(closeCapture, closeCapture + "\n    if (window.parent === window) return _close.call(window);");
+      const standaloneOpen = openOverride + "\n" +
+        "  if (window.parent === window) {\n" +
+        "    const standaloneUrl = (!url || url === \'about:blank\') ? \'about:blank\' : resolve(url);\n" +
+        "    if (target === \'_self\') {\n" +
+        "      if (standaloneUrl !== \'about:blank\') window.location.assign(standaloneUrl);\n" +
+        "      return window;\n" +
+        "    }\n" +
+        "    return _open.call(window, standaloneUrl, target || \'_blank\', features || \'\');\n" +
+        "  }";
+      html = html.replace(openOverride, standaloneOpen);
+      return html;
+    })().catch(error => {
+      gustSourcePromise = null;
+      throw error;
+    });
+  }
+  return gustSourcePromise;
+}
+
+const gustOpenButton = document.getElementById("btn-gust-open");
+if (gustOpenButton) {
+  gustOpenButton.addEventListener("click", async () => {
+    // Open synchronously inside the click gesture so Chrome does not block it
+    // while the standalone document is fetched.
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) {
+      setStatus("GUST launch blocked: allow pop-ups for n3xn, or download GUST.html.");
+      return;
+    }
+    try {
+      popup.document.title = "Starting GUST Browser…";
+      popup.document.body.innerHTML = '<p style="font:14px system-ui;padding:24px;background:#080b12;color:#d8e8f5">Loading GUST Browser…</p>';
+      setStatus("Loading GUST Browser standalone HTML…");
+      const html = await loadGustStandaloneHtml();
+      const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+      gustBlobUrls.add(blobUrl);
+      popup.location.replace(blobUrl);
+      setStatus("GUST Browser opened in a top-level blob tab.");
+    } catch (error) {
+      try { popup.close(); } catch (_) {}
+      console.error("[n3xn GUST] launch failed:", error);
+      setStatus("GUST launch failed: " + (error.message || error));
+    }
+  });
+}
+
+const gustDownloadButton = document.getElementById("btn-gust-download");
+if (gustDownloadButton) {
+  gustDownloadButton.addEventListener("click", async () => {
+    try {
+      setStatus("Preparing standalone GUST.html download…");
+      const html = await loadGustStandaloneHtml();
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "GUST.html";
+      anchor.hidden = true;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setStatus("GUST.html download started. Open it from Chromebook Files.");
+    } catch (error) {
+      console.error("[n3xn GUST] download failed:", error);
+      setStatus("GUST download failed: " + (error.message || error));
+    }
+  });
+}
+
 window.addEventListener("n3xn-storage-progress", (event) => {
   const progress = event.detail || {};
   const path = String(progress.path || "file");

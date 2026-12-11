@@ -15,11 +15,42 @@
     location.assign("/dexx/");
   });
 
-  // Open the current proxied destination in the full Dexx browser UI.
-  document.getElementById("n3xn-proxy-dexx")?.addEventListener("click", () => {
-    const target = document.documentElement.dataset.n3xnTargetUrl || location.href;
-    location.assign("/dexx/?popoutUrl=" + encodeURIComponent(target));
-  });
+  // Mount the same per-site controls used by the Dexx browser directly in
+  // this shell. The proxied document stays loaded underneath the panel.
+  let windowControls = null;
+  let shellTab = null;
+  const settingsButton = document.getElementById("dexx-floating-button");
+  const hud = document.getElementById("dexx-window-hud");
+  const syncShellTab = (url, title) => {
+    if (!shellTab) return;
+    if (url) {
+      const previousHost = (() => { try { return new URL(shellTab.url).hostname; } catch (_) { return ""; } })();
+      const nextHost = (() => { try { return new URL(url).hostname; } catch (_) { return ""; } })();
+      shellTab.url = url;
+      if (previousHost !== nextHost && windowControls?.forUrl) shellTab.windowSettings = windowControls.forUrl(url);
+    }
+    if (title) shellTab.title = title;
+    windowControls?.apply(shellTab);
+    windowControls?.refresh();
+  };
+  import("/dexx/window-controls.js?v=dexx-popout-settings-1").then(({ initWindowControls }) => {
+    shellTab = {
+      url: document.documentElement.dataset.n3xnTargetUrl || initialTargetUrl || location.href,
+      title: document.title || "n3xn",
+      frame: { frame: page },
+      windowSettings: null,
+      localUrl: false,
+      shellManaged: true
+    };
+    windowControls = initWindowControls({ getActiveTab: () => shellTab, onChange: () => {} });
+    shellTab.windowSettings = windowControls.forUrl(shellTab.url);
+    windowControls.apply(shellTab);
+    settingsButton?.setAttribute("aria-label", "Open Site Settings");
+    settingsButton?.setAttribute("title", "Site Settings · This page only");
+    page.addEventListener("load", () => {
+      syncShellTab(currentTargetUrl || shellTab.url, page.contentDocument?.title || document.title);
+    });
+  }).catch(error => console.warn("[n3xn proxy shell] Site Settings unavailable:", error));
 
   let observer = null;
   let currentTargetUrl = document.documentElement.dataset.n3xnTargetUrl || "";

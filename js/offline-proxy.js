@@ -149,6 +149,8 @@ function dexxCodecEncode(value) {
     }
   }
 }
+export function encodePopoutTarget(value) { return dexxCodecEncode(value); }
+
 function dexxCodecDecode(value) {
   // Keep the decoder self-contained for the same Scramjet worker serialization.
   if (!value) return value;

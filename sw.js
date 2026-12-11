@@ -694,6 +694,7 @@ const SHELL_URLS = [
   "./dexx/README.md",
   "./dexx/app.css",
   "./dexx/app.js",
+  "./dexx/window-controls.js",
   "./dexx/modules/settings.js",
   "./dexx/settings-page.js",
   "./dexx/api.js",

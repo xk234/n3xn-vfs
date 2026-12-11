@@ -1527,6 +1527,29 @@ function dexxPatternMatches(pattern, target) {
   const parts = value.split("*");
   return String(target).startsWith(parts[0]) && (parts.length < 2 || String(target).includes(parts[1]));
 }
+function applyDexxIframePolicy(html, policy) {
+  const hasSandbox = Object.prototype.hasOwnProperty.call(policy || {}, "innerSandboxEnabled");
+  const hasAllow = Object.prototype.hasOwnProperty.call(policy || {}, "innerAllow");
+  const hasFullscreen = Object.prototype.hasOwnProperty.call(policy || {}, "innerAllowFullscreen");
+  if (!hasSandbox && !hasAllow && !hasFullscreen) return html;
+  const attr = value => String(value || "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+  return html.replace(/<iframe\b[^>]*>/gi, tag => {
+    let next = tag;
+    if (hasSandbox) {
+      next = next.replace(/\s+sandbox(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, "");
+      if (policy.innerSandboxEnabled) next = next.replace(/>$/, ' sandbox="' + attr(policy.innerSandbox || "allow-scripts") + '">');
+    }
+    if (hasAllow) {
+      next = next.replace(/\s+allow(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, "");
+      if (String(policy.innerAllow || "").trim()) next = next.replace(/>$/, ' allow="' + attr(policy.innerAllow) + '">');
+    }
+    if (hasFullscreen) {
+      next = next.replace(/\s+allowfullscreen(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, "");
+      if (policy.innerAllowFullscreen) next = next.replace(/>$/, " allowfullscreen>");
+    }
+    return next;
+  });
+}
 function dexxJavaScriptDisabled(target, policy) {
   return String(policy?.disableJsPatterns || "").split(/[\n,]/).some(pattern => dexxPatternMatches(pattern, target));
 }
@@ -1544,6 +1567,7 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
     const pageTarget = dexxTargetUrlFromRoute(requestUrl) || requestUrl;
     const pagePolicy = await readDexxPolicy();
     const disablePageJs = dexxJavaScriptDisabled(pageTarget, pagePolicy);
+    out = applyDexxIframePolicy(out, pagePolicy);
     if (disablePageJs) {
       out = out.replace(/<script\b(?![^>]*data-n3xn-)[^>]*>[\s\S]*?<\/script\s*>/gi, "");
       out = out.replace(/<script\b(?![^>]*data-n3xn-)[^>]*\/?\s*>/gi, "");

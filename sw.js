@@ -1735,6 +1735,15 @@ async function fetchDexxOfflineInternal(event) {
     pinDexxConfig(worker, config);
     const routedEvent = dexxRouteEvent(event, worker, policy);
     if (!worker.route(routedEvent)) return new Response("Not a Dexx Proxy route", { status: 404 });
+    console.debug("[n3xn sw] Dexx Scramjet dispatch:", {
+      source: requestUrl.href,
+      target: policyTarget,
+      routed: routedEvent.request.url,
+      prefix: worker.config?.prefix || DEXX_PREFIX,
+      method: event.request.method,
+      mode: event.request.mode,
+      destination: event.request.destination
+    });
     const sourcePrefix = DEXX_PREFIXES.find(prefix => requestUrl.pathname.startsWith(prefix));
     const sourcePayload = sourcePrefix ? unwrapDexxRoutePayload(requestUrl.pathname.slice(sourcePrefix.length)) : "";
     const mayFallbackHttp = !/^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(sourcePayload) &&
@@ -1743,7 +1752,25 @@ async function fetchDexxOfflineInternal(event) {
     if (mayFallbackHttp) {
       const fallbackUrl = new URL(requestUrl.href);
       fallbackUrl.pathname = (worker.config?.prefix || DEXX_PREFIX) + policyTarget.replace(/^https:/i,"http:");
-      const fallbackRequest = new Request(fallbackUrl.href, event.request.clone());
+      // A navigation Request cannot be reused as RequestInit: its mode
+      // is "navigate", which the Request constructor explicitly rejects.
+      // Rebuild a legal fetch request while preserving useful metadata/body.
+      const fallbackSource = event.request.clone();
+      const fallbackInit = {
+        method: fallbackSource.method,
+        headers: fallbackSource.headers,
+        credentials: fallbackSource.credentials,
+        cache: fallbackSource.cache,
+        redirect: fallbackSource.redirect,
+        referrer: fallbackSource.referrer,
+        referrerPolicy: fallbackSource.referrerPolicy,
+        integrity: fallbackSource.integrity,
+        keepalive: fallbackSource.keepalive
+      };
+      if (fallbackSource.method !== "GET" && fallbackSource.method !== "HEAD") {
+        fallbackInit.body = await fallbackSource.arrayBuffer();
+      }
+      const fallbackRequest = new Request(fallbackUrl.href, fallbackInit);
       const fallbackEvent = new Proxy(event, { get(target, property) {
         if (property === "request") return fallbackRequest;
         const value = Reflect.get(target, property, target);

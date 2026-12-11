@@ -9,6 +9,12 @@
   const icon = document.getElementById("n3xn-proxy-icon");
   if (!page || !icon) return;
 
+  // The standalone PWA shell keeps a persistent Home affordance, matching
+  // the browser's app-mode navigation pattern without touching the proxied DOM.
+  document.getElementById("n3xn-proxy-home")?.addEventListener("click", () => {
+    location.assign("/dexx/");
+  });
+
   let observer = null;
   let currentTargetUrl = document.documentElement.dataset.n3xnTargetUrl || "";
 

@@ -84,69 +84,69 @@ function getN3xnMonacoBases(_win) {
   ];
 }
 function loadN3xnMonaco(win, doc) {
-  if (win.monaco && win.monaco.editor && win.require && win.require.config)
+  if (win.monaco?.editor && win.require?.config)
     return Promise.resolve(win.__n3xnMonacoBase || N3XN_MONACO_CDN_BASE);
-  if (win.require && win.require.config) {
-    const existingBase = win.__n3xnMonacoBase || N3XN_MONACO_CDN_BASE;
-    win.__n3xnMonacoBase = existingBase;
-    win.require.config({paths:{vs:existingBase + "vs"}});
-    return Promise.resolve(existingBase);
-  }
   if (win.__n3xnMonacoLoaderPromise) return win.__n3xnMonacoLoaderPromise;
   win.__n3xnMonacoLoaderPromise = (async () => {
     let lastError;
     for (const base of getN3xnMonacoBases(win)) {
-      let blobUrl;
       try {
         const shellWindow = getN3xnShellWindow(win);
-        const response = await shellWindow.fetch.call(shellWindow, base + "vs/loader.js", {mode:"cors",credentials:"omit",cache:"force-cache",redirect:"follow"});
+        const response = await shellWindow.fetch.call(shellWindow, base + "vs/loader.js", {
+          mode:"cors", credentials:"omit", cache:"force-cache", redirect:"follow"
+        });
         const type = (response.headers.get("content-type") || "").toLowerCase();
         if (!response.ok) throw new Error("Monaco loader HTTP " + response.status + " at " + base);
         if (type.includes("text/html")) throw new Error("Monaco loader returned HTML at " + base);
         const source = await response.text();
-        if (!source || /^\s*</.test(source) || !/requirejs|require\s*=|define\s*=/.test(source))
+        if (!source || /^\\s*</.test(source) || !/requirejs|require\\s*=|define\\s*=/.test(source))
           throw new Error("Invalid AMD loader response at " + base);
-        blobUrl = win.URL.createObjectURL(new win.Blob([source], {type:"text/javascript"}));
-        await new Promise((resolve,reject) => {
-          const script = doc.createElement("script");
-          // Reuse the proxied document's nonce so strict-dynamic CSP policies
-          // can authorize the Monaco AMD loader bootstrap.
-          const nonceSource = doc.querySelector("script[nonce]");
-          if (nonceSource?.nonce) script.nonce = nonceSource.nonce;
-          script.async = true; script.src = blobUrl;
-          script.onload = resolve;
-          script.onerror = () => reject(new Error("Monaco loader execution failed"));
-          (doc.head || doc.documentElement).appendChild(script);
-        });
+
+        // A blob script is rejected by many proxied pages' script-src policies
+        // even when the shell can fetch the file. Execute the validated AMD
+        // loader as a nonce-bearing inline classic script first; this keeps it
+        // in the page's own window and avoids a blob-src requirement.
+        const nonceSource = doc.querySelector("script[nonce]");
+        const nonce = nonceSource?.nonce || "";
+        const inlineLoader = doc.createElement("script");
+        if (nonce) inlineLoader.nonce = nonce;
+        inlineLoader.dataset.n3xnMonacoLoader = "inline";
+        inlineLoader.textContent = source;
+        (doc.head || doc.documentElement).appendChild(inlineLoader);
+
+        // Some CSPs allow external same-origin scripts but disallow inline
+        // scripts without a nonce. Retry with the verified loader URL.
+        if (typeof win.require !== "function" || !win.require.config) {
+          inlineLoader.remove();
+          await new Promise((resolve,reject) => {
+            const script = doc.createElement("script");
+            if (nonce) script.nonce = nonce;
+            script.async = true;
+            script.src = base + "vs/loader.js";
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("Monaco AMD loader could not execute from " + script.src));
+            (doc.head || doc.documentElement).appendChild(script);
+          });
+        }
         if (typeof win.require !== "function" || !win.require.config)
-          throw new Error("AMD loader did not expose require.config");
+          throw new Error("AMD loader did not expose require.config after inline and external execution");
+
         win.__n3xnMonacoBase = base;
-        win.MonacoEnvironment = {getWorkerUrl: function() {
-          // Keep worker bootstrap on the same pinned CDN as the validated loader.
-          // A Pages /monaco/ miss can otherwise return index.html to importScripts().
+        win.MonacoEnvironment = { getWorkerUrl: function() {
           const workerBase = win.__n3xnMonacoBase || base || N3XN_MONACO_CDN_BASE;
           const workerMain = new URL("vs/base/worker/workerMain.js", workerBase).href;
           const worker = "self.MonacoEnvironment={baseUrl:" + JSON.stringify(workerBase) +
             "};importScripts(" + JSON.stringify(workerMain) + ");";
-          // Reuse one tiny blob bootstrap URL for all Monaco worker instances
-          // in this document instead of rebuilding/percent-encoding a data URL.
           if (!win.__n3xnMonacoWorkerBootstrapUrl) {
-            try {
-              win.__n3xnMonacoWorkerBootstrapUrl = win.URL.createObjectURL(
-                new win.Blob([worker], { type: "text/javascript" })
-              );
-            } catch (_) {}
+            try { win.__n3xnMonacoWorkerBootstrapUrl = win.URL.createObjectURL(new win.Blob([worker], {type:"text/javascript"})); } catch (_) {}
           }
-          return win.__n3xnMonacoWorkerBootstrapUrl ||
-            ("data:text/javascript;charset=utf-8," + encodeURIComponent(worker));
+          return win.__n3xnMonacoWorkerBootstrapUrl || ("data:text/javascript;charset=utf-8," + encodeURIComponent(worker));
         }};
         win.require.config({paths:{vs:base + "vs"}});
         return base;
       } catch (error) {
         lastError = error;
-        console.warn("[n3xn Eruda] Monaco mirror failed validation:", error);
-      } finally {
-        if (blobUrl) win.setTimeout(() => win.URL.revokeObjectURL(blobUrl), 30000);
+        console.warn("[n3xn Eruda] Monaco loader execution path failed:", error);
       }
     }
     throw lastError || new Error("No Monaco loader source available");

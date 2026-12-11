@@ -7,6 +7,8 @@ const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "n3xn_dexx_browser_state_v1";
 const MAX_TABS = 20;
 const MAX_HISTORY = 300;
+const popoutTarget = new URLSearchParams(location.search).get("popoutUrl") || "";
+const isPopoutWindow = !!popoutTarget;
 const tabs = [];
 let activeId = null;
 let nextId = 1;
@@ -65,6 +67,7 @@ function readBrowserState() {
   } catch (_) { return null; }
 }
 function flushState() {
+  if (isPopoutWindow) return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       version: 1, activeId, bookmarks, closedTabs: closedTabs.slice(0, 10),
@@ -456,6 +459,19 @@ async function boot() {
   $("reload").addEventListener("click", reload);
   $("home").addEventListener("click", showHome);
   $("bookmark").addEventListener("click", toggleBookmark);
+  $("popout-tab")?.addEventListener("click", () => {
+    const tab = activeTab();
+    if (!tab?.url) { status("There is no active page to pop out.", "failed"); return; }
+    let prefs = {};
+    try { prefs = JSON.parse(localStorage.getItem("dexx.popoutPrefs") || "{}") || {}; } catch (_) {}
+    const width = Math.max(480, Math.min(2400, Number(prefs.width) || 1100));
+    const height = Math.max(360, Math.min(1600, Number(prefs.height) || 800));
+    const features = "popup=yes,width=" + width + ",height=" + height + ",resizable=" + (prefs.resizable === false ? "no" : "yes");
+    const url = new URL("/dexx/", location.origin);
+    url.searchParams.set("popoutUrl", tab.url);
+    const opened = window.open(url.href, "n3xn-dexx-popout", features);
+    if (!opened) status("Pop-out blocked by the browser. Allow pop-ups for this site and retry.", "failed");
+  });
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
   setupKeyboardShortcuts();
   window.addEventListener("beforeunload", flushState);
@@ -464,7 +480,8 @@ async function boot() {
     const preferredWisp = readSavedWisp();
     await proxy.initialize(preferredWisp ? { wisp: preferredWisp } : {});
     status("Dexx Proxy ready", "ready");
-    await restoreSession();
+    if (popoutTarget) await newTab(popoutTarget);
+    else await restoreSession();
     window.n3xnProxyBrowser = {
       tabs, navigate: (url) => navigate(activeTab(), url), newTab,
       openUrlInNewTab: (url) => newTab(url),

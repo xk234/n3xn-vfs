@@ -209,7 +209,7 @@ async function newTab(url = "", options = {}) {
   frame.frame.classList.add("browser-frame");
   frame.frame.hidden = true;
   const tab = {
-    id, frame, url: "", title: options.title || "New tab", favicon: options.favicon || "",
+    id, frame, url: "", realUrl: "", title: options.title || "New tab", favicon: options.favicon || "", _faviconFallbackAllowed: false,
     history: Array.isArray(options.history) ? options.history.slice(-80) : [],
     historyIndex: Number.isInteger(options.historyIndex) ? options.historyIndex : -1,
     windowSettings: options.windowSettings && typeof options.windowSettings === "object" ? options.windowSettings : null,
@@ -302,7 +302,7 @@ function syncTabMetadata(tab) {
     const deepest=contexts.slice().sort((a,b)=>b.depth-a.depth)[0];
     const page=contexts.slice().reverse().find(item=>item.doc?.title||item.doc?.querySelector('link[rel~="icon"],link[rel="shortcut icon"]'))||deepest;
     let candidate=tab.realUrl||"";
-    for(const item of contexts){const hint=item.doc.documentElement?.dataset?.n3xnTargetUrl||"";if(/^https?:\/\//i.test(hint))candidate=hint;}
+    if(!candidate){for(const item of contexts){const hint=item.doc.documentElement?.dataset?.n3xnTargetUrl||"";if(hint.startsWith("https://")||hint.startsWith("http://"))candidate=hint;}}
     if(!candidate){for(const item of contexts.slice().reverse()){const decoded=decodeProxyLocation(item.href);if(decoded){candidate=decoded;break;}if(/^https?:\/\//i.test(item.href)&&!/^about:|^blob:/i.test(item.href)){candidate=item.href;break;}}}
     let changed=false;
     if(candidate&&/^https?:\/\//i.test(candidate)&&candidate!==tab.url){tab.url=new URL(candidate,location.href).href;tab.realUrl=tab.url;changed=true;}

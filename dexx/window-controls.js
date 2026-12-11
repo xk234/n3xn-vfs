@@ -1,0 +1,191 @@
+const DEFAULTS = {
+  language: "en-US", region: "US", englishFirst: true, webrtc: "block",
+  cloak: true, brightness: 100, contrast: 100, saturation: 100,
+  graphics: "auto", dock: "bottom", extraInfo: false, fps: false
+};
+const $ = id => document.getElementById(id);
+const LANGUAGES = [
+  ["en-US","English (United States)"],["en-GB","English (United Kingdom)"],["en-CA","English (Canada)"],
+  ["es-ES","Spanish"],["fr-FR","French"],["de-DE","German"],["pt-BR","Portuguese"],["ja-JP","Japanese"],
+  ["ko-KR","Korean"],["zh-CN","Chinese (Simplified)"],["zh-TW","Chinese (Traditional)"],["ar","Arabic"],
+  ["hi-IN","Hindi"],["ru-RU","Russian"],["auto","Use browser default"]
+];
+const REGIONS = ["US","GB","CA","AU","NZ","IE","IN","MX","BR","FR","DE","ES","JP","KR","TW","CN","NL","SE","NO","SG"];
+let getActiveTab = () => null;
+let onChange = () => {};
+let hudTimer = 0, rafCount = 0, fpsValue = 0, lastFpsAt = 0;
+function readSettings(tab) { return { ...DEFAULTS, ...(tab?.windowSettings || {}) }; }
+function saveSettings(tab, value) { if (!tab) return; tab.windowSettings = { ...DEFAULTS, ...value }; onChange(tab); }
+function el(tag, attrs = {}, text = "") {
+  const node = document.createElement(tag);
+  for (const [key,value] of Object.entries(attrs)) {
+    if (key === "className") node.className = value;
+    else if (key === "checked") node.checked = !!value;
+    else if (key === "value") node.value = value;
+    else node.setAttribute(key, value);
+  }
+  if (text) node.textContent = text;
+  return node;
+}
+function addField(host, labelText, control) {
+  const label = el("label", { className:"site-field" });
+  label.append(el("span", {}, labelText), control); host.append(label); return control;
+}
+function applyToTab(tab) {
+  if (!tab?.frame?.frame) return;
+  const frame = tab.frame.frame, prefs = readSettings(tab);
+  frame.style.filter = "brightness("+prefs.brightness+"%) contrast("+prefs.contrast+"%) saturate("+prefs.saturation+"%)";
+  frame.style.imageRendering = prefs.graphics === "pixelated" ? "pixelated" : "auto";
+  frame.style.willChange = prefs.graphics === "performance" ? "transform" : "auto";
+  if (prefs.cloak) frame.setAttribute("data-n3xn-proxy-top-level","1");
+  else frame.removeAttribute("data-n3xn-proxy-top-level");
+  const allowed = new Set(String(frame.getAttribute("allow") || "fullscreen; autoplay; clipboard-read; clipboard-write; gamepad").split(";").map(x=>x.trim()).filter(Boolean));
+  for (const feature of ["camera","microphone","display-capture"]) allowed.delete(feature);
+  if (prefs.webrtc === "allow") for (const feature of ["camera","microphone","display-capture"]) allowed.add(feature);
+  frame.setAttribute("allow", [...allowed].join("; "));
+  try {
+    const win = frame.contentWindow, doc = frame.contentDocument;
+    if (doc?.documentElement) {
+      const lang = prefs.language === "auto" ? (navigator.language || "en-US") : prefs.language;
+      doc.documentElement.lang = lang;
+      doc.documentElement.setAttribute("data-n3xn-region", prefs.region);
+      try {
+        Object.defineProperty(win.navigator, "language", { configurable:true, get:()=>lang });
+        Object.defineProperty(win.navigator, "languages", { configurable:true, get:()=>[lang, lang.split("-")[0]] });
+      } catch (_) {}
+      if (prefs.webrtc === "block") {
+        try {
+          if (win.RTCPeerConnection) Object.defineProperty(win, "RTCPeerConnection", { configurable:true, writable:true, value:undefined });
+          if (win.webkitRTCPeerConnection) Object.defineProperty(win, "webkitRTCPeerConnection", { configurable:true, writable:true, value:undefined });
+          if (win.navigator.mediaDevices?.getUserMedia) win.navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("WebRTC is disabled for this Dexx window.","NotAllowedError"));
+        } catch (_) {}
+      }
+      // The page's own service-worker client supplies its per-window request language.
+      try {
+        win.navigator.serviceWorker?.controller?.postMessage({
+          type:"N3XN_DEXX_WINDOW_SETTINGS", language:lang, region:prefs.region,
+          englishFirst:!!prefs.englishFirst
+        });
+      } catch (_) {}
+    }
+  } catch (_) { /* A non-readable frame still receives frame-level visual/permission settings. */ }
+  renderHud(tab);
+}
+function renderHud(tab) {
+  const hud = $("dexx-window-hud"); if (!hud) return;
+  const prefs = readSettings(tab);
+  hud.hidden = !(prefs.extraInfo || prefs.fps);
+  hud.className = "dexx-window-hud dock-" + prefs.dock;
+  if (hud.hidden) return;
+  const frame = tab?.frame?.frame;
+  let connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  let target = tab?.url || "New tab", title = tab?.title || "New tab";
+  let pageSize = "—";
+  try {
+    const doc = frame?.contentDocument;
+    if (doc) { title = doc.title || title; pageSize = doc.documentElement.clientWidth+" × "+doc.documentElement.clientHeight; }
+  } catch (_) {}
+  const rows = [];
+  if (prefs.extraInfo) rows.push(
+    ["PAGE", title],["URL", target],["VIEWPORT", pageSize],
+    ["CONNECTION", connection ? [connection.effectiveType || "unknown", connection.downlink ? connection.downlink+" Mbps" : "", connection.rtt ? connection.rtt+" ms RTT" : ""].filter(Boolean).join(" · ") : "Browser network info unavailable"],
+    ["REGION / LANG", prefs.region+" · "+prefs.language],
+    ["WEBRTC", prefs.webrtc.toUpperCase()],["CLOAK", prefs.cloak ? "ON" : "OFF"]
+  );
+  if (prefs.fps) rows.push(["FPS", String(fpsValue)+" (Dexx shell refresh)"]);
+  hud.replaceChildren(...rows.map(([k,v]) => {
+    const row=el("div",{className:"hud-row"}); row.append(el("b",{},k),el("span",{},v)); return row;
+  }));
+}
+function updateFps() {
+  rafCount++;
+  const now=performance.now();
+  if (now-lastFpsAt>=1000) { fpsValue=Math.round(rafCount*1000/(now-lastFpsAt||1000)); rafCount=0; lastFpsAt=now; renderHud(getActiveTab()); }
+  requestAnimationFrame(updateFps);
+}
+function renderControls() {
+  const tab=getActiveTab(), prefs=readSettings(tab), host=$("site-settings-menu");
+  if (!host) return;
+  host.querySelectorAll("[data-setting]").forEach(control => {
+    const key=control.dataset.setting;
+    if (control.type==="checkbox") control.checked=!!prefs[key];
+    else control.value=String(prefs[key]);
+    const output=host.querySelector('[data-output="'+key+'"]');
+    if(output) output.textContent=String(prefs[key])+(["brightness","contrast","saturation"].includes(key)?"%":"");
+  });
+  $("site-settings-title").textContent = tab?.url ? "Site Settings · "+new URL(tab.url).hostname : "Window Settings";
+  const cloak=$("site-cloak-toggle"); if(cloak) cloak.textContent=prefs.cloak?"Cloak tab: ON":"Cloak tab: OFF";
+  renderHud(tab);
+}
+function buildControls() {
+  const host=$("site-settings-menu"); if(!host || host.dataset.ready==="1") return; host.dataset.ready="1";
+  const addSelect=(key,label,options)=>{
+    const select=el("select",{"data-setting":key});
+    for(const [value,name] of options) select.append(el("option",{value},name));
+    addField(host,label,select);
+  };
+  const addCheck=(key,label)=>{
+    const input=el("input",{type:"checkbox","data-setting":key});
+    const wrap=el("label",{className:"site-check"}); wrap.append(input,el("span",{},label)); host.append(wrap);
+  };
+  const addRange=(key,label,min,max)=>{
+    const input=el("input",{type:"range",min:String(min),max:String(max),step:"5","data-setting":key});
+    const field=el("label",{className:"site-field"});
+    const head=el("span",{},label); const out=el("output",{"data-output":key},"100%");
+    head.append(out); field.append(head,input); host.append(field);
+  };
+  addCheck("englishFirst","Prefer English pages and request English content where supported");
+  addSelect("language","Language for this window",LANGUAGES);
+  addSelect("region","Region",REGIONS.map(x=>[x,x]));
+  addSelect("webrtc","WebRTC / camera / microphone", [["block","Block WebRTC and media capture"],["allow","Allow when the site requests it"]]);
+  const cloak=el("button",{type:"button",id:"site-cloak-toggle",className:"site-cloak"},"Cloak tab: ON"); host.append(cloak);
+  addRange("brightness","Window brightness",35,150);
+  addRange("contrast","Window contrast",50,150);
+  addRange("saturation","Window color",0,200);
+  addSelect("graphics","Graphics profile",[["auto","Automatic"],["performance","Performance"],["quality","Quality"],["pixelated","Low-power / pixelated"]]);
+  addSelect("dock","Dexx info / FPS display position",[["bottom","Bottom"],["left","Left side"],["right","Right side"],["top","Top"],["hidden","Hidden"]]);
+  addCheck("extraInfo","Display extra page and connection information (F5-style)");
+  addCheck("fps","Show FPS counter");
+  const actions=el("div",{className:"site-settings-actions"});
+  const reset=el("button",{type:"button"},"Reset this window");
+  const apply=el("button",{type:"button",className:"primary"},"Apply to this window");
+  actions.append(reset,apply); host.append(actions);
+  const note=el("p",{className:"site-settings-note"},"Per-tab controls. English preference sends an Accept-Language request hint; sites may ignore it. Cloaking reloads the current page when toggled. FPS measures the Dexx shell refresh loop, not the site's internal renderer.");
+  host.append(note);
+  host.addEventListener("input",event=>{
+    const control=event.target.closest("[data-setting]"); if(!control)return;
+    const tab=getActiveTab(); if(!tab)return;
+    const prefs=readSettings(tab); prefs[control.dataset.setting]=control.type==="checkbox"?control.checked:(control.type==="range"?Number(control.value):control.value);
+    saveSettings(tab,prefs); applyToTab(tab);
+    const out=host.querySelector('[data-output="'+control.dataset.setting+'"]'); if(out)out.textContent=control.value+"%";
+    if(control.dataset.setting==="dock") renderHud(tab);
+  });
+  host.addEventListener("change",event=>{
+    const control=event.target.closest("[data-setting]"); if(!control)return;
+    const tab=getActiveTab(); if(tab) {applyToTab(tab);onChange(tab);}
+  });
+  cloak.addEventListener("click",()=>{
+    const tab=getActiveTab();if(!tab)return;
+    const prefs=readSettings(tab);prefs.cloak=!prefs.cloak;saveSettings(tab,prefs);applyToTab(tab);renderControls();
+    try{tab.frame.frame.contentWindow.location.reload();}catch(_){}
+  });
+  reset.addEventListener("click",()=>{
+    const tab=getActiveTab();if(!tab)return;saveSettings(tab,{...DEFAULTS});applyToTab(tab);renderControls();
+  });
+  apply.addEventListener("click",()=>{
+    const tab=getActiveTab();if(!tab)return;applyToTab(tab);onChange(tab);
+    $("site-settings-menu").hidden=true;
+  });
+}
+export function initWindowControls(options={}) {
+  getActiveTab=options.getActiveTab||getActiveTab; onChange=options.onChange||onChange;
+  buildControls();
+  const toggle=$("site-settings-toggle"), menu=$("site-settings-menu");
+  toggle?.addEventListener("click",()=>{menu.hidden=!menu.hidden;if(!menu.hidden)renderControls();});
+  document.addEventListener("pointerdown",event=>{
+    if(menu&&!menu.hidden&&!menu.contains(event.target)&&event.target!==toggle)menu.hidden=true;
+  });
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&menu)menu.hidden=true;});
+  requestAnimationFrame(updateFps);
+  return { apply:applyToTab, refresh:renderControls, defaults:DEFAULTS };
+}

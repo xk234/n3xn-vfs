@@ -308,25 +308,32 @@ function readDexxUserScript() {
   });
 }
 
-async function readDexxPolicy() {
-  return await new Promise(resolve => {
+let dexxPolicyCache = null;
+let dexxPolicyCacheAt = 0;
+let dexxPolicyReadPromise = null;
+function readDexxPolicy() {
+  if (dexxPolicyCache && Date.now() - dexxPolicyCacheAt < 1500) return Promise.resolve(dexxPolicyCache);
+  if (dexxPolicyReadPromise) return dexxPolicyReadPromise;
+  dexxPolicyReadPromise = new Promise(resolve => {
     let request;
+    const finish = value => { dexxPolicyCache = value || {}; dexxPolicyCacheAt = Date.now(); resolve(dexxPolicyCache); };
     try {
       request = indexedDB.open("dexx.settings", 1);
       request.onupgradeneeded = () => {
         if (!request.result.objectStoreNames.contains("scripts")) request.result.createObjectStore("scripts");
       };
-      request.onerror = () => resolve({});
+      request.onerror = () => finish({});
       request.onsuccess = () => {
         const db = request.result;
         try {
           const get = db.transaction("scripts","readonly").objectStore("scripts").get("policies");
-          get.onsuccess = () => { const value=get.result || {}; db.close(); resolve(value); };
-          get.onerror = () => { db.close(); resolve({}); };
-        } catch (_) { db.close(); resolve({}); }
+          get.onsuccess = () => { const value=get.result || {}; db.close(); finish(value); };
+          get.onerror = () => { db.close(); finish({}); };
+        } catch (_) { db.close(); finish({}); }
       };
-    } catch (_) { resolve({}); }
-  });
+    } catch (_) { finish({}); }
+  }).finally(() => { dexxPolicyReadPromise = null; });
+  return dexxPolicyReadPromise;
 }
 function findDexxVfsOverride(target, policy) {
   for (const line of String(policy?.vfsRouteRules || "").split(/[\n]/)) {
@@ -2466,6 +2473,7 @@ async function genericCdnProxy(req, url) {
 
 self.addEventListener("message", (event) => {
   const d = event.data || {};
+  if (d.type === "N3XN_DEXX_POLICY_UPDATED") { dexxPolicyCacheAt = 0; return; }
   if (d.type === "N3XN_SW_NETWORK_LOG_SUBSCRIBE" && event.source && event.source.id) {
     DEXX_NETWORK_LOG_CLIENTS.add(event.source.id);
     event.source.postMessage({type:"N3XN_SW_NETWORK_LOG_STATUS",enabled:true});

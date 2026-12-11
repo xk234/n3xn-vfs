@@ -299,12 +299,13 @@ async function initTargetPolicies() {
     const saved = await readSettingsValue("policies",{});
     $("disable-js-patterns").value = String(saved.disableJsPatterns || "");
     $("proxy-custom-headers").value = String(saved.customHeaders || "");
+    $("vfs-route-rules").value = String(saved.vfsRouteRules || "");
     setStatus("target-policy-status","Loaded target policies.");
   } catch(error) { setStatus("target-policy-status","Could not load target policies: "+(error.message||error)); }
   $("target-policy-save").addEventListener("click",async()=>{
     try {
       const saved = await readSettingsValue("policies",{});
-      const value = {...saved,disableJsPatterns:$("disable-js-patterns").value,customHeaders:$("proxy-custom-headers").value};
+      const value = {...saved,disableJsPatterns:$("disable-js-patterns").value,customHeaders:$("proxy-custom-headers").value,vfsRouteRules:$("vfs-route-rules").value};
       await writeSettingsValue("policies",value);
       navigator.serviceWorker?.controller?.postMessage({type:"N3XN_DEXX_POLICY_UPDATED"});
       setStatus("target-policy-status","Saved. Matching documents will have page scripts removed; matching proxied requests will receive these headers.");

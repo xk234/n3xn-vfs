@@ -70,6 +70,7 @@
         if (!isProxyRoute && /^https?:/i.test(href)) currentTargetUrl = href;
       } catch (_) {}
       document.documentElement.dataset.n3xnTargetUrl = currentTargetUrl || "";
+      syncShellTab(currentTargetUrl, title);
 
       const link = doc.querySelector('link[rel~="icon"],link[rel="shortcut icon"]');
       if (link) {
@@ -100,6 +101,7 @@
     if (data.title) document.title = data.title;
     if (data.iconUrl && /^(https?:|data:|blob:)/i.test(data.iconUrl)) icon.href = data.iconUrl;
     document.documentElement.dataset.n3xnTargetUrl = currentTargetUrl || "";
+    syncShellTab(currentTargetUrl, document.title);
     try {
       window.parent.postMessage({
         type: "n3xn-proxy-page-chrome",

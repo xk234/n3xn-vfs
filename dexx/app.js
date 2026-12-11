@@ -219,6 +219,12 @@ async function newTab(url = "", options = {}) {
     const nextUrl = String(event?.url || "");
     if (!/^https?:\/\//i.test(nextUrl) || nextUrl.startsWith("blob:")) return;
     if (nextUrl !== tab.url) {
+      let oldHost="", nextHost="";
+      try { oldHost=new URL(tab.url).hostname; nextHost=new URL(nextUrl).hostname; } catch (_) {}
+      if (oldHost !== nextHost && windowControls?.forUrl) {
+        tab.windowSettings = windowControls.forUrl(nextUrl);
+        windowControls.apply(tab);
+      }
       tab.url = nextUrl;
       if (tab.historyIndex >= 0) tab.history[tab.historyIndex] = nextUrl;
       if (tab.id === activeId) updateControls();

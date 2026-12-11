@@ -40,10 +40,17 @@ function routeB64UrlToText(value) {
 const ROUTE_MODE_KEY = "n3xn_dexx_route_mode";
 const ROUTE_PREFIX_KEY = "n3xn_dexx_route_prefix";
 const ROUTE_PREFIXES = ["/dexx/", "/Dexx/", "/scramjet/", "/Scramjet/"];
+const VALID_ROUTE_MODES = new Set(["shuffle","percent","scramjet","base64","base64url","hex","uri"]);
 let routeMode = (() => {
   try {
     const saved = localStorage.getItem(ROUTE_MODE_KEY);
-    if (saved) return saved;
+    // "host" was a lossy hostname-only format. Migrate it to a complete URL
+    // encoding so origin, scheme, and path are never discarded.
+    if (saved === "host") {
+      localStorage.setItem(ROUTE_MODE_KEY, "percent");
+      return "percent";
+    }
+    if (VALID_ROUTE_MODES.has(saved)) return saved;
     const legacy = localStorage.getItem(URL_SHUFFLE_STORAGE_KEY) ?? localStorage.getItem(LEGACY_URL_SHUFFLE_STORAGE_KEY);
     return ["0","false","off","disabled"].includes(String(legacy || "").toLowerCase()) ? "percent" : "shuffle";
   } catch (_) { return "shuffle"; }
@@ -55,9 +62,10 @@ function syncDexxRouteMode() {
   globalThis.__n3xnDexxRouteMode = routeMode;
   const message = { type: "N3XN_URL_ROUTE_MODE", mode: routeMode };
   try {
-    navigator.serviceWorker?.controller?.postMessage(message);
+    const send = worker => worker?.postMessage(message);
+    send(navigator.serviceWorker?.controller);
     navigator.serviceWorker?.ready?.then(registration => {
-      (navigator.serviceWorker.controller || registration.active)?.postMessage(message);
+      send(navigator.serviceWorker.controller || registration.active);
     }).catch(() => {});
   } catch (_) {}
 }
@@ -172,7 +180,7 @@ export function setRoutePrefix(prefix) {
 }
 export function getRouteMode() { return routeMode; }
 export function setRouteMode(mode) {
-  const allowed = ["shuffle","percent","scramjet","host","base64","base64url","hex","uri"];
+  const allowed = ["shuffle","percent","scramjet","base64","base64url","hex","uri"];
   if (!allowed.includes(mode)) throw new TypeError("Unsupported route encoding mode: " + mode);
   routeMode = mode;
   routeShuffleEnabled = mode === "shuffle";

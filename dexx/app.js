@@ -492,7 +492,7 @@ async function boot() {
     // Use a static pop-out shell and load the proxied destination inside
     // its iframe. This keeps the target page out of the top-level document.
     const url = new URL("/dexx/popout.html", location.origin);
-    url.searchParams.set("url", tab.url);
+    url.searchParams.set("url", proxy.encodePopoutTarget(tab.url));
     const opened = window.open(url.href, "n3xn-dexx-popout", features);
     if (!opened) status("Pop-out blocked by the browser. Allow pop-ups for this site and retry.", "failed");
   });

@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   const layer = document.getElementById("n3xn-cloak-layer");
-  const page = layer?.contentDocument?.getElementById("n3xn-proxy-page") || document.getElementById("n3xn-proxy-page");
+  const page = layer?.contentDocument?.getElementById("n3xn-nested-shell")?.contentDocument?.getElementById("n3xn-proxy-page") || layer?.contentDocument?.getElementById("n3xn-proxy-page") || document.getElementById("n3xn-proxy-page");
   const icon = document.getElementById("n3xn-proxy-icon");
   if (!page || !icon) return;
 

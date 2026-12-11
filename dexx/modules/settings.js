@@ -137,7 +137,7 @@ export function createSettingsController(proxy, status) {
     setupMonacoWarm();
 
     $("route-prefix")?.addEventListener("change", () => {
-      try { proxy.setRoutePrefix($("route-prefix").value); status("Generated prefix: " + $("route-prefix").value, "ready"); }
+      try { proxy.setRoutePrefix($("route-prefix").value); status("Saved route prefix " + $("route-prefix").value + " · reload Dexx to apply to new proxy sessions.", "ready"); }
       catch (error) { status(error.message || String(error), "failed"); }
     });
     $("route-mode")?.addEventListener("change", () => {

@@ -115,6 +115,16 @@
         <div id="frame-policy-status" class="settings-status" role="status">Frame policy applies to newly created tabs.</div>
       </section>
       <section class="settings-card">
+        <h2>Per-target request and JavaScript policies</h2>
+        <p>Patterns use * wildcards and match the decoded destination URL. Headers use one rule per line: <code>URL pattern | Header-Name: value</code>.</p>
+        <label for="disable-js-patterns">Disable JavaScript for matching targets</label>
+        <textarea id="disable-js-patterns" class="small-code" rows="3" placeholder="https://example.com/locked-page*"></textarea>
+        <label for="proxy-custom-headers">Custom request headers</label>
+        <textarea id="proxy-custom-headers" class="small-code" rows="4" placeholder="https://example.com/* | X-Requested-With: Dexx"></textarea>
+        <div class="settings-actions"><button id="target-policy-save" class="primary" type="button">Save target policies</button></div>
+        <div id="target-policy-status" class="settings-status" role="status">No target-specific policies loaded.</div>
+      </section>
+      <section class="settings-card">
         <h2>Network AdBlock</h2>
         <p>Blocks known advertising and tracking hosts, plus optional custom domains, for requests routed through Dexx. This is a service-worker/proxy filter, not a guarantee against first-party or inline ads.</p>
         <label class="checkline"><input id="adblock-enabled" type="checkbox"> Enable proxy-level AdBlock</label>

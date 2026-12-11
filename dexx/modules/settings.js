@@ -128,8 +128,9 @@ export function createSettingsController(proxy, status) {
     // continues to accept legacy /scramjet/ proxy URLs without exposing
     // /scramjet/ as a browser or settings route.
     try {
-      const prefix = $("route-prefix")?.value || proxy.getRoutePrefix();
-      proxy.setRoutePrefix(prefix);
+      const savedPrefix = proxy.getRoutePrefix();
+      if ($("route-prefix")) $("route-prefix").value = savedPrefix;
+      proxy.setRoutePrefix(savedPrefix);
       if ($("route-mode")) $("route-mode").value = proxy.getRouteMode();
     } catch (_) {}
     renderShuffleButton();

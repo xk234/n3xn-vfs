@@ -309,7 +309,7 @@ function shouldBlockDexxAd(target, policy) {
     "casalemedia.com","amazon-adsystem.com","adroll.com","quantserve.com","zedo.com",
     "serving-sys.com","smartadserver.com","moatads.com","analytics.yahoo.com"
   ];
-  const custom = String(policy.adblockDomains || "").split(/[\\n,]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+  const custom = String(policy.adblockDomains || "").split(/[\n,]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
   if (known.concat(custom).some(domain => host === domain || host.endsWith("." + domain))) return true;
   return /(?:^|[/?._-])(?:ads?|adserver|adservice|pagead|gampad|banner)(?:[/?._=-]|$)/i.test(url.pathname + url.search);
 }

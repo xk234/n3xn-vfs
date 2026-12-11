@@ -226,7 +226,7 @@ function dexxRouteEvent(event, worker) {
   // New proxy URLs are always canonicalized to /dexx/. Keep accepting
   // /scramjet/ in the source path for old bookmarks, but never generate it.
   const activePrefix = DEXX_PREFIX;
-  url.pathname = activePrefix + normalizedPayload;
+  url.pathname = activePrefix + (normalizeDexxTarget(normalizedPayload) || normalizedPayload);
   if (url.href === request.url) return event;
   const wrapRequest = original => new Proxy(original, {
     get(target, property) {

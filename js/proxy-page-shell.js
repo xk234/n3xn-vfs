@@ -83,9 +83,13 @@
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 #n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
+#n3xn-proxy-home{position:fixed;z-index:2147483647;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));display:flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(12,17,27,.78);color:#fff;font:600 13px system-ui,sans-serif;letter-spacing:.01em;box-shadow:0 4px 18px #0006;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer;opacity:.82;transition:opacity .15s,transform .15s}
+#n3xn-proxy-home:hover,#n3xn-proxy-home:focus-visible{opacity:1;transform:translateY(1px);outline:2px solid #27d8e8;outline-offset:2px}
+#n3xn-proxy-home svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
+<button id="n3xn-proxy-home" type="button" aria-label="Return to Dexx home" title="Home · Return to /dexx/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-7h6v7"/></svg><span>Home</span></button>
 <iframe id="n3xn-proxy-page" title="${escapeAttr(initialTitle)}" src="${escapeAttr(new URL(targetUrl, shellOrigin).href)}" referrerpolicy="no-referrer" loading="eager"></iframe>
 <script src="${escapeAttr(shellAsset("/js/proxy-page-shell-controller.js"))}" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
 </body>

@@ -206,6 +206,7 @@ export function setUrlShuffleEnabled(enabled) {
     localStorage.setItem(URL_SHUFFLE_STORAGE_KEY, routeShuffleEnabled ? "1" : "0");
     localStorage.removeItem(LEGACY_URL_SHUFFLE_STORAGE_KEY);
   } catch (_) {}
+  syncDexxRouteMode();
   return routeShuffleEnabled;
 }
 function localUrlToVfsUrl(value) {

@@ -265,13 +265,14 @@ async function initAdblockSettings() {
   try {
     const saved = await readSettingsValue("policies",{});
     $("adblock-enabled").checked = !!saved.adblock;
+    $("adblock-forms-enabled").checked = !!saved.blockForms;
     $("adblock-domains").value = String(saved.adblockDomains || "");
     setStatus("adblock-status",saved.adblock ? "Enabled · proxy request filter active" : "Disabled");
   } catch(error) { setStatus("adblock-status","Could not read AdBlock settings: "+(error.message||error)); }
   $("adblock-save").addEventListener("click",async()=>{
     try {
       const prior = await readSettingsValue("policies",{});
-      const value = {...prior,adblock:$("adblock-enabled").checked,adblockDomains:$("adblock-domains").value};
+      const value = {...prior,adblock:$("adblock-enabled").checked,blockForms:$("adblock-forms-enabled").checked,adblockDomains:$("adblock-domains").value};
       await writeSettingsValue("policies",value);
       navigator.serviceWorker?.controller?.postMessage({type:"N3XN_DEXX_POLICY_UPDATED"});
       setStatus("adblock-status",value.adblock ? "Saved · known ad/tracker hosts and custom domains are blocked on proxied requests." : "Saved · AdBlock disabled.");

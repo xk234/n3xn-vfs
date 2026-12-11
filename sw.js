@@ -23,7 +23,20 @@ const DEXX_CACHE = "n3xn-dexx-proxy-offline-v20";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
-const DEXX_PREFIXES = [...DEXX_LEGACY_PREFIXES, DEXX_PREFIX, SCRAMJET_PREFIX];
+const DEXX_PREFIXES = [...DEXX_LEGACY_PREFIXES, "/Dexx/", "/DEXX/", "/Scramjet/", "/SCRAMJET/", DEXX_PREFIX, SCRAMJET_PREFIX];
+const DEXX_NETWORK_LOG_CLIENTS = new Set();
+let dexxNetworkLogSequence = 0;
+function dexxNetworkLog(event, phase, extra = {}) {
+  if (!DEXX_NETWORK_LOG_CLIENTS.size || !event?.request) return;
+  const request = event.request, headers = {};
+  try { request.headers.forEach((v,k) => { headers[k] = v; }); } catch (_) {}
+  const record = { type:"N3XN_SW_NETWORK_LOG", id:++dexxNetworkLogSequence, phase, at:Date.now(),
+    url:request.url, method:request.method, destination:request.destination || "", mode:request.mode,
+    credentials:request.credentials, cache:request.cache, redirect:request.redirect, referrer:request.referrer,
+    referrerPolicy:request.referrerPolicy, integrity:request.integrity, keepalive:request.keepalive,
+    headers, clientId:event.clientId || "", resultingClientId:event.resultingClientId || "", ...extra };
+  for (const id of DEXX_NETWORK_LOG_CLIENTS) self.clients.get(id).then(c => c && c.postMessage(record)).catch(() => DEXX_NETWORK_LOG_CLIENTS.delete(id));
+}
 const DEXX_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const DEXX_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
 const DEXX_WASM_REMOTE = "https://cdn.jsdelivr.net/gh/xk234/n3xn-vfs@beta/scramjet.wasm.wasm";
@@ -144,6 +157,21 @@ function n3xnUnshuffleRoutePayload(value) {
 
 function unshuffleRoutePayload(value) {
   const raw = String(value || "");
+  const b64 = /^~\.b\(([A-Za-z0-9_-]+)\)$/i.exec(raw);
+  if (b64) {
+    let value = b64[1].replace(/-/g,"+").replace(/_/g,"/");
+    value += "=".repeat((4-value.length%4)%4);
+    const binary = atob(value), bytes = new Uint8Array(binary.length);
+    for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+    return new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+  }
+  const hex = /^~\.h([0-9a-f]+)$/i.exec(raw);
+  if (hex) {
+    if (hex[1].length%2) throw new Error("Invalid hex route length");
+    const bytes = new Uint8Array(hex[1].length/2);
+    for(let i=0;i<bytes.length;i++) bytes[i]=parseInt(hex[1].slice(i*2,i*2+2),16);
+    return new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+  }
   const n3xnDecoded = n3xnUnshuffleRoutePayload(raw);
   if (n3xnDecoded !== null) return n3xnDecoded;
   if (raw.startsWith("~n1")) {
@@ -170,13 +198,15 @@ function unshuffleRoutePayload(value) {
 function isDexxProxyPath(url) {
   if (!url || url.origin !== self.location.origin) return false;
   const pathname = url.pathname;
-  if (DEXX_LEGACY_PREFIXES.some(prefix => pathname.startsWith(prefix))) return true;
-  const directPrefix = [DEXX_PREFIX, SCRAMJET_PREFIX].find(prefix => pathname.startsWith(prefix));
+  if (DEXX_LEGACY_PREFIXES.some(prefix => pathname.toLowerCase().startsWith(prefix))) return true;
+  const directPrefix = DEXX_PREFIXES.find(prefix => pathname.toLowerCase().startsWith(prefix.toLowerCase()));
   if (!directPrefix) return false;
   const payload = pathname.slice(directPrefix.length);
   // Only claim recognizable encoded target URLs; static Dexx files live under /dexx/.
   return /^_n3[0-9a-f]{8}_/i.test(payload) || /^~n[012]/i.test(payload) ||
-    /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a)(?:\/\/|%2f%2f)/i.test(payload);
+    /^~\.b\(/i.test(payload) || /^~\.h/i.test(payload) ||
+    /^(?:https?|wss?|file|vfs|n3xn)(?::|%3a)(?:\/\/|%2f%2f)/i.test(payload) ||
+    /^[a-z0-9.-]+(?::\d+)?(?:%2f|\/|%3f|%23|$)/i.test(payload);
 }
 
 function dexxRouteEvent(event, worker) {
@@ -1376,7 +1406,7 @@ function unwrapDexxRoutePayload(payload) {
     try {
       decoded = /^~n0/i.test(current)
         ? decodeURIComponent(current.slice(3))
-        : /^(?:_n3|~n1|~n2\.)/i.test(current)
+        : /^(?:_n3|~n1|~n2\.|~\.b\(|~\.h)/i.test(current)
           ? unshuffleRoutePayload(current)
           : decodeURIComponent(current);
     } catch (_) {
@@ -1409,7 +1439,9 @@ function dexxTargetUrlFromRoute(requestUrl) {
     const prefix = DEXX_PREFIXES.find(item => url.pathname.startsWith(item));
     if (!prefix) return "";
     const payload = unwrapDexxRoutePayload(url.pathname.slice(prefix.length));
-    return /^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(payload) ? payload : "";
+    const target = /^(?:https?|wss?|file|vfs|n3xn):\/\//i.test(payload) ? payload :
+      (/^(?:localhost|[a-z0-9][a-z0-9.-]*)(?::\d+)?(?:[\/?#]|$)/i.test(payload) ? "https://" + payload : "");
+    return target;
   } catch (_) {
     return "";
   }
@@ -1638,6 +1670,7 @@ async function workspaceVfsResponse(event, url) {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
+  dexxNetworkLog(event, "observed", { handler:"service-worker-dispatch" });
   const url = new URL(req.url);
 
   // Proxy requests are intercepted only when the path contains a recognized
@@ -2226,6 +2259,15 @@ async function genericCdnProxy(req, url) {
 
 self.addEventListener("message", (event) => {
   const d = event.data || {};
+  if (d.type === "N3XN_SW_NETWORK_LOG_SUBSCRIBE" && event.source && event.source.id) {
+    DEXX_NETWORK_LOG_CLIENTS.add(event.source.id);
+    event.source.postMessage({type:"N3XN_SW_NETWORK_LOG_STATUS",enabled:true});
+    return;
+  }
+  if (d.type === "N3XN_SW_NETWORK_LOG_UNSUBSCRIBE" && event.source && event.source.id) {
+    DEXX_NETWORK_LOG_CLIENTS.delete(event.source.id);
+    return;
+  }
   if (d.type === "WARM_CM") {
     event.waitUntil((async () => {
       const files = [

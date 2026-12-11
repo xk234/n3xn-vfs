@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101710">
+<title>n3xn Music Player</title>
+<style>
+:root{color-scheme:dark;--bg:#0b100c;--panel:#151d17;--line:#2b3a2e;--green:#1ed760;--text:#f1f6f1;--muted:#9baa9d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 20% 0,#1a3824,transparent 45%),var(--bg);color:var(--text);font:14px/1.5 system-ui,sans-serif;min-height:100vh}.shell{height:100vh;display:grid;grid-template-rows:auto 1fr}.bar{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#101711;border-bottom:1px solid var(--line)}.logo{width:36px;height:36px;border-radius:11px;background:var(--green);color:#05200d;display:grid;place-items:center;font-size:21px;font-weight:900}.heading{font-weight:800}.sub{font-size:10px;color:var(--muted)}.status{margin-left:auto;color:var(--muted);font-size:11px}.actions{display:flex;gap:7px}.actions button,.actions a{border:1px solid var(--line);border-radius:8px;padding:8px 11px;background:#1a251d;color:var(--text);text-decoration:none;font:inherit;font-size:11px}.stage{position:relative;min-height:0}.stage iframe{width:100%;height:100%;border:0;background:#0b100c}.cover{position:absolute;inset:0;display:grid;place-items:center;background:#0b100c;padding:24px;text-align:center}.cover[hidden]{display:none}.cover-card{max-width:440px}.cover h1{font-size:24px;margin:8px}.cover p{color:var(--muted)}.cover button{background:var(--green);border:0;border-radius:9px;padding:11px 18px;font-weight:800;color:#05200d}.diagnostic{font-size:10px;color:var(--muted);margin-top:12px}
+@media(max-width:560px){.bar{padding:9px}.status{display:none}.actions button,.actions a{padding:7px}.heading{font-size:12px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="bar"><div class="logo">♫</div><div><div class="heading">n3xn Music Player</div><div class="sub">DEXX PROXY APP · SPOTIFY EMBEDS</div></div><div class="status" id="status">Starting Dexx…</div><div class="actions"><button id="retry">Reconnect</button><a href="/dexx/" target="_blank" rel="noopener">Dexx</a><button id="fullscreen">⛶</button></div></header>
+<main class="stage" id="stage"><div class="cover" id="cover"><div class="cover-card"><div style="font-size:46px">♫</div><h1>Starting n3xn Music</h1><p id="message">Connecting to the Dexx proxy engine and opening your music library.</p><button id="start" hidden>Start player</button><div class="diagnostic" id="diagnostic">The n3xn root service worker remains the only service worker for this origin.</div></div></div></main>
+</div>
+<script type="module">
+import { initialize, createFrame, getStatus } from "../dexx/api.js";
+const $=id=>document.getElementById(id);
+const TARGET="https://spotify-embeds.pages.dev/";
+let frame=null,starting=false;
+function status(message){$("status").textContent=message;}
+function checkAccess(){
+  if(!frame)return;
+  try{
+    const win=frame.frame?.contentWindow||frame.iframe?.contentWindow||frame.contentWindow;
+    const doc=win?.document;
+    if(doc?.documentElement){
+      $("diagnostic").textContent="Frame document is readable from the n3xn app shell. This confirms the current frame origin is accessible; Spotify's own nested embed may still be cross-origin.";
+      status("Player connected · DOM accessible");
+    }
+  }catch(_){
+    $("diagnostic").textContent="The proxied player frame is not DOM-readable from this shell yet. Playback can still work inside the frame.";
+  }
+}
+async function launch(){
+  if(starting)return;starting=true;$("start").hidden=true;$("message").textContent="Initializing Dexx and loading spotify-embeds.pages.dev…";status("Connecting…");
+  try{
+    await initialize();
+    if(frame){try{frame.frame?.remove?.();}catch(_){}frame=null;}
+    frame=await createFrame($("stage"),TARGET,{
+      title:"n3xn Music Player",
+      allow:"autoplay; clipboard-read; clipboard-write; encrypted-media; fullscreen; picture-in-picture",
+      allowFullscreen:true,
+      proxyTopLevel:true,
+      loading:"eager"
+    });
+    const iframe=frame.frame||frame.iframe||frame;
+    iframe.style.width="100%";iframe.style.height="100%";iframe.style.border="0";
+    iframe.addEventListener("load",()=>{ $("cover").hidden=true;status("Music player loaded");checkAccess();setTimeout(checkAccess,1200);},{once:true});
+    const state=getStatus();$("diagnostic").textContent="Dexx ready · route "+(state.prefix||"/dexx/")+" · Wisp "+(state.wisp||"selected automatically");
+    status("Opening music player…");
+    setTimeout(()=>{if(!$("cover").hidden)return;checkAccess();},10000);
+  }catch(error){
+    console.error("[n3xn music] Dexx launch failed",error);
+    status("Dexx connection failed");$("message").textContent=(error?.message||String(error))+" — check Dexx/Wisp connectivity, then retry.";
+    $("start").hidden=false;
+  }finally{starting=false;}
+}
+$("start").addEventListener("click",launch);$("retry").addEventListener("click",launch);
+$("fullscreen").addEventListener("click",()=>{const root=document.documentElement;if(!document.fullscreenElement)root.requestFullscreen?.().catch(()=>{});else document.exitFullscreen?.();});
+launch();
+</script>
+</body>
+</html>

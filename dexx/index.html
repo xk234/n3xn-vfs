@@ -118,6 +118,8 @@
         <p>Patterns use * wildcards and match the decoded destination URL. Headers use one rule per line: <code>URL pattern | Header-Name: value</code>.</p>
         <label for="disable-js-patterns">Disable JavaScript for matching targets</label>
         <textarea id="disable-js-patterns" class="small-code" rows="3" placeholder="https://example.com/locked-page*"></textarea>
+        <label for="vfs-route-rules">Route matching requests to VFS files (URL pattern | /VFS/path)</label>
+        <textarea id="vfs-route-rules" class="small-code" rows="3" placeholder="https://example.com/config.json | /apps/my-app/config.json"></textarea>
         <label for="proxy-custom-headers">Custom request headers</label>
         <textarea id="proxy-custom-headers" class="small-code" rows="4" placeholder="https://example.com/* | X-Requested-With: Dexx"></textarea>
         <div class="settings-actions"><button id="target-policy-save" class="primary" type="button">Save target policies</button></div>

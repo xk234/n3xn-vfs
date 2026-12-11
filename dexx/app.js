@@ -1,4 +1,4 @@
-import * as proxy from "../js/offline-proxy.js";
+import * as proxy from "../js/offline-proxy.js?v=popout-shuffle-1";
 import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-10";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
 import { toggleEruda } from "../js/eruda.js";

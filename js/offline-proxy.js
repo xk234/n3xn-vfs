@@ -69,12 +69,12 @@ function dexxCodecEncode(value) {
   const bytesToB64Url = bytes => {
     let binary = "";
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   };
   switch (mode) {
     case "percent": return "~n0" + encodeURIComponent(target);
     case "scramjet": return encodeURIComponent(target);
-    case "host": return encodeURIComponent(target.replace(/^https?:\\/\\//i, ""));
+    case "host": return encodeURIComponent(target.replace(/^https?:\/\//i, ""));
     case "base64": {
       const encoded = bytesToB64Url(new TextEncoder().encode(target));
       return "~.b(" + encoded + "=".repeat((4 - encoded.length % 4) % 4) + ")";
@@ -114,7 +114,7 @@ function dexxCodecDecode(value) {
   const raw = String(value);
   try {
     if (/^(?:~n0|~u0)/i.test(raw)) return decodeURIComponent(raw.slice(3));
-    const b64 = /^~\\.b\\(([A-Za-z0-9_=-]+)\\)$/i.exec(raw);
+    const b64 = /^~\.b\(([A-Za-z0-9_=-]+)\)$/i.exec(raw);
     if (b64) {
       let encoded = b64[1].replace(/-/g, "+").replace(/_/g, "/");
       encoded += "=".repeat((4 - encoded.length % 4) % 4);
@@ -122,7 +122,7 @@ function dexxCodecDecode(value) {
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     }
-    const hex = /^~\\.h([0-9a-f]+)$/i.exec(raw);
+    const hex = /^~\.h([0-9a-f]+)$/i.exec(raw);
     if (hex && hex[1].length % 2 === 0) {
       const bytes = new Uint8Array(hex[1].length / 2);
       for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex[1].slice(i * 2, i * 2 + 2), 16);

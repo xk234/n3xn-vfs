@@ -121,7 +121,11 @@ function switchTab(id) {
     }
   }
   const welcome = $("welcome");
-  if (welcome) welcome.hidden = true;
+  if (welcome) {
+    const showNewTab = tab.url === "dexx://newtab" || !tab.url;
+    welcome.hidden = !showNewTab;
+    welcome.style.zIndex = showNewTab ? "2" : "";
+  }
   renderTabs();
   updateControls();
   yukiBrowserView?.tabsApi?.refresh();
@@ -791,10 +795,10 @@ function mountYukiBrowser() {
   if(backend)backend.hidden=true;
   if(yukiBrowserView.els?.backendMenu)yukiBrowserView.els.backendMenu.hidden=true;
   const welcome=$("welcome");
-  if(welcome)yukiBrowserView.viewportContainer.append(welcome);
+  // Keep proxied iframes beneath the New Tab surface; later DOM siblings otherwise
+  // paint over the welcome page even when the selected tab is dexx://newtab.
   for(const tab of tabs)if(tab.frame?.frame)yukiBrowserView.viewportContainer.append(tab.frame.frame);
-  yukiBrowserView.tabsApi.refresh();
-  const active=activeTab();if(welcome)welcome.hidden=!(active&&(!active.url||active.url==="dexx://newtab"));
+  if(welcome){yukiBrowserView.viewportContainer.append(welcome);const showNewTab=!activeTab()?.url||activeTab()?.url==="dexx://newtab";welcome.hidden=!showNewTab;welcome.style.zIndex=showNewTab?"2":"";}
   status("Dexx Proxy ready · Yuki Browser UI","ready");
 }
 

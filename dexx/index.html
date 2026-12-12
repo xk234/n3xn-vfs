@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#080b12">
   <title>n3xn (Beta): Dexx Proxy</title>
   <base href="/">
-  <link rel="stylesheet" href="/dexx/app.css?v=dexx-browser-31">
+  <link rel="stylesheet" href="/dexx/app.css?v=dexx-browser-32">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" referrerpolicy="no-referrer">
   <script src="../js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="/"></script>
   <script src="../js/eruda-controls.js" data-n3xn-eruda-controls="1"></script>
   <!-- Cloak the Dexx app shell itself. The nested /dexx/ document is deliberately not force-cloaked. -->
@@ -22,6 +23,7 @@
       <a class="tool-button" href="../" title="Return to n3xn VFS">VFS ↗</a>
     </div>
   </header>
+  <main id="yuki-browser-root" aria-label="Yuki Browser interface"></main>
   <nav class="toolbar" aria-label="Browser controls">
     <div class="nav-buttons">
       <button id="back" title="Back" disabled>←</button>
@@ -263,7 +265,7 @@
     // Dexx's own browser shell is a normal same-origin application.
     // Scramjet is initialized by api.js and used only by tab frames created in app.js.
     import "/dexx/api.js";
-    import("/dexx/app.js?v=dexx-browser-41").catch(error => {
+    import("/dexx/app.js?v=dexx-browser-42").catch(error => {
       console.error("[Dexx Proxy] Browser UI startup failed:", error);
       const status = document.getElementById("status-text");
       if (status) status.textContent = "Browser UI failed: " + (error.message || error);

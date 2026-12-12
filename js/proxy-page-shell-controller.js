@@ -74,8 +74,9 @@
     catch (_) { return {}; }
   }
   const shellParams = new URLSearchParams(location.search);
-  const isAboutBlankHost = shellParams.get("aboutblank") === "1";
-  const pinId = document.documentElement.dataset.n3xnPinId || shellParams.get("pinId") || "";
+  const injectedCloakConfig = window.__N3XN_CLOAK_CONFIG && typeof window.__N3XN_CLOAK_CONFIG === "object" ? window.__N3XN_CLOAK_CONFIG : {};
+  const isAboutBlankHost = shellParams.get("aboutblank") === "1" || injectedCloakConfig.aboutblank === true;
+  const pinId = document.documentElement.dataset.n3xnPinId || shellParams.get("pinId") || String(injectedCloakConfig.pinId || "");
   let activePin = null;
   try { activePin = (JSON.parse(localStorage.getItem("n3xn_dexx_quick_pins_v1") || "[]") || []).find(item => item && item.id === pinId) || null; } catch (_) {}
   function publishAboutBlankIdentity() {

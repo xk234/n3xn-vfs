@@ -72,12 +72,14 @@ function readBrowserState() {
         url: safeStoredUrl(tab.url),
         title: String(tab.title || "").slice(0, 300),
         favicon: safeStoredFavicon(tab.favicon),
+        isPinned: tab.isPinned === true,
+        isMuted: tab.isMuted === true,
         history: Array.isArray(tab.history) ? tab.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [],
         historyIndex: Number.isInteger(tab.historyIndex) ? tab.historyIndex : -1,
         windowSettings: tab.windowSettings && typeof tab.windowSettings === "object" ? tab.windowSettings : null
       })).filter((tab) => tab.id > 0) : [],
       bookmarks: Array.isArray(value.bookmarks) ? value.bookmarks.slice(0, 500).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ id:String(item.id||"bm-"+Math.random().toString(36).slice(2)),url:safeStoredUrl(item.url),title:String(item.title||item.url).slice(0,180),description:String(item.description||"").slice(0,500),folder:String(item.folder||"Bookmarks bar").slice(0,80),favicon:safeStoredFavicon(item.favicon),createdAt:Number(item.createdAt)||Date.now() })) : [],
-      closedTabs: Array.isArray(value.closedTabs) ? value.closedTabs.slice(0, 10).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160), favicon: safeStoredFavicon(item.favicon), history: Array.isArray(item.history) ? item.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [], historyIndex: Number(item.historyIndex) || -1 })) : []
+      closedTabs: Array.isArray(value.closedTabs) ? value.closedTabs.slice(0, 10).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160), favicon: safeStoredFavicon(item.favicon), history: Array.isArray(item.history) ? item.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [], historyIndex: Number(item.historyIndex) || -1, isPinned: item.isPinned === true, isMuted: item.isMuted === true })) : []
     };
   } catch (_) { return null; }
 }
@@ -87,7 +89,7 @@ function flushState() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       version: 1, activeId, bookmarks, closedTabs: closedTabs.slice(0, 10),
       tabs: tabs.slice(0, MAX_TABS).map((tab) => ({
-        id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon || "",
+        id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon || "", isPinned: tab.isPinned === true, isMuted: tab.isMuted === true,
         history: tab.history.slice(-80), historyIndex: tab.historyIndex,
         windowSettings: tab.windowSettings || null
       }))
@@ -151,6 +153,7 @@ function renderBookmarks() {
   if (!host) return;
   host.replaceChildren();
   host.hidden = !bookmarks.length;
+  yukiBrowserView?.tabsApi.refresh();
   for (const item of bookmarks) {
     const wrap=document.createElement("span");wrap.className="bookmark-entry";wrap.title=[item.description,item.url].filter(Boolean).join("\n");
     if(item.favicon){const icon=document.createElement("img");icon.src=item.favicon;icon.alt="";icon.loading="lazy";wrap.append(icon);}
@@ -257,6 +260,7 @@ function toggleBookmark() {
   else bookmarks.unshift({id:"bm-"+Date.now(),url:currentUrl,title:tab.title||currentUrl,description:"",folder:"Bookmarks bar",favicon:tab.favicon||"",createdAt:Date.now()});
   renderBookmarks(); updateBookmarkButton(); persistState();
   status(index >= 0 ? "Bookmark removed" : "Page bookmarked", "ready");
+  yukiBrowserView?.tabsApi.refresh();
 }
 function updateControls() {
   const tab = activeTab();
@@ -297,7 +301,7 @@ async function newTab(url = "dexx://newtab", options = {}) {
   frame.frame.classList.add("browser-frame");
   frame.frame.hidden = true;
   const tab = {
-    id, frame, url: "", realUrl: "", title: options.title || "New tab", favicon: options.favicon || "", _faviconFallbackAllowed: false,
+    id, frame, url: "", realUrl: "", title: options.title || "New tab", favicon: options.favicon || "", isPinned: options.isPinned === true, isMuted: options.isMuted === true, _faviconFallbackAllowed: false,
     history: Array.isArray(options.history) ? options.history.slice(-80) : [],
     historyIndex: Number.isInteger(options.historyIndex) ? options.historyIndex : -1,
     windowSettings: options.windowSettings && typeof options.windowSettings === "object" ? options.windowSettings : null,
@@ -481,7 +485,7 @@ function closeTab(id) {
   if (index < 0) return;
   const [tab] = tabs.splice(index, 1);
   if (tab._metadataTimer) clearInterval(tab._metadataTimer);
-  closedTabs.unshift({ url: tab.url, title: tab.title, favicon: tab.favicon || "", history: tab.history.slice(-80), historyIndex: tab.historyIndex });
+  closedTabs.unshift({ url: tab.url, title: tab.title, favicon: tab.favicon || "", history: tab.history.slice(-80), historyIndex: tab.historyIndex, isPinned: tab.isPinned === true, isMuted: tab.isMuted === true });
   closedTabs = closedTabs.slice(0, 10);
   try { tab.frame.frame.remove(); } catch (_) {}
   if (!tabs.length) {
@@ -587,9 +591,9 @@ function createDexxYukiStore(viewportContainer, hooks = {}) {
     },
     updateStarButton() { const star=hooks.root?.querySelector(".star-btn");if(star){const tab=active();const saved=!!tab&&bookmarks.some(b=>b.url===(tab.realUrl||tab.url));star.classList.toggle("active",saved);star.style.color=saved?"var(--brand)":"var(--text-muted)";star.setAttribute("aria-pressed",String(saved));} },
     updateMenuBadges() {},
-    toggleMute(id) { const tab=byId(id);if(!tab)return false;tab.isMuted=!tab.isMuted;try{tab.frame.frame.contentDocument?.querySelectorAll("audio,video").forEach(m=>m.muted=tab.isMuted)}catch(_){}notify();return tab.isMuted; },
-    refreshAudioStates() { return false; },
-    togglePin(id) { const tab=byId(id);if(!tab)return false;tab.isPinned=!tab.isPinned;notify();return tab.isPinned; },
+    toggleMute(id) { const tab=byId(id);if(!tab)return false;tab.isMuted=!tab.isMuted;try{tab.frame.frame.contentDocument?.querySelectorAll("audio,video").forEach(m=>m.muted=tab.isMuted)}catch(_){}persistState();notify();return tab.isMuted; },
+    refreshAudioStates() { let changed=false;for(const tab of tabs){let playing=false;try{const media=tab.frame.frame.contentDocument?.querySelectorAll("audio,video")||[];for(const item of media)if(!item.paused&&!item.muted&&item.volume>0){playing=true;break;}}catch(_){}if(tab.isPlaying!==playing){tab.isPlaying=playing;changed=true;}}if(changed)notify();return changed; },
+    togglePin(id) { const tab=byId(id);if(!tab)return false;tab.isPinned=!tab.isPinned;persistState();notify();return tab.isPinned; },
     duplicateTab(id) { const tab=byId(id);return tab?store.addTab(tab.realUrl||tab.url):null; },
     moveTab(sourceId,targetId) { const from=tabs.findIndex(t=>t.id===sourceId),to=tabs.findIndex(t=>t.id===targetId);if(from<0||to<0||from===to)return false;const [tab]=tabs.splice(from,1);tabs.splice(to,0,tab);persistState();notify();return true; },
     getClosedTabs() { return closedTabs.map(t=>({url:t.url,title:t.title})); },
@@ -637,8 +641,9 @@ function createDexxYukiStore(viewportContainer, hooks = {}) {
       return null;
     },
     openYukiPage() { return false; }, closeYukiPage() { return false; },
-    destroy() {},
+    destroy() { if(audioTimer)clearInterval(audioTimer); },
   };
+  const audioTimer=setInterval(()=>{try{store.refreshAudioStates()}catch(_){}},3000);
   return store;
 }
 function handleYukiBrowserAction(action) {

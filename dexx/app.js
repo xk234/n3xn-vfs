@@ -112,15 +112,13 @@ function activeTab() { return tabs.find((tab) => tab.id === activeId) || null; }
 function setTabViewportVisible(tab, visible) {
   const frame=tab?.frame?.frame;
   if(!frame)return;
-  // Match YukiOS: every tab owns one persistent iframe in the shared viewport.
-  // Switching only changes display; it never moves or recreates the iframe.
-  frame.hidden=!visible;
+  // Match YukiOS's actual viewport contract: the iframe is a direct child of
+  // the shared viewport layer, while the native .iframe-container CSS owns its
+  // absolute positioning and full-area sizing. Only display changes per tab.
+  frame.hidden=false;
   frame.style.display=visible?"block":"none";
-  frame.style.position="relative";
-  frame.style.inset="auto";
-  frame.style.flex="1 1 auto";
+  frame.style.flex="1";
   frame.style.width="100%";
-  frame.style.height="100%";
   frame.style.minHeight="0";
   frame.style.border="0";
 }
@@ -320,6 +318,7 @@ function applyYukiSplitView() {
   const layer=yukiBrowserView?.viewportContainer;
   if(!layer)return;
   layer.classList.toggle("dexx-split-view",yukiSplitEnabled);
+  layer.closest(".iframe-container")?.classList.toggle("split-mode",yukiSplitEnabled);
   const primary=activeTab();
   if(!yukiSplitEnabled){
     for(const tab of tabs)setTabViewportVisible(tab,tab.id===activeId&&!!tab.url&&tab.url!=="dexx://newtab");
@@ -356,17 +355,14 @@ async function newTab(url = "dexx://newtab", options = {}) {
   if (framePolicy.sandboxEnabled) frameOptions.sandbox = String(framePolicy.sandbox || "allow-scripts allow-same-origin allow-forms allow-popups");
   const viewport=yukiBrowserView?.viewportContainer||$("viewport");
   const frame = await proxy.createFrame(viewport, "", frameOptions);
-  frame.frame.classList.add("browser-frame");
-  // YukiOS creates one iframe per tab and keeps it mounted in the shared
-  // viewport for the lifetime of that tab. DexX keeps its proxy frame wrapper,
-  // but follows the same persistent viewport lifecycle and flex sizing.
-  frame.frame.hidden=true;
+  frame.frame.classList.add("browser-frame","file-protocol-viewport");
+  // One persistent iframe per tab, exactly like YukiOS. Do not set position
+  // here: browser-native.css positions viewport iframes against the shared
+  // .iframe-container. An inline position:relative breaks that layout.
+  frame.frame.hidden=false;
   frame.frame.style.display="none";
-  frame.frame.style.position="relative";
-  frame.frame.style.inset="auto";
-  frame.frame.style.flex="1 1 auto";
+  frame.frame.style.flex="1";
   frame.frame.style.width="100%";
-  frame.frame.style.height="100%";
   frame.frame.style.minHeight="0";
   frame.frame.style.border="0";
   const tab = {

@@ -113,7 +113,7 @@ function faviconForTab(tab) {
   return "";
 }
 function renderTabs() {
-  if (yukiBrowserView?.tabsApi) { yukiBrowserView.tabsApi.refresh(); return; }
+  if (yukiBrowserView?.tabsApi) { yukiBrowserView.tabsApi.refresh(); yukiBrowserView.syncAddress(activeTab()?.url || ""); return; }
   const host = $("tabs");
   host.replaceChildren();
   for (const tab of tabs) {
@@ -549,7 +549,7 @@ function openCloakedPopout(targetOverride="", pin=null) {
 function createDexxYukiStore(viewportContainer, hooks = {}) {
   let changeListener = null;
   let closed = closedTabs;
-  const notify = () => { try { changeListener?.(); } catch (error) { console.warn("[Dexx/Yuki UI] refresh failed", error); } };
+  const notify = () => { try { hooks.onAddressSync?.(active()?.url || ""); changeListener?.(); } catch (error) { console.warn("[Dexx/Yuki UI] refresh failed", error); } };
   const byId = id => tabs.find(tab => tab.id === id) || null;
   const active = () => activeTab();
   const setZoom = delta => {
@@ -585,7 +585,7 @@ function createDexxYukiStore(viewportContainer, hooks = {}) {
       bar.classList.toggle("hidden",items.length===0);
       for(const item of items){const button=document.createElement("button");button.className="bookmark-item";button.type="button";button.title=item.url; if(item.favicon){const img=document.createElement("img");img.src=item.favicon;img.alt="";img.width=16;img.height=16;button.append(img);}const label=document.createElement("span");label.textContent=item.title||item.url;button.append(label);button.addEventListener("click",()=>navigate(active(),item.url));bar.append(button);}
     },
-    updateStarButton() { const star=hooks.root?.querySelector(".star-btn");if(star){const tab=active();const saved=!!tab&&bookmarks.some(b=>b.url===(tab.realUrl||tab.url));star.classList.toggle("active",saved);star.setAttribute("aria-pressed",String(saved));} },
+    updateStarButton() { const star=hooks.root?.querySelector(".star-btn");if(star){const tab=active();const saved=!!tab&&bookmarks.some(b=>b.url===(tab.realUrl||tab.url));star.classList.toggle("active",saved);star.style.color=saved?"var(--brand)":"var(--text-muted)";star.setAttribute("aria-pressed",String(saved));} },
     updateMenuBadges() {},
     toggleMute(id) { const tab=byId(id);if(!tab)return false;tab.isMuted=!tab.isMuted;try{tab.frame.frame.contentDocument?.querySelectorAll("audio,video").forEach(m=>m.muted=tab.isMuted)}catch(_){}notify();return tab.isMuted; },
     refreshAudioStates() { return false; },
@@ -646,6 +646,7 @@ function handleYukiBrowserAction(action) {
   const tab=activeTab();
   switch(String(action||"")){
     case "back": return goHistory(-1);
+    case "home": return showHome();
     case "forward": return goHistory(1);
     case "reload": return reload();
     case "new-tab": return newTab().catch(console.error);
@@ -661,19 +662,41 @@ function handleYukiBrowserAction(action) {
     case "toggle-bookmarkbar": {const bar=root?.querySelector(".bookmark-bar");bar?.classList.toggle("hidden");return;}
     case "split": return yukiBrowserView?.tabsApi.handleMenuAction("split");
     case "zoom-reset": return yukiBrowserView?.tabsApi.handleMenuAction("zoom-reset");
-    case "history": return openSettings();
-    case "downloads": return openSettings();
-    case "palette": return openSettings();
+    case "history": return openDexxHistory();
+    case "downloads": status("Downloads are handled by the browser download shelf; Dexx does not maintain a separate downloads database.","ready");return;
+    case "palette": return openDexxCommandPalette();
     case "save-page": status("Page saving is not available for this proxy frame.","failed");return;
     case "skip-loading": {const overlay=root?.querySelector(".message-container");if(overlay)overlay.style.display="none";return;}
     case "pdf-close": {const pdf=root?.querySelector(".pdf-viewer-overlay");if(pdf)pdf.style.display="none";return;}
     case "open-blocking-log": return openSettings();
     case "adblock-toggle": status("Request filtering is managed by Dexx settings.","ready");return;
     case "main-menu": return;
-    case "maximize": case "minimize": return;
+    case "maximize": {const el=$("yuki-browser-root");if(document.fullscreenElement)document.exitFullscreen?.();else el?.requestFullscreen?.();return;}
+    case "minimize": {const el=$("yuki-browser-root");if(el)el.style.visibility=el.style.visibility==="hidden"?"":"hidden";return;}
     default: console.debug("[Dexx/Yuki UI] action",action);
   }
 }
+function openDexxHistory() {
+  let visits=[];try{visits=JSON.parse(localStorage.getItem(STORAGE_KEY+":visits")||"[]")}catch(_){}
+  let dialog=$("dexx-yuki-history");
+  if(!dialog){dialog=document.createElement("dialog");dialog.id="dexx-yuki-history";dialog.className="dexx-yuki-panel";document.body.append(dialog);}
+  dialog.replaceChildren();
+  const head=document.createElement("header");head.innerHTML="<strong>Browsing history</strong>";const close=document.createElement("button");close.type="button";close.textContent="×";close.addEventListener("click",()=>dialog.close());head.append(close);dialog.append(head);
+  const list=document.createElement("div");list.className="dexx-yuki-panel-list";
+  if(!visits.length){const empty=document.createElement("p");empty.textContent="No browsing history yet.";list.append(empty);}
+  for(const item of visits.slice(0,150)){const row=document.createElement("button");row.type="button";row.className="dexx-yuki-history-item";const title=document.createElement("strong");title.textContent=item.title||item.url;const url=document.createElement("small");url.textContent=item.url;row.append(title,url);row.addEventListener("click",()=>{dialog.close();navigate(activeTab(),item.url)});list.append(row);}
+  dialog.append(list);if(!dialog.open)dialog.showModal();
+}
+function openDexxCommandPalette() {
+  let dialog=$("dexx-yuki-palette");
+  if(!dialog){dialog=document.createElement("dialog");dialog.id="dexx-yuki-palette";dialog.className="dexx-yuki-panel dexx-yuki-palette";document.body.append(dialog);}
+  dialog.replaceChildren();const input=document.createElement("input");input.type="search";input.placeholder="Search commands…";input.className="dexx-yuki-palette-input";dialog.append(input);
+  const commands=[["New tab",()=>newTab()],["Reload page",reload],["Back",()=>goHistory(-1)],["Forward",()=>goHistory(1)],["Bookmark this page",toggleBookmark],["Open settings",openSettings],["Open cloaked window",()=>openCloakedPopout()],["Open Eruda",()=>toggleEruda()],["Browsing history",openDexxHistory]];
+  const list=document.createElement("div");list.className="dexx-yuki-panel-list";dialog.append(list);
+  const render=()=>{list.replaceChildren();const q=input.value.toLowerCase();for(const [label,run] of commands.filter(x=>x[0].toLowerCase().includes(q))){const button=document.createElement("button");button.type="button";button.className="dexx-yuki-history-item";button.textContent=label;button.addEventListener("click",()=>{dialog.close();run()});list.append(button);}};
+  input.addEventListener("input",render);input.addEventListener("keydown",e=>{if(e.key==="Escape")dialog.close();if(e.key==="Enter")list.querySelector("button")?.click()});render();if(!dialog.open)dialog.showModal();input.focus();
+}
+
 function storeFind(forward) { try {const q=$("yuki-browser-root")?.querySelector(".find-input")?.value||"";activeTab()?.frame.frame.contentWindow.find(q,false,!forward,true,false,true,false);}catch(_){} }
 function mountYukiBrowser() {
   const host=$("yuki-browser-root");if(!host||yukiBrowserView)return;

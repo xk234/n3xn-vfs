@@ -12,7 +12,7 @@
   <script src="../js/penguin-eruda.js" data-n3xn-runtime-devtools="1" data-n3xn-asset-base="/"></script>
   <script src="../js/eruda-controls.js" data-n3xn-eruda-controls="1"></script>
   <!-- Cloak the Dexx app shell itself. The nested /dexx/ document is deliberately not force-cloaked. -->
-  <script src="/js/proxy-page-shell.js?v=dexx-proxy-shell-4" data-n3xn-proxy-cloak="1" data-n3xn-proxy-force="1" data-n3xn-proxy-url="/dexx/" data-n3xn-target-url="/dexx/"></script>
+  <script src="/js/proxy-page-shell.js?v=dexx-proxy-shell-4" data-n3xn-proxy-cloak="1" data-n3xn-proxy-url="/dexx/" data-n3xn-target-url="/dexx/"></script>
 </head>
 <body>
   <header class="topbar">
@@ -266,7 +266,7 @@
     // Dexx's own browser shell is a normal same-origin application.
     // Scramjet is initialized by api.js and used only by tab frames created in app.js.
     import "/dexx/api.js";
-    import("/dexx/app.js?v=dexx-browser-50").catch(error => {
+    import("/dexx/app.js?v=dexx-browser-51").catch(error => {
       console.error("[Dexx Proxy] Browser UI startup failed:", error);
       const status = document.getElementById("status-text");
       if (status) status.textContent = "Browser UI failed: " + (error.message || error);

@@ -886,15 +886,16 @@ function initDexxDataTools() {
 }
 async function restoreSession() {
   loadQuickPins();renderQuickPins();
-  loadQuickPins();renderQuickPins();
   const saved = readBrowserState();
+  if (saved) {
+    bookmarks = saved.bookmarks;
+    closedTabs = saved.closedTabs;
+    renderBookmarks();
+  }
   if (!saved?.tabs.length) {
     await newTab("dexx://newtab");
     return;
   }
-  bookmarks = saved.bookmarks;
-  closedTabs = saved.closedTabs;
-  renderBookmarks();
   for (const record of saved.tabs) {
     await newTab(record.url || "dexx://newtab", { ...record, restore: true });
   }

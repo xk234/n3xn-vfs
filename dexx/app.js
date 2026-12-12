@@ -107,6 +107,28 @@ function persistState() {
   saveTimer = setTimeout(flushState, 120);
 }
 function activeTab() { return tabs.find((tab) => tab.id === activeId) || null; }
+// Keep tab selection independent of the Yuki view lifecycle: restoreSession()
+// selects tabs before the native browser UI is mounted.
+function switchTab(id) {
+  const tab = tabs.find((item) => item.id === Number(id));
+  if (!tab) return null;
+  activeId = tab.id;
+  if (yukiSplitEnabled && yukiBrowserView?.viewportContainer) {
+    applyYukiSplitView();
+  } else {
+    for (const item of tabs) {
+      if (item.frame?.frame) item.frame.frame.hidden = item.id !== activeId;
+    }
+  }
+  const welcome = $("welcome");
+  if (welcome) welcome.hidden = true;
+  renderTabs();
+  updateControls();
+  yukiBrowserView?.tabsApi?.refresh();
+  yukiBrowserView?.syncAddress?.(tab.url || "");
+  persistState();
+  return tab;
+}
 function globalIdentityOverrides() { try { return JSON.parse(localStorage.getItem("n3xn_dexx_identity_overrides_v1") || "{}") || {}; } catch (_) { return {}; } }
 function displayTabTitle(tab) { const prefs=windowControls?.getSettings(tab)||tab?.windowSettings||{};const override=String(prefs.titleOverride||globalIdentityOverrides().title||"").trim();return override||tab.title||tab.url||"New tab"; }
 function faviconForTab(tab) {

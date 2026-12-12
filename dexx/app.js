@@ -26,6 +26,7 @@ let closedTabs = [];
 let saveTimer = null;
 let windowControls = null;
 let yukiBrowserView = null;
+const yukiForwardedDocuments = new WeakSet();
 
 function status(message, state = "loading") {
   $("status-text").textContent = message;
@@ -392,6 +393,7 @@ function syncTabMetadata(tab) {
   if(!tab?.frame?.frame)return;
   try {
     const contexts=collectPageContexts(tab.frame.frame.contentWindow);if(!contexts.length)return;
+    for(const context of contexts){const doc=context.doc;if(!doc||yukiForwardedDocuments.has(doc))continue;yukiForwardedDocuments.add(doc);doc.addEventListener("keydown",event=>{const target=event.target;const tag=String(target?.tagName||"").toUpperCase();if(tag==="INPUT"||tag==="TEXTAREA"||target?.isContentEditable)return;const root=$("yuki-browser-root")?.querySelector(".browser-native-root");if(!root)return;const forwarded=new KeyboardEvent("keydown",{key:event.key,code:event.code,altKey:event.altKey,ctrlKey:event.ctrlKey,shiftKey:event.shiftKey,metaKey:event.metaKey,bubbles:true,cancelable:true});if(!root.dispatchEvent(forwarded))event.preventDefault();});}
     const deepest=contexts.slice().sort((a,b)=>b.depth-a.depth)[0];
     const page=contexts.slice().reverse().find(item=>item.doc?.title||item.doc?.querySelector('link[rel~="icon"],link[rel="shortcut icon"]'))||deepest;
     let candidate=tab.realUrl||"";

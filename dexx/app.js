@@ -688,7 +688,6 @@ function handleYukiBrowserAction(action) {
     case "pdf-close": {const pdf=root?.querySelector(".pdf-viewer-overlay");if(pdf)pdf.style.display="none";return;}
     case "open-blocking-log": status("The proxy request log is available in Dexx diagnostics, not the Yuki UI menu.","ready");return;
     case "main-menu": return;
-    case "maximize": {const el=$("yuki-browser-root");if(document.fullscreenElement)document.exitFullscreen?.();else el?.requestFullscreen?.();return;}
     case "minimize": return;
     default: console.debug("[Dexx/Yuki UI] action",action);
   }

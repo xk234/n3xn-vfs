@@ -34,8 +34,6 @@
         const found = findProxyPage();
         if (found) {
           window.__n3xnProxyControllerRetrying = false;
-  if (window.__N3XN_PROXY_SHELL_CONTROLLER_READY) return;
-  window.__N3XN_PROXY_SHELL_CONTROLLER_READY = true;
           const script = document.createElement("script");
           script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-24", location.origin).href;
           script.dataset.n3xnProxyControllerRetry = "1";
@@ -52,6 +50,8 @@
     return;
   }
   window.__n3xnProxyControllerRetrying = false;
+  if (window.__N3XN_PROXY_SHELL_CONTROLLER_READY) return;
+  window.__N3XN_PROXY_SHELL_CONTROLLER_READY = true;
 
   // Mount the same per-site controls used by the Dexx browser directly in
   // this shell. The proxied document stays loaded underneath the panel.

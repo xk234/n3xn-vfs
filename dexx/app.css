@@ -146,3 +146,11 @@ dialog[open]::backdrop,.settings-dialog[open]::backdrop{z-index:2147482999;}
 
 /* DexX-powered omnibox suggestions for the Yuki browser chrome */
 .browser-native-root .address-wrapper{position:relative}.browser-native-root .dexx-omnibox-suggestions{position:absolute;z-index:10050;top:calc(100% + 8px);left:0;right:0;display:flex;flex-direction:column;gap:3px;padding:6px;border:1px solid var(--border-light);border-radius:10px;background:#111722;box-shadow:0 16px 40px #0009;max-height:340px;overflow:auto}.browser-native-root .dexx-omnibox-suggestions[hidden]{display:none}.browser-native-root .dexx-omnibox-suggestion{display:flex;flex-direction:column;gap:3px;width:100%;padding:9px 11px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text);text-align:left;cursor:pointer}.browser-native-root .dexx-omnibox-suggestion:hover,.browser-native-root .dexx-omnibox-suggestion.selected{background:var(--surface-hover);border-color:var(--border-light)}.browser-native-root .dexx-omnibox-suggestion small{color:var(--text-muted);font-size:11px;overflow-wrap:anywhere}
+
+/* Dexx frames must remain paintable after being moved into the native Yuki viewport. */
+.browser-native-root .iframe-container,.browser-native-root .browser-viewport-layer{position:relative!important;flex:1 1 auto!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;overflow:hidden!important}
+.browser-native-root .browser-viewport-layer>.browser-frame{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;background:#fff!important}
+.browser-native-root .browser-viewport-layer>.browser-frame[hidden]{display:none!important}
+.browser-native-root .browser-viewport-layer>.browser-frame:not([hidden]){display:block!important}
+.browser-native-root .nav-action-btn.dexx-cloaked-action{color:#d8c2ff}
+.browser-native-root .nav-action-btn.dexx-cloaked-action:hover{color:#fff;background:rgba(157,119,255,.18)}

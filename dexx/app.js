@@ -109,6 +109,21 @@ function persistState() {
 function activeTab() { return tabs.find((tab) => tab.id === activeId) || null; }
 // Keep tab selection independent of the Yuki view lifecycle: restoreSession()
 // selects tabs before the native browser UI is mounted.
+function setTabViewportVisible(tab, visible) {
+  const frame=tab?.frame?.frame;
+  if(!frame)return;
+  // Match YukiOS: every tab owns one persistent iframe in the shared viewport.
+  // Switching only changes display; it never moves or recreates the iframe.
+  frame.hidden=!visible;
+  frame.style.display=visible?"block":"none";
+  frame.style.position="relative";
+  frame.style.inset="auto";
+  frame.style.flex="1 1 auto";
+  frame.style.width="100%";
+  frame.style.height="100%";
+  frame.style.minHeight="0";
+  frame.style.border="0";
+}
 function switchTab(id) {
   const tab = tabs.find((item) => item.id === Number(id));
   if (!tab) return null;
@@ -116,26 +131,16 @@ function switchTab(id) {
   if (yukiSplitEnabled && yukiBrowserView?.viewportContainer) {
     applyYukiSplitView();
   } else {
-    for (const item of tabs) {
-      if (item.frame?.frame) {
-        const selected=item.id===activeId;
-        item.frame.frame.hidden=!selected;
-        item.frame.frame.style.display=selected?"block":"none";
-        if(selected){
-          item.frame.frame.style.position="absolute";
-          item.frame.frame.style.inset="0";
-          item.frame.frame.style.width="100%";
-          item.frame.frame.style.height="100%";
-          item.frame.frame.style.border="0";
-        }
-      }
-    }
+    for (const item of tabs) setTabViewportVisible(item,item.id===activeId);
   }
   const welcome = $("welcome");
   if (welcome) {
     const showNewTab = tab.url === "dexx://newtab" || !tab.url;
+    // .welcome has an authored display:flex rule, which overrides the browser's
+    // default [hidden] rule. Set display explicitly or it covers every website.
     welcome.hidden = !showNewTab;
-    welcome.style.zIndex = showNewTab ? "2" : "";
+    welcome.style.display = showNewTab ? "flex" : "none";
+    welcome.style.zIndex = showNewTab ? "2" : "0";
   }
   renderTabs();
   updateControls();
@@ -317,22 +322,19 @@ function applyYukiSplitView() {
   layer.classList.toggle("dexx-split-view",yukiSplitEnabled);
   const primary=activeTab();
   if(!yukiSplitEnabled){
-    for(const tab of tabs)if(tab.frame?.frame)tab.frame.frame.hidden=tab.id!==activeId||!tab.url||tab.url==="dexx://newtab";
+    for(const tab of tabs)setTabViewportVisible(tab,tab.id===activeId&&!!tab.url&&tab.url!=="dexx://newtab");
     return;
   }
   let secondary=tabs.find(tab=>tab.id===yukiSplitTabId&&tab.id!==primary?.id&&tab.url&&tab.url!=="dexx://newtab");
   if(!secondary)secondary=tabs.find(tab=>tab.id!==primary?.id&&tab.url&&tab.url!=="dexx://newtab");
   if(!primary||!primary.url||primary.url==="dexx://newtab"||!secondary){
     yukiSplitEnabled=false;layer.classList.remove("dexx-split-view");
-    for(const tab of tabs)if(tab.frame?.frame)tab.frame.frame.hidden=tab.id!==activeId||!tab.url||tab.url==="dexx://newtab";
+    for(const tab of tabs)setTabViewportVisible(tab,tab.id===activeId&&!!tab.url&&tab.url!=="dexx://newtab");
     status("Open two loaded pages before enabling split view.","failed");
     return;
   }
   yukiSplitTabId=secondary.id;
-  for(const tab of tabs){
-    const visible=tab.id===primary.id||tab.id===secondary.id;
-    if(tab.frame?.frame){tab.frame.frame.hidden=!visible;if(visible){tab.frame.frame.style.position="relative";tab.frame.frame.style.inset="auto";tab.frame.frame.style.width="100%";tab.frame.frame.style.height="100%";}}
-  }
+  for(const tab of tabs)setTabViewportVisible(tab,tab.id===primary.id||tab.id===secondary.id);
 }
 async function newTab(url = "dexx://newtab", options = {}) {
   if (tabs.length >= MAX_TABS) {
@@ -352,9 +354,21 @@ async function newTab(url = "dexx://newtab", options = {}) {
     proxyTopLevel: true
   };
   if (framePolicy.sandboxEnabled) frameOptions.sandbox = String(framePolicy.sandbox || "allow-scripts allow-same-origin allow-forms allow-popups");
-  const frame = await proxy.createFrame(yukiBrowserView?.viewportContainer || $("viewport"), "", frameOptions);
+  const viewport=yukiBrowserView?.viewportContainer||$("viewport");
+  const frame = await proxy.createFrame(viewport, "", frameOptions);
   frame.frame.classList.add("browser-frame");
-  frame.frame.hidden = true;
+  // YukiOS creates one iframe per tab and keeps it mounted in the shared
+  // viewport for the lifetime of that tab. DexX keeps its proxy frame wrapper,
+  // but follows the same persistent viewport lifecycle and flex sizing.
+  frame.frame.hidden=true;
+  frame.frame.style.display="none";
+  frame.frame.style.position="relative";
+  frame.frame.style.inset="auto";
+  frame.frame.style.flex="1 1 auto";
+  frame.frame.style.width="100%";
+  frame.frame.style.height="100%";
+  frame.frame.style.minHeight="0";
+  frame.frame.style.border="0";
   const tab = {
     id, frame, url: "", realUrl: "", title: options.title || "New tab", favicon: options.favicon || "", isPinned: options.isPinned === true, isMuted: options.isMuted === true, _faviconFallbackAllowed: false,
     history: Array.isArray(options.history) ? options.history.slice(-80) : [],
@@ -819,25 +833,23 @@ function mountYukiBrowser() {
     actionGroup.insertBefore(cloakButton,yukiBrowserView.els?.wispBtn||null);
   }
   const welcome=$("welcome");
-  // Keep proxied iframes beneath the New Tab surface; later DOM siblings otherwise
-  // paint over the welcome page even when the selected tab is dexx://newtab.
-  yukiBrowserView.viewportContainer.style.position="relative";
-  yukiBrowserView.viewportContainer.style.flex="1 1 auto";
-  yukiBrowserView.viewportContainer.style.width="100%";
-  yukiBrowserView.viewportContainer.style.height="100%";
-  yukiBrowserView.viewportContainer.style.minHeight="0";
+  // The viewport is YukiOS's shared tab host: all persistent DexX proxy frames
+  // remain direct children here, just like YukiOS's per-tab viewport iframes.
+  Object.assign(yukiBrowserView.viewportContainer.style,{
+    position:"relative",display:"flex",flexDirection:"column",flex:"1 1 auto",
+    width:"100%",height:"100%",minHeight:"0",minWidth:"0",overflow:"hidden"
+  });
   for(const tab of tabs)if(tab.frame?.frame){
     yukiBrowserView.viewportContainer.append(tab.frame.frame);
-    const selected=tab.id===activeId;
-    tab.frame.frame.hidden=!selected;
-    tab.frame.frame.style.display=selected?"block":"none";
-    tab.frame.frame.style.position="absolute";
-    tab.frame.frame.style.inset="0";
-    tab.frame.frame.style.width="100%";
-    tab.frame.frame.style.height="100%";
-    tab.frame.frame.style.border="0";
+    setTabViewportVisible(tab,tab.id===activeId);
   }
-  if(welcome){yukiBrowserView.viewportContainer.append(welcome);const showNewTab=!activeTab()?.url||activeTab()?.url==="dexx://newtab";welcome.hidden=!showNewTab;welcome.style.zIndex=showNewTab?"2":"";}
+  if(welcome){
+    yukiBrowserView.viewportContainer.append(welcome);
+    const showNewTab=!activeTab()?.url||activeTab()?.url==="dexx://newtab";
+    welcome.hidden=!showNewTab;
+    welcome.style.display=showNewTab?"flex":"none";
+    welcome.style.zIndex=showNewTab?"2":"0";
+  }
   status("Dexx Proxy ready · Yuki Browser UI","ready");
 }
 
@@ -1101,6 +1113,7 @@ async function boot() {
     status("Backend failed: " + (error.message || error), "failed");
     console.error("[Dexx Proxy] startup failed:", error);
     $("welcome").hidden = false;
+    $("welcome").style.display = "flex";
     const p = $("welcome").querySelector(".sub");
     if (p) p.textContent = "Dexx Proxy could not start: " + (error.message || error) + " · Open n3xn Eruda for details.";
   }

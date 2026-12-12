@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v33";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v54";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -700,6 +700,8 @@ const SHELL_URLS = [
   "./dexx/README.md",
   "./dexx/app.css",
   "./dexx/app.js",
+  "./dexx/data-format.js",
+  "./js/cloak-presets.js",
   "./dexx/window-controls.js",
   "./dexx/modules/settings.js",
   "./dexx/settings-page.js",
@@ -1585,25 +1587,30 @@ function dexxPatternMatches(pattern, target) {
   const parts = value.split("*");
   return String(target).startsWith(parts[0]) && (parts.length < 2 || String(target).includes(parts[1]));
 }
-function applyDexxIframePolicy(html, policy) {
+function applyDexxIframePolicy(html, policy, forceAll = false) {
   const hasSandbox = Object.prototype.hasOwnProperty.call(policy || {}, "innerSandboxEnabled");
   const hasAllow = Object.prototype.hasOwnProperty.call(policy || {}, "innerAllow");
   const hasFullscreen = Object.prototype.hasOwnProperty.call(policy || {}, "innerAllowFullscreen");
-  if (!hasSandbox && !hasAllow && !hasFullscreen) return html;
+  if (!forceAll && !hasSandbox && !hasAllow && !hasFullscreen) return html;
   const attr = value => String(value || "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+  const allSandbox = "allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols";
+  const allAllow = "accelerometer *; autoplay *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; gamepad *; geolocation *; gyroscope *; magnetometer *; microphone *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; serial *; usb *; web-share *; xr-spatial-tracking *";
   return html.replace(/<iframe\b[^>]*>/gi, tag => {
     let next = tag;
-    if (hasSandbox) {
+    if (forceAll && !/\bdata-n3xn-cloaked-frame\b/i.test(next)) next = next.replace(/>$/, ' data-n3xn-cloaked-frame="1">');
+    if (forceAll || hasSandbox) {
       next = next.replace(/\s+sandbox(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, "");
-      if (policy.innerSandboxEnabled) next = next.replace(/>$/, ' sandbox="' + attr(policy.innerSandbox || "allow-scripts") + '">');
+      const value = forceAll ? allSandbox : (policy.innerSandboxEnabled ? String(policy.innerSandbox || "allow-scripts") : "");
+      if (value) next = next.replace(/>$/, ' sandbox="' + attr(value) + '">');
     }
-    if (hasAllow) {
+    if (forceAll || hasAllow) {
       next = next.replace(/\s+allow(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, "");
-      if (String(policy.innerAllow || "").trim()) next = next.replace(/>$/, ' allow="' + attr(policy.innerAllow) + '">');
+      const value = forceAll ? allAllow : String(policy.innerAllow || "").trim();
+      if (value) next = next.replace(/>$/, ' allow="' + attr(value) + '">');
     }
-    if (hasFullscreen) {
+    if (forceAll || hasFullscreen) {
       next = next.replace(/\s+allowfullscreen(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, "");
-      if (policy.innerAllowFullscreen) next = next.replace(/>$/, " allowfullscreen>");
+      if (forceAll || policy.innerAllowFullscreen) next = next.replace(/>$/, " allowfullscreen>");
     }
     return next;
   });
@@ -1625,7 +1632,9 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
     const pageTarget = dexxTargetUrlFromRoute(requestUrl) || requestUrl;
     const pagePolicy = await readDexxPolicy();
     const disablePageJs = dexxJavaScriptDisabled(pageTarget, pagePolicy);
-    out = applyDexxIframePolicy(out, pagePolicy);
+    let isCloakedRoute = false;
+    try { isCloakedRoute = new URL(String(requestUrl || ""), self.location.origin).searchParams.get("n3xnCloaked") === "1"; } catch (_) {}
+    out = applyDexxIframePolicy(out, pagePolicy, isCloakedRoute);
     if (pagePolicy.blockForms === true) {
       out = out.replace(/<form\b[^>]*>[\s\S]*?<\/form\s*>/gi, "");
       out = out.replace(/<form\b[^>]*\/?\s*>/gi, "");

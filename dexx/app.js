@@ -1,19 +1,26 @@
 import * as proxy from "../js/offline-proxy.js?v=popout-shuffle-1";
-import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-11";
+import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-13";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
 import { toggleEruda } from "../js/eruda.js";
 import { initSettingsExtras } from "./settings-page.js?v=dexx-browser-12";
+import { CLOAK_PRESETS, enrichPreset } from "../js/cloak-presets.js";
+import { encodeDexxFile, decodeDexxFile, downloadDexxFile } from "./data-format.js?v=dexx-file-1";
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "n3xn_dexx_browser_state_v1";
 const MAX_TABS = 20;
 const MAX_HISTORY = 300;
+const QUICK_PINS_KEY = "n3xn_dexx_quick_pins_v1";
+const DEFAULT_QUICK_PINS = [{id:"tiktok",title:"TikTok",url:"https://www.tiktok.com/",description:"Short videos",favicon:"https://www.tiktok.com/favicon.ico",userScript:"",userScriptEnabled:false}];
 const popoutTarget = new URLSearchParams(location.search).get("popoutUrl") || "";
 const isPopoutWindow = !!popoutTarget;
 const tabs = [];
 let activeId = null;
 let nextId = 1;
 let bookmarks = [];
+let quickPins = [];
+let editingBookmarkId = null;
+let editingPinId = null;
 let closedTabs = [];
 let saveTimer = null;
 let windowControls = null;
@@ -28,11 +35,12 @@ function status(message, state = "loading") {
 function normalizeInput(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
-  if (/^(https?|vfs|n3xn|file):\/\//i.test(raw)) return raw;
+  if (/^dexx:\/\/(?:newtab|settings|bookmarks)\/?$/i.test(raw)) return raw.toLowerCase().replace(/\/$/,"");
+  if (/^(https?|vfs|n3xn|file):\/\//i.test(raw) || /^data:/i.test(raw)) return raw;
   if (raw.startsWith("~/")) return "vfs:///" + raw.slice(2);
   if (raw.startsWith("/")) return "vfs://" + raw;
-  // Bare hostnames are intentionally not auto-prefixed. Enter a complete
-  // URL (including https://) to navigate; other text is treated as a search.
+  // Treat host-like input as HTTPS; ordinary words/sentences remain Google searches.
+  if (/^(?:localhost|(?:\d{1,3}\.){3}\d{1,3}|\[[0-9a-f:]+\]|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?::\d{1,5})?(?:[/?#].*)?$/i.test(raw)) return "https://" + raw;
   return "https://www.google.com/search?q=" + encodeURIComponent(raw);
 }
 function vfsUrl(value) {
@@ -49,7 +57,7 @@ function vfsUrl(value) {
 function safeStoredFavicon(value) { const icon=String(value||"").slice(0,1200); return icon.toLowerCase().includes("google.com/s2/favicons") ? "" : icon; }
 function safeStoredUrl(value) {
   const url = String(value || "");
-  return !url || /^(https?:|vfs:|n3xn:|file:)/i.test(url) ? url : "";
+  return !url || /^(https?:|vfs:|n3xn:|file:|data:|dexx:)/i.test(url) ? url : "";
 }
 function readBrowserState() {
   try {
@@ -66,7 +74,7 @@ function readBrowserState() {
         historyIndex: Number.isInteger(tab.historyIndex) ? tab.historyIndex : -1,
         windowSettings: tab.windowSettings && typeof tab.windowSettings === "object" ? tab.windowSettings : null
       })).filter((tab) => tab.id > 0) : [],
-      bookmarks: Array.isArray(value.bookmarks) ? value.bookmarks.slice(0, 200).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160) })) : [],
+      bookmarks: Array.isArray(value.bookmarks) ? value.bookmarks.slice(0, 500).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ id:String(item.id||"bm-"+Math.random().toString(36).slice(2)),url:safeStoredUrl(item.url),title:String(item.title||item.url).slice(0,180),description:String(item.description||"").slice(0,500),folder:String(item.folder||"Bookmarks bar").slice(0,80),favicon:safeStoredFavicon(item.favicon),createdAt:Number(item.createdAt)||Date.now() })) : [],
       closedTabs: Array.isArray(value.closedTabs) ? value.closedTabs.slice(0, 10).filter((item) => item && safeStoredUrl(item.url)).map((item) => ({ url: safeStoredUrl(item.url), title: String(item.title || item.url).slice(0, 160), favicon: safeStoredFavicon(item.favicon), history: Array.isArray(item.history) ? item.history.slice(-80).map(safeStoredUrl).filter(Boolean) : [], historyIndex: Number(item.historyIndex) || -1 })) : []
     };
   } catch (_) { return null; }
@@ -141,24 +149,98 @@ function renderBookmarks() {
   host.replaceChildren();
   host.hidden = !bookmarks.length;
   for (const item of bookmarks) {
-    const button = document.createElement("button");
-    button.type = "button"; button.className = "bookmark-chip"; button.textContent = item.title || item.url;
-    button.title = item.url;
-    button.addEventListener("click", () => navigate(activeTab(), item.url));
-    button.addEventListener("contextmenu", (event) => {
-      event.preventDefault();
-      if (!confirm("Remove this bookmark?")) return;
-      bookmarks = bookmarks.filter((bookmark) => bookmark.url !== item.url);
-      renderBookmarks(); updateBookmarkButton(); persistState();
-    });
-    host.append(button);
+    const wrap=document.createElement("span");wrap.className="bookmark-entry";wrap.title=[item.description,item.url].filter(Boolean).join("\n");
+    if(item.favicon){const icon=document.createElement("img");icon.src=item.favicon;icon.alt="";icon.loading="lazy";wrap.append(icon);}
+    const button=document.createElement("button");button.type="button";button.className="bookmark-chip";button.textContent=item.title||item.url;
+    button.addEventListener("click",()=>/^data:/i.test(item.url)?openCloakedPopout(item.url):navigate(activeTab(),item.url));wrap.append(button);
+    const edit=document.createElement("button");edit.type="button";edit.className="bookmark-edit";edit.textContent="⋯";edit.title="Edit bookmark";edit.addEventListener("click",()=>openBookmarkManager(item.id));wrap.append(edit);
+    host.append(wrap);
   }
+}
+function renderBookmarkManager() {
+  const host=$("bookmark-manager-list");if(!host)return;host.replaceChildren();
+  const folders=[...new Set(bookmarks.map(item=>item.folder||"Bookmarks bar"))];
+  if(!bookmarks.length){const empty=document.createElement("p");empty.textContent="No bookmarks yet. Use ☆ in the toolbar to save the current page.";host.append(empty);}
+  for(const folder of folders){const heading=document.createElement("h3");heading.textContent=folder;host.append(heading);
+    for(const item of bookmarks.filter(value=>(value.folder||"Bookmarks bar")===folder)){
+      const row=document.createElement("div");row.className="library-row";
+      const name=document.createElement("strong");name.textContent=item.title||item.url;
+      const desc=document.createElement("small");desc.textContent=item.description||item.url;
+      const edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.addEventListener("click",()=>fillBookmarkEditor(item));
+      const del=document.createElement("button");del.type="button";del.textContent="Delete";del.addEventListener("click",()=>{bookmarks=bookmarks.filter(x=>x.id!==item.id);renderBookmarkManager();renderBookmarks();persistState();});
+      row.append(name,desc,edit,del);host.append(row);
+    }
+  }
+}
+function fillBookmarkEditor(item={}) {
+  editingBookmarkId=item.id||null;
+  $("bookmark-title").value=item.title||"";
+  $("bookmark-url").value=item.url||activeTab()?.realUrl||activeTab()?.url||"";
+  $("bookmark-description").value=item.description||"";
+  $("bookmark-folder").value=item.folder||"Bookmarks bar";
+  $("bookmark-favicon").value=item.favicon||"";
+}
+function openBookmarkManager(editId=null) {
+  const dialog=$("bookmark-manager-dialog");if(!dialog)return;
+  renderBookmarkManager();fillBookmarkEditor(editId?bookmarks.find(x=>x.id===editId)||{}:{});
+  if(!dialog.open)dialog.showModal();
+}
+function saveBookmarkEditor(event) {
+  event.preventDefault();
+  const url=$("bookmark-url").value.trim();if(!url){status("Bookmark URL is required.","failed");return;}
+  let parsed;try{parsed=new URL(url,location.href);}catch(_){status("Invalid bookmark URL.","failed");return;}
+  if(!["http:","https:","vfs:","n3xn:","file:","data:"].includes(parsed.protocol)){status("Unsupported bookmark URL.","failed");return;}
+  const value={id:editingBookmarkId||("bm-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),url,title:$("bookmark-title").value.trim()||url,description:$("bookmark-description").value.trim(),folder:$("bookmark-folder").value.trim()||"Bookmarks bar",favicon:$("bookmark-favicon").value.trim(),createdAt:Date.now()};
+  const index=bookmarks.findIndex(x=>x.id===editingBookmarkId);if(index>=0)bookmarks[index]=value;else bookmarks.push(value);
+  renderBookmarkManager();renderBookmarks();updateBookmarkButton();persistState();fillBookmarkEditor({});
+}
+function loadQuickPins() {
+  try { const saved=JSON.parse(localStorage.getItem(QUICK_PINS_KEY)||"null");quickPins=Array.isArray(saved)?saved.filter(pin=>pin&&typeof pin==="object"&&typeof pin.url==="string").slice(0,100):DEFAULT_QUICK_PINS.map(pin=>({...pin})); }
+  catch(_) { quickPins=DEFAULT_QUICK_PINS.map(pin=>({...pin})); }
+  if(!quickPins.some(pin=>pin.id==="tiktok"))quickPins.unshift({...DEFAULT_QUICK_PINS[0]});
+  saveQuickPins();
+}
+function saveQuickPins(){try{localStorage.setItem(QUICK_PINS_KEY,JSON.stringify(quickPins));}catch(error){status("Could not save quick pins: "+(error.message||error),"failed");}}
+function renderQuickPins() {
+  const host=$("quick-pins");if(!host)return;host.replaceChildren();
+  for(const pin of quickPins){
+    const item=document.createElement("div");item.className="quick-pin";
+    const open=document.createElement("button");open.type="button";open.className="quick-pin-open";open.title=pin.description||pin.url;
+    if(pin.favicon){const icon=document.createElement("img");icon.src=pin.favicon;icon.alt="";icon.loading="lazy";open.append(icon);}
+    const label=document.createElement("span");label.textContent=pin.title||pin.url;open.append(label);open.addEventListener("click",()=>openCloakedPopout(pin.url,pin));item.append(open);
+    const edit=document.createElement("button");edit.type="button";edit.className="quick-pin-edit";edit.textContent="⋯";edit.title="Edit "+(pin.title||"pin");edit.addEventListener("click",()=>openPinEditor(pin));item.append(edit);host.append(item);
+  }
+  const add=document.createElement("button");add.type="button";add.className="quick-pin-add";add.textContent="+ Add pin";add.addEventListener("click",()=>openPinEditor());host.append(add);
+}
+function openPinEditor(pin=null) {
+  editingPinId=pin?.id||null;const dialog=$("pin-editor-dialog");if(!dialog)return;
+  $("pin-title").value=pin?.title||"";$("pin-url").value=pin?.url||"";$("pin-description").value=pin?.description||"";
+  $("pin-favicon").value=pin?.favicon||"";$("pin-userscript-enabled").checked=!!pin?.userScriptEnabled;$("pin-userscript").value=pin?.userScript||"";
+  $("pin-preset").value="";$("pin-editor-delete").hidden=!pin;
+  if(!dialog.open)dialog.showModal();
+}
+function savePinEditor(event) {
+  event.preventDefault();const title=$("pin-title").value.trim(),url=$("pin-url").value.trim();
+  if(!url){status("Quick pin URL is required.","failed");return;}
+  let parsed;try{parsed=new URL(url,location.href);}catch(_){status("Enter a valid URL or data: link.","failed");return;}
+  if(!["http:","https:","vfs:","n3xn:","file:","data:"].includes(parsed.protocol)){status("Unsupported quick pin URL scheme.","failed");return;}
+  const pin={id:editingPinId||("pin-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)),title:title||url,url,description:$("pin-description").value.trim(),favicon:$("pin-favicon").value.trim(),userScript:$("pin-userscript").value,userScriptEnabled:$("pin-userscript-enabled").checked};
+  const index=quickPins.findIndex(x=>x.id===editingPinId);if(index>=0)quickPins[index]=pin;else quickPins.push(pin);
+  saveQuickPins();renderQuickPins();$("pin-editor-dialog").close();
+}
+function removePinEditor() {
+  if(!editingPinId||!confirm("Delete this quick pin?"))return;
+  quickPins=quickPins.filter(pin=>pin.id!==editingPinId);saveQuickPins();renderQuickPins();$("pin-editor-dialog").close();
+}
+function fillCloakPreset(presetId) {
+  const preset=CLOAK_PRESETS.find(item=>item.id===presetId);if(!preset)return;const enriched=enrichPreset(preset);
+  $("pin-title").value=preset.label;$("pin-url").value=preset.site;$("pin-favicon").value=enriched.favicon;
 }
 function updateBookmarkButton() {
   const tab = activeTab();
   const button = $("bookmark");
   if (!button) return;
-  const saved = !!tab && bookmarks.some((item) => item.url === tab.url);
+  const saved = !!tab && bookmarks.some((item) => item.url === (tab.realUrl||tab.url));
   button.textContent = saved ? "★" : "☆";
   button.setAttribute("aria-pressed", String(saved));
   button.title = saved ? "Remove bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)";
@@ -166,9 +248,10 @@ function updateBookmarkButton() {
 function toggleBookmark() {
   const tab = activeTab();
   if (!tab?.url) return;
-  const index = bookmarks.findIndex((item) => item.url === tab.url);
+  const currentUrl=tab.realUrl||tab.url;
+  const index = bookmarks.findIndex((item) => item.url === currentUrl);
   if (index >= 0) bookmarks.splice(index, 1);
-  else bookmarks.unshift({ url: tab.url, title: tab.title || tab.url });
+  else bookmarks.unshift({id:"bm-"+Date.now(),url:currentUrl,title:tab.title||currentUrl,description:"",folder:"Bookmarks bar",favicon:tab.favicon||"",createdAt:Date.now()});
   renderBookmarks(); updateBookmarkButton(); persistState();
   status(index >= 0 ? "Bookmark removed" : "Page bookmarked", "ready");
 }
@@ -184,11 +267,11 @@ function updateControls() {
 function switchTab(id) {
   activeId = id;
   const active = tabs.find((tab) => tab.id === id) || null;
-  for (const tab of tabs) tab.frame.frame.hidden = tab.id !== id || !tab.url;
-  $("welcome").hidden = !!active?.url;
+  for (const tab of tabs) tab.frame.frame.hidden = tab.id !== id || !tab.url || tab.url === "dexx://newtab";
+  $("welcome").hidden = !(active && (!active.url || active.url === "dexx://newtab"));
   renderTabs(); updateControls(); persistState();
 }
-async function newTab(url = "", options = {}) {
+async function newTab(url = "dexx://newtab", options = {}) {
   if (tabs.length >= MAX_TABS) {
     status("Tab limit reached (" + MAX_TABS + ")", "failed");
     return null;
@@ -344,6 +427,14 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
   if (!tab) return;
   const url = normalizeInput(input);
   if (!url) return;
+  if(url==="dexx://newtab"){
+    tab.url="dexx://newtab";tab.realUrl="";tab.title="New tab";tab.favicon="";tab._faviconFallbackAllowed=false;tab.localUrl=false;
+    try{tab.frame.frame.src="about:blank";}catch(_){}
+    if(history){if(replace&&tab.historyIndex>=0)tab.history[tab.historyIndex]=url;else{tab.history=tab.history.slice(0,tab.historyIndex+1);tab.history.push(url);tab.historyIndex=tab.history.length-1;}}
+    switchTab(tab.id);status("New tab","ready");persistState();return;
+  }
+  if(url==="dexx://settings"){openSettings();status("Dexx settings","ready");return;}
+  if(url==="dexx://bookmarks"){openBookmarkManager();status("Bookmark manager","ready");return;}
   status("Navigating…");
   try {
     const local = vfsUrl(url);
@@ -410,41 +501,47 @@ function goHistory(direction) {
 }
 function reload() {
   const tab = activeTab();
-  if (!tab) return;
+  if (!tab || tab.url === "dexx://newtab") return;
   try { tab.frame.frame.contentWindow?.location.reload(); }
   catch (_) { tab.frame.go(tab.url); }
 }
-function openPopout() {
-  const tab=activeTab();if(!tab?.url){status("There is no active page to pop out.","failed");return;}
-  let prefs={};try{prefs=JSON.parse(localStorage.getItem("dexx.popoutPrefs")||"{}")||{};}catch(_){}
-  const width=Math.max(480,Math.min(2400,Number(prefs.width)||1100)),height=Math.max(360,Math.min(1600,Number(prefs.height)||800));
-  const features="popup=yes,width="+width+",height="+height+",resizable="+(prefs.resizable===false?"no":"yes");
-  const url=new URL("/dexx/popout.html",location.origin);url.searchParams.set("url",proxy.encodePopoutTarget(tab.realUrl||tab.url));
-  const opened=window.open(url.href,"n3xn-dexx-popout",features);
-  if(!opened)status("Pop-out blocked by the browser. Allow pop-ups for this site and retry.","failed");
-}
-function openCloakedPopout() {
-  const tab=activeTab();if(!tab?.url){status("There is no active page to cloak-pop out.","failed");return;}
+function openCloakedPopout(targetOverride="", pin=null) {
+  const tab=activeTab();
+  const target=String(targetOverride||pin?.url||tab?.realUrl||tab?.url||"").trim();
+  if(!target){status("Choose a page or quick pin to open.","failed");return;}
   let prefs={};try{prefs=JSON.parse(localStorage.getItem("dexx.popoutPrefs")||"{}")||{};}catch(_){}
   const width=Math.max(480,Math.min(2400,Number(prefs.width)||1100)),height=Math.max(360,Math.min(1600,Number(prefs.height)||800));
   const features="popup=yes,width="+width+",height="+height+",resizable="+(prefs.resizable===false?"no":"yes");
   const shellUrl=new URL("/dexx/popout.html",location.origin);
-  shellUrl.searchParams.set("url",proxy.encodePopoutTarget(tab.realUrl||tab.url));
+  shellUrl.searchParams.set("url",proxy.encodePopoutTarget(target));
   shellUrl.searchParams.set("aboutblank","1");
-  const popup=window.open("about:blank","_blank",features);
-  if(!popup){status("Cloaked pop-out blocked. Allow pop-ups for this site and retry.","failed");return;}
-  const src=shellUrl.href.replace(/&/g,"&amp;").replace(/"/g,"&quot;");
-  const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading cloaked window…</title><link id="n3xn-aboutblank-icon" rel="icon" href="/icons/icon-192.png"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-aboutblank-frame{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}</style></head><body><iframe id="n3xn-aboutblank-frame" title="Cloaked Dexx pop-out" src="'+src+'"></iframe><script>(function(){const frame=document.getElementById("n3xn-aboutblank-frame"),icon=document.getElementById("n3xn-aboutblank-icon");window.addEventListener("message",event=>{const data=event.data;if(event.origin!==location.origin||event.source!==frame.contentWindow||data?.type!=="n3xn-aboutblank-cloak")return;if(data.title)document.title=String(data.title).slice(0,180);if(data.iconUrl&&/^(https?:|data:image\\/)/i.test(data.iconUrl))icon.href=data.iconUrl;});})();</script></body></html>';
-  try{popup.document.open();popup.document.write(html);popup.document.close();status("Opened current page in an about:blank cloaked window.","ready");}
-  catch(error){try{popup.close();}catch(_){}status("Could not initialize the cloaked pop-out: "+(error.message||error),"failed");}
+  shellUrl.searchParams.set("v","dexx-popout-16");
+  if(pin?.id)shellUrl.searchParams.set("pinId",pin.id);
+  // The popup itself remains about:blank#DexX_Cloaked; write the shell into it.
+  const popup=window.open("about:blank#DexX_Cloaked","_blank",features);
+  if(!popup){status("Cloaked window blocked. Allow pop-ups for this site and retry.","failed");return;}
+  const config={url:proxy.encodePopoutTarget(target),pinId:pin?.id||"",aboutblank:true};
+  const configScript="<script>window.__N3XN_CLOAK_CONFIG="+JSON.stringify(config).replace(/</g,"\\u003c")+";</scr"+"ipt>";
+  fetch(shellUrl.href,{credentials:"same-origin",cache:"no-store"}).then(response=>{
+    if(!response.ok)throw new Error("Cloaked shell request failed: HTTP "+response.status);
+    return response.text();
+  }).then(html=>{
+    if(popup.closed)return;
+    if(!/<head[^>]*>/i.test(html))throw new Error("Cloaked shell has no head element");
+    html=html.replace(/<head[^>]*>/i,match=>match+configScript);
+    const doc=popup.document;
+    doc.open();doc.write(html);doc.close();
+    status("Opened in a Cloaked window.","ready");
+  }).catch(error=>{
+    console.error("[Dexx Cloaked] Could not write shell into the about:blank popup:",error);
+    try{popup.close();}catch(_){}
+    status("Could not initialize the Cloaked window: "+(error.message||error),"failed");
+  });
 }
 function showHome() {
   const tab = activeTab();
   if (!tab) return;
-  tab.url = ""; tab.title = "New tab"; tab.history = []; tab.historyIndex = -1;
-  tab.frame.frame.src = "about:blank";
-  $("welcome").hidden = false;
-  updateControls(); renderTabs(); status("New tab", "ready"); persistState();
+  navigate(tab, "dexx://newtab");
 }
 function openSettings({ syncUrl = true } = {}) {
   const dialog = $("settings");
@@ -488,17 +585,132 @@ function setupKeyboardShortcuts() {
     else if (event.altKey && event.key === "ArrowRight") { event.preventDefault(); goHistory(1); }
   });
 }
+function openProxyCookieDb() {
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open("dexx.01",1);
+    request.onupgradeneeded=()=>{const db=request.result;for(const name of ["config","cookies","redirectTrackers","referrerPolicies","publicSuffixList"])if(!db.objectStoreNames.contains(name))db.createObjectStore(name);};
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error("Could not open Dexx proxy database"));
+  });
+}
+function idbValue(request) {
+  return new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+}
+async function readProxyCookies() {
+  const db=await openProxyCookieDb();
+  try {
+    if(!db.objectStoreNames.contains("cookies"))return [];
+    const tx=db.transaction("cookies","readonly"),store=tx.objectStore("cookies");
+    const [keys,values]=await Promise.all([idbValue(store.getAllKeys()),idbValue(store.getAll())]);
+    return keys.map((key,index)=>({key,value:values[index]}));
+  } finally {db.close();}
+}
+async function replaceProxyCookies(entries) {
+  const db=await openProxyCookieDb();
+  try {
+    if(!db.objectStoreNames.contains("cookies"))throw new Error("Dexx cookie store is unavailable");
+    const tx=db.transaction("cookies","readwrite"),store=tx.objectStore("cookies");store.clear();
+    for(const entry of entries||[])if(entry&&Object.prototype.hasOwnProperty.call(entry,"key"))store.put(entry.value,entry.key);
+    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||new Error("Cookie store update failed"));});
+  } finally {db.close();}
+}
+async function refreshCookiePanel() {
+  const host=$("dexx-cookie-list"),output=$("dexx-cookie-status");if(!host||!output)return;
+  host.replaceChildren();output.textContent="Reading Dexx proxy cookie store…";
+  try {
+    const entries=await readProxyCookies();output.textContent=entries.length+" proxy cookie records stored in IndexedDB (dexx.01).";
+    for(const entry of entries.slice(0,300)){
+      const row=document.createElement("div");row.className="library-row";
+      const name=document.createElement("strong");name.textContent=typeof entry.key==="string"?entry.key:JSON.stringify(entry.key);
+      const detail=document.createElement("details");detail.style.gridColumn="1/-1";
+      const summary=document.createElement("summary");summary.textContent="Inspect stored cookie record";
+      const pre=document.createElement("pre");pre.textContent=JSON.stringify(entry.value,null,2);detail.append(summary,pre);
+      const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.addEventListener("click",async()=>{try{const db=await openProxyCookieDb();try{const tx=db.transaction("cookies","readwrite");tx.objectStore("cookies").delete(entry.key);await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});}finally{db.close();}refreshCookiePanel();}catch(error){output.textContent="Cookie delete failed: "+(error.message||error);}});
+      row.append(name,remove,detail);host.append(row);
+    }
+    if(entries.length>300){const more=document.createElement("p");more.textContent="Showing the first 300 entries.";host.append(more);}
+  } catch(error){output.textContent="Cookie store unavailable: "+(error.message||error);}
+}
+async function refreshStoragePanel() {
+  const output=$("dexx-storage-status");if(!output)return;
+  try {
+    const estimate=await navigator.storage?.estimate?.()||{};
+    const cachesList=await caches.keys();
+    const fmt=value=>Number.isFinite(value)?(value/1048576).toFixed(1)+" MB":"unknown";
+    output.textContent="Origin storage: "+fmt(estimate.usage)+" used / "+fmt(estimate.quota)+" quota · "+cachesList.filter(name=>/dexx|n3xn/i.test(name)).length+" Dexx/n3xn caches · persistent: "+(await navigator.storage?.persisted?.()?"yes":"no");
+  } catch(error){output.textContent="Storage estimate unavailable: "+(error.message||error);}
+}
+async function clearDexxCaches() {
+  const names=await caches.keys(),owned=names.filter(name=>/^(?:n3xn-dexx|dexx[.-]|n3xn-proxy)/i.test(name));
+  for(const name of owned)await caches.delete(name);
+  await refreshStoragePanel();status("Cleared "+owned.length+" Dexx-owned cache entries.","ready");
+}
+async function readDexxUserScriptForExport() {
+  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open("dexx.settings",1);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+  try {
+    if(!db.objectStoreNames.contains("scripts"))return null;
+    return await idbValue(db.transaction("scripts","readonly").objectStore("scripts").get("main"))||null;
+  } finally {db.close();}
+}
+async function writeDexxUserScriptForImport(value) {
+  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open("dexx.settings",1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("scripts"))request.result.createObjectStore("scripts");};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+  try {const tx=db.transaction("scripts","readwrite");tx.objectStore("scripts").put(value||{enabled:false,code:""},"main");await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});} finally {db.close();}
+}
+function collectDexxLocalStorage() {
+  const result={};
+  for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&(key.startsWith("n3xn_dexx")||key.startsWith("n3xn_scramjet")||key.startsWith("dexx.")))result[key]=localStorage.getItem(key);}
+  return result;
+}
+async function exportDexxProfile() {
+  const output=$("dexx-file-status");
+  try {
+    flushState();
+    const payload={format:"dexx",version:1,createdAt:new Date().toISOString(),browserState:readBrowserState(),quickPins,localStorage:collectDexxLocalStorage(),userScript:await readDexxUserScriptForExport(),proxyCookies:await readProxyCookies()};
+    downloadDexxFile(payload,"Dexx-profile.dexX");
+    output.textContent="Exported bookmarks, pins, supported settings, UserScript, and "+payload.proxyCookies.length+" proxy cookie records.";
+  } catch(error){output.textContent="Export failed: "+(error.message||error);}
+}
+async function importDexxProfile(file) {
+  const output=$("dexx-file-status");if(!file)return;
+  try {
+    const payload=decodeDexxFile(await file.text());
+    if(payload.format!=="dexx"||payload.version!==1)throw new Error("Unsupported Dexx profile.");
+    if(!confirm("Import this Dexx profile? Matching local settings, bookmarks, quick pins, UserScript, and proxy cookies will be replaced."))return;
+    for(const [key,value] of Object.entries(payload.localStorage||{}))if((key.startsWith("n3xn_dexx")||key.startsWith("n3xn_scramjet")||key.startsWith("dexx."))&&typeof value==="string")localStorage.setItem(key,value);
+    if(payload.browserState)localStorage.setItem(STORAGE_KEY,JSON.stringify(payload.browserState));
+    if(Array.isArray(payload.quickPins)){
+      quickPins=payload.quickPins.filter(pin=>pin&&typeof pin.url==="string").slice(0,100).map(pin=>({id:String(pin.id||"pin-"+Math.random().toString(36).slice(2)),title:String(pin.title||pin.url).slice(0,100),url:pin.url,description:String(pin.description||"").slice(0,300),favicon:String(pin.favicon||""),userScript:String(pin.userScript||""),userScriptEnabled:!!pin.userScriptEnabled}));
+      saveQuickPins();loadQuickPins();
+    }
+    await writeDexxUserScriptForImport(payload.userScript||{enabled:false,code:"",frames:"both",runAt:"document-start",matches:"*",excludes:""});
+    if(Array.isArray(payload.proxyCookies))await replaceProxyCookies(payload.proxyCookies);
+    output.textContent="Import complete. Reloading Dexx to apply the imported profile…";
+    setTimeout(()=>location.reload(),350);
+  } catch(error){output.textContent="Import failed: "+(error.message||error);}
+}
+function initDexxDataTools() {
+  $("dexx-cookie-refresh")?.addEventListener("click",refreshCookiePanel);
+  $("dexx-cookie-clear")?.addEventListener("click",async()=>{if(!confirm("Clear all cookies stored by the Dexx proxy engine? This may sign you out of proxied sites."))return;try{await replaceProxyCookies([]);await refreshCookiePanel();}catch(error){$("dexx-cookie-status").textContent="Clear failed: "+(error.message||error);}});
+  $("dexx-storage-refresh")?.addEventListener("click",refreshStoragePanel);
+  $("dexx-cache-clear")?.addEventListener("click",async()=>{try{await clearDexxCaches();}catch(error){$("dexx-storage-status").textContent="Cache clear failed: "+(error.message||error);}});
+  $("dexx-file-export")?.addEventListener("click",exportDexxProfile);
+  $("dexx-file-import")?.addEventListener("click",()=>$("dexx-file-input")?.click());
+  $("dexx-file-input")?.addEventListener("change",event=>importDexxProfile(event.target.files?.[0]));
+  refreshCookiePanel();refreshStoragePanel();
+}
 async function restoreSession() {
+  loadQuickPins();renderQuickPins();
+  loadQuickPins();renderQuickPins();
   const saved = readBrowserState();
   if (!saved?.tabs.length) {
-    await newTab();
+    await newTab("dexx://newtab");
     return;
   }
   bookmarks = saved.bookmarks;
   closedTabs = saved.closedTabs;
   renderBookmarks();
   for (const record of saved.tabs) {
-    await newTab(record.url, { ...record, restore: true });
+    await newTab(record.url || "dexx://newtab", { ...record, restore: true });
   }
   activeId = saved.activeId && tabs.some((tab) => tab.id === saved.activeId) ? saved.activeId : tabs[0]?.id;
   switchTab(activeId);
@@ -521,8 +733,7 @@ async function boot() {
       home: showHome,
       bookmark: toggleBookmark,
       focusAddress: () => { $("address").focus(); $("address").select(); },
-      popout: openPopout,
-      cloakedPopout: openCloakedPopout,
+      cloakedPopout: () => openCloakedPopout(),
       devtools: () => toggleEruda(),
       reopenClosedTab
     }
@@ -538,14 +749,28 @@ async function boot() {
     catch (error) { status("Eruda failed: " + (error.message || error), "failed"); console.error(error); }
   });
   $("address-form").addEventListener("submit", (event) => { event.preventDefault(); navigate(activeTab(), $("address").value); });
+  $("newtab-search-form")?.addEventListener("submit",event=>{event.preventDefault();const field=$("newtab-search");if(field?.value.trim())navigate(activeTab(),field.value);});
   $("new-tab").addEventListener("click", () => newTab().catch(console.error));
   $("back").addEventListener("click", () => goHistory(-1));
   $("forward").addEventListener("click", () => goHistory(1));
   $("reload").addEventListener("click", reload);
   $("home").addEventListener("click", showHome);
   $("bookmark").addEventListener("click", toggleBookmark);
-  $("popout-tab")?.addEventListener("click", openPopout);
-  $("cloaked-popout-tab")?.addEventListener("click", openCloakedPopout);
+  $("cloaked-popout-tab")?.addEventListener("click", () => openCloakedPopout());
+  $("bookmark-manager-open")?.addEventListener("click",()=>openBookmarkManager());
+  $("open-window-settings")?.addEventListener("click",()=>{closeSettings();$("site-settings-toggle")?.click();});
+  $("bookmark-manager-close")?.addEventListener("click",()=> $("bookmark-manager-dialog")?.close());
+  $("bookmark-editor")?.addEventListener("submit",saveBookmarkEditor);
+  $("bookmark-manager-add-current")?.addEventListener("click",()=>fillBookmarkEditor({}));
+  $("pin-add")?.addEventListener("click",()=>openPinEditor());
+  $("pin-preset")?.addEventListener("change",event=>fillCloakPreset(event.target.value));
+  $("pin-editor-form")?.addEventListener("submit",savePinEditor);
+  $("pin-editor-cancel")?.addEventListener("click",()=> $("pin-editor-dialog")?.close());
+  $("pin-editor-delete")?.addEventListener("click",removePinEditor);
+  const presetSelect=$("pin-preset");
+  if(presetSelect)for(const preset of CLOAK_PRESETS){const option=document.createElement("option");option.value=preset.id;option.textContent=preset.group+" · "+preset.label;presetSelect.append(option);}
+  initDexxDataTools();
+  loadQuickPins();renderQuickPins();
   document.querySelectorAll("[data-url]").forEach((button) => button.addEventListener("click", () => navigate(activeTab(), button.dataset.url)));
   // All keyboard shortcuts are opt-in and configured from D → Global settings.
   window.addEventListener("beforeunload", flushState);

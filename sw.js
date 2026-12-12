@@ -6,7 +6,7 @@ let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v5";
-const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v4";
+const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v5";
 const ERUDA_PREFIX = "/eruda/";
 const ERUDA_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
@@ -2420,18 +2420,35 @@ async function monacoAssetProxy(req, url, rel) {
       return local;
     }
 
-    const remote = await fetch(MONACO_PACKAGE_BASE + rel + url.search, {
-      mode: "cors", credentials: "omit", redirect: "follow"
-    });
-    const type = (remote.headers.get("content-type") || "").toLowerCase();
-    if (!remote.ok || type.includes("text/html")) {
-      throw new Error("HTTP " + remote.status + " / invalid content type " + type);
+    const packageBases = [
+      MONACO_PACKAGE_BASE,
+      "https://unpkg.com/monaco-editor@" + MONACO_VERSION + "/"
+    ];
+    let lastError = null;
+    for (const packageBase of packageBases) {
+      try {
+        const remote = await fetch(packageBase + rel + url.search, {
+          mode: "cors", credentials: "omit", redirect: "follow"
+        });
+        const type = (remote.headers.get("content-type") || "").toLowerCase();
+        if (!remote.ok || type.includes("text/html")) {
+          throw new Error("HTTP " + remote.status + " / invalid content type " + type + " from " + packageBase);
+        }
+        if (rel === "min/vs/loader.js") {
+          const source = await remote.clone().text();
+          if (!source || source.length < 10000 || /^\\s*</.test(source) ||
+              !/requirejs|require\\s*=|define\\s*=/.test(source)) {
+            throw new Error("Invalid Monaco AMD loader source from " + packageBase);
+          }
+        }
+        await cache.put(localUrl, remote.clone());
+        return remote;
+      } catch (error) {
+        lastError = error;
+        console.warn("[n3xn Monaco] Package CDN failed:", packageBase, rel, error);
+      }
     }
-    if (rel === "min/vs/loader.js" && !/requirejs|require\s*=|define\s*=/.test(await remote.clone().text())) {
-      throw new Error("Invalid Monaco AMD loader source from pinned package");
-    }
-    await cache.put(localUrl, remote.clone());
-    return remote;
+    throw lastError || new Error("No Monaco package CDN responded");
   } catch (error) {
     console.warn("[n3xn Monaco] Cache/network miss:", rel, error);
     return new Response("Monaco " + MONACO_VERSION + " asset unavailable: " + rel, {

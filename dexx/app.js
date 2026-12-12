@@ -555,6 +555,10 @@ function openCloakedPopout(targetOverride="", pin=null) {
 function createDexxYukiStore(viewportContainer, hooks = {}) {
   let changeListener = null;
   let closed = closedTabs;
+  let suggestions = [];
+  let selectedSuggestion = -1;
+  let suggestionInput = null;
+  let suggestionList = null;
   const notify = () => { try { hooks.onAddressSync?.(active()?.url || ""); changeListener?.(); } catch (error) { console.warn("[Dexx/Yuki UI] refresh failed", error); } };
   const byId = id => tabs.find(tab => tab.id === id) || null;
   const active = () => activeTab();
@@ -566,6 +570,7 @@ function createDexxYukiStore(viewportContainer, hooks = {}) {
     tab.frame.frame.style.zoom = String(tab._yukiZoom / 100);
     notify();
   };
+  const paintSuggestions = () => { if(!suggestionList)return;Array.from(suggestionList.children).forEach((el,index)=>el.classList.toggle("selected",index===selectedSuggestion)); };
   const store = {
     addTab(url = "dexx://newtab") {
       const requested = String(url || "dexx://newtab");
@@ -608,10 +613,25 @@ function createDexxYukiStore(viewportContainer, hooks = {}) {
     requestSidebarMode(on) { hooks.onSidebarMode?.(!!on); },
     saveWispUrl(url) { return proxy.setWisp(String(url||"")); },
     clearBrowsingData() { bookmarks=[];closedTabs=[];try{localStorage.removeItem(STORAGE_KEY+":visits")}catch(_){}renderBookmarks();persistState();notify();return true; },
-    updateOmnibox() {}, hideOmnibox() {}, selectOmniboxNext() {}, selectOmniboxPrev() {},
-    activateOmniboxSelection() { return null; }, jumpNavStack() {},
-    findNext() { try{active()?.frame.frame.contentWindow.find($("find-input")?.value||"",false,false,true,false,true,false)}catch(_){} },
-    findPrev() { try{active()?.frame.frame.contentWindow.find($("find-input")?.value||"",false,true,true,false,true,false)}catch(_){} },
+    updateOmnibox(input) {
+      suggestionInput=input||hooks.addressInput||null;if(!suggestionInput)return;
+      const query=String(suggestionInput.value||"").trim().toLowerCase();
+      if(!suggestionList){suggestionList=document.createElement("div");suggestionList.className="dexx-omnibox-suggestions";suggestionInput.parentElement?.append(suggestionList);}
+      if(!query){suggestions=[];selectedSuggestion=-1;suggestionList.hidden=true;return;}
+      let visits=[];try{visits=JSON.parse(localStorage.getItem(STORAGE_KEY+":visits")||"[]")}catch(_){}
+      const candidates=[...bookmarks.map(item=>({url:item.url,title:item.title||item.url,kind:"Bookmark"})),...visits.map(item=>({url:item.url,title:item.title||item.url,kind:"History"}))];
+      const seen=new Set();suggestions=candidates.filter(item=>{const key=item.url;if(!key||seen.has(key)||!(String(item.title).toLowerCase().includes(query)||key.toLowerCase().includes(query)))return false;seen.add(key);return true}).slice(0,8);
+      selectedSuggestion=-1;suggestionList.replaceChildren();
+      for(let i=0;i<suggestions.length;i++){const item=suggestions[i];const button=document.createElement("button");button.type="button";button.className="dexx-omnibox-suggestion";button.dataset.index=String(i);const title=document.createElement("strong");title.textContent=item.title;const meta=document.createElement("small");meta.textContent=item.kind+" · "+item.url;button.append(title,meta);button.addEventListener("mousedown",event=>event.preventDefault());button.addEventListener("click",()=>{suggestionInput.value=item.url;store.hideOmnibox();navigate(active(),item.url)});suggestionList.append(button);}
+      suggestionList.hidden=suggestions.length===0;
+    },
+    hideOmnibox() { if(suggestionList)suggestionList.hidden=true;selectedSuggestion=-1; },
+    selectOmniboxNext() { if(!suggestions.length)return;selectedSuggestion=(selectedSuggestion+1)%suggestions.length;paintSuggestions(); },
+    selectOmniboxPrev() { if(!suggestions.length)return;selectedSuggestion=(selectedSuggestion<=0?suggestions.length-1:selectedSuggestion-1);paintSuggestions(); },
+    activateOmniboxSelection() { if(selectedSuggestion<0||!suggestions[selectedSuggestion])return null;const item=suggestions[selectedSuggestion];if(suggestionInput)suggestionInput.value=item.url;store.hideOmnibox();navigate(active(),item.url);return "navigated"; },
+    jumpNavStack(index) { const tab=active();if(!tab||!Number.isInteger(index)||index<0||index>=tab.history.length)return false;tab.historyIndex=index;navigate(tab,tab.history[index],{history:false});persistState();return true; },
+    findNext() { try{active()?.frame.frame.contentWindow.find(hooks.root?.querySelector(".find-bar input")?.value||"",false,false,true,false,true,false)}catch(_){} },
+    findPrev() { try{active()?.frame.frame.contentWindow.find(hooks.root?.querySelector(".find-bar input")?.value||"",false,true,true,false,true,false)}catch(_){} },
     findClose() { const bar=hooks.root?.querySelector(".find-bar");if(bar)bar.style.display="none"; },
     zoomIn() {setZoom(10);}, zoomOut(){setZoom(-10);}, zoomReset(){const tab=active();if(tab?.frame?.frame){tab._yukiZoom=100;tab.frame.frame.style.zoom="1";notify();}},
     toggleSplit() { const layer=hooks.root?.querySelector(".browser-viewport-layer");layer?.classList.toggle("dexx-split-view");return !!layer?.classList.contains("dexx-split-view"); },

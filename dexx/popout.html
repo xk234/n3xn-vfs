@@ -51,7 +51,7 @@
     if (target.protocol === "data:") {
       const comma = target.href.indexOf(",");
       const metadata = comma >= 0 ? target.href.slice(5, comma) : "";
-      const raw = comma >= 0 && /^text\\/html/i.test(metadata) ? target.href.slice(comma + 1) : "";
+      const raw = comma >= 0 && /^text\/html/i.test(metadata) ? target.href.slice(comma + 1) : "";
       if (raw) {
         let html = raw;
         try { html = /;base64/i.test(metadata) ? new TextDecoder().decode(Uint8Array.from(atob(raw.replace(/-/g, "+").replace(/_/g, "/")), ch => ch.charCodeAt(0))) : decodeURIComponent(raw); } catch (_) {}

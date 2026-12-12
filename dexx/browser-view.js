@@ -2,7 +2,7 @@
  * The MIT license notice and permission terms are retained in /dexx/YUKIOS-LICENSE.txt.
  * This file is a DexX-adapted integration; YukiOS proxy/Wisp code is intentionally not included.
  */
-import "./browser-native.css?v=yuki-native-1";
+import "./browser-native.css?v=yuki-native-2";
 import { os, StorageKeys, KeybindManager, getWispUrl, createTabsStore, bindBrowserAdClose, disableBrowserAds, enableBrowserAds, shouldEnableAds } from "./browser-compat.js";
 import { $, $$, createElement, bindEvent, setStyle, setHTML } from "./browser-dom.js";
 

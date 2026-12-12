@@ -1,4 +1,5 @@
 import * as proxy from "../js/offline-proxy.js?v=popout-shuffle-1";
+import { buildBrowserView } from "./browser-view.js?v=yuki-browser-1";
 import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-13";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
 import { toggleEruda } from "../js/eruda.js?v=dexx-eruda-2";
@@ -24,6 +25,7 @@ let editingPinId = null;
 let closedTabs = [];
 let saveTimer = null;
 let windowControls = null;
+let yukiBrowserView = null;
 
 function status(message, state = "loading") {
   $("status-text").textContent = message;
@@ -111,6 +113,7 @@ function faviconForTab(tab) {
   return "";
 }
 function renderTabs() {
+  if (yukiBrowserView?.tabsApi) { yukiBrowserView.tabsApi.refresh(); return; }
   const host = $("tabs");
   host.replaceChildren();
   for (const tab of tabs) {
@@ -268,7 +271,8 @@ function switchTab(id) {
   activeId = id;
   const active = tabs.find((tab) => tab.id === id) || null;
   for (const tab of tabs) tab.frame.frame.hidden = tab.id !== id || !tab.url || tab.url === "dexx://newtab";
-  $("welcome").hidden = !(active && (!active.url || active.url === "dexx://newtab"));
+  const welcome = $("welcome");
+  if (welcome) welcome.hidden = !(active && (!active.url || active.url === "dexx://newtab"));
   renderTabs(); updateControls(); persistState();
 }
 async function newTab(url = "dexx://newtab", options = {}) {
@@ -289,7 +293,7 @@ async function newTab(url = "dexx://newtab", options = {}) {
     proxyTopLevel: true
   };
   if (framePolicy.sandboxEnabled) frameOptions.sandbox = String(framePolicy.sandbox || "allow-scripts allow-same-origin allow-forms allow-popups");
-  const frame = await proxy.createFrame($("viewport"), "", frameOptions);
+  const frame = await proxy.createFrame(yukiBrowserView?.viewportContainer || $("viewport"), "", frameOptions);
   frame.frame.classList.add("browser-frame");
   frame.frame.hidden = true;
   const tab = {
@@ -542,6 +546,155 @@ function openCloakedPopout(targetOverride="", pin=null) {
     }
   })();
 }
+function createDexxYukiStore(viewportContainer, hooks = {}) {
+  let changeListener = null;
+  let closed = closedTabs;
+  const notify = () => { try { changeListener?.(); } catch (error) { console.warn("[Dexx/Yuki UI] refresh failed", error); } };
+  const byId = id => tabs.find(tab => tab.id === id) || null;
+  const active = () => activeTab();
+  const setZoom = delta => {
+    const tab = active();
+    if (!tab?.frame?.frame) return;
+    const current = Number(tab._yukiZoom || 100);
+    tab._yukiZoom = Math.max(30, Math.min(200, current + delta));
+    tab.frame.frame.style.zoom = String(tab._yukiZoom / 100);
+    notify();
+  };
+  const store = {
+    addTab(url = "dexx://newtab") {
+      const current = active();
+      const requested = String(url || "dexx://newtab");
+      if (current && current.url === requested) return current;
+      const promise = newTab(requested);
+      promise.then(notify).catch(error => console.error("[Dexx/Yuki UI] new tab failed", error));
+      return promise;
+    },
+    switchTab(id) { const tab=byId(id); if(tab)switchTab(id); notify(); return tab; },
+    closeTab(id) { closeTab(id); notify(); return true; },
+    getActive: active,
+    getAll: () => tabs,
+    navigateTab(id,url) { const tab=byId(id); return tab ? navigate(tab,url) : null; },
+    previewNavigate(id,url) { const tab=byId(id); if(tab){tab._previewUrl=url;notify();} return tab; },
+    setStatusFor(url) { status("Loading "+String(url||""),"loading"); return true; },
+    clearStatus() { status("Dexx Proxy ready","ready"); },
+    recordBlocked(url) { console.debug("[Dexx] blocked request",url); },
+    setChangeListener(fn) { changeListener=typeof fn==="function"?fn:null; },
+    renderBookmarkBar() {
+      const bar=hooks.root?.querySelector(".bookmark-bar"); if(!bar)return;
+      bar.replaceChildren(); const items=bookmarks.slice(0,40);
+      bar.classList.toggle("hidden",items.length===0);
+      for(const item of items){const button=document.createElement("button");button.className="bookmark-item";button.type="button";button.title=item.url; if(item.favicon){const img=document.createElement("img");img.src=item.favicon;img.alt="";img.width=16;img.height=16;button.append(img);}const label=document.createElement("span");label.textContent=item.title||item.url;button.append(label);button.addEventListener("click",()=>navigate(active(),item.url));bar.append(button);}
+    },
+    updateStarButton() { const star=hooks.root?.querySelector(".star-btn");if(star){const tab=active();const saved=!!tab&&bookmarks.some(b=>b.url===(tab.realUrl||tab.url));star.classList.toggle("active",saved);star.setAttribute("aria-pressed",String(saved));} },
+    updateMenuBadges() {},
+    toggleMute(id) { const tab=byId(id);if(!tab)return false;tab.isMuted=!tab.isMuted;try{tab.frame.frame.contentDocument?.querySelectorAll("audio,video").forEach(m=>m.muted=tab.isMuted)}catch(_){}notify();return tab.isMuted; },
+    refreshAudioStates() { return false; },
+    togglePin(id) { const tab=byId(id);if(!tab)return false;tab.isPinned=!tab.isPinned;notify();return tab.isPinned; },
+    duplicateTab(id) { const tab=byId(id);return tab?store.addTab(tab.realUrl||tab.url):null; },
+    moveTab(sourceId,targetId) { const from=tabs.findIndex(t=>t.id===sourceId),to=tabs.findIndex(t=>t.id===targetId);if(from<0||to<0||from===to)return false;const [tab]=tabs.splice(from,1);tabs.splice(to,0,tab);persistState();notify();return true; },
+    getClosedTabs() { return closedTabs.map(t=>({url:t.url,title:t.title})); },
+    reopenClosedTab() { reopenClosedTab();notify();return true; },
+    reopenClosedTabAt(index) { const item=closedTabs[index];if(!item)return null;closedTabs.splice(index,1);newTab(item.url,{...item,restore:true}).then(notify);return item; },
+    clearClosedTabs() { closedTabs=[];persistState();notify(); },
+    closeOtherTabs(id) { for(const tab of [...tabs])if(tab.id!==id)closeTab(tab.id);notify(); },
+    closeLeftTabs(id) { const i=tabs.findIndex(t=>t.id===id);for(const tab of tabs.slice(0,i))closeTab(tab.id);notify(); },
+    closeRightTabs(id) { const i=tabs.findIndex(t=>t.id===id);for(const tab of [...tabs.slice(i+1)])closeTab(tab.id);notify(); },
+    toggleSidebar() { const side=hooks.root?.querySelector(".tab-sidebar");side?.classList.toggle("collapsed");return !!side?.classList.contains("collapsed"); },
+    setSidebarCollapsed(on) { const side=hooks.root?.querySelector(".tab-sidebar");side?.classList.toggle("collapsed",!!on);return !!on; },
+    requestSidebarMode(on) { hooks.onSidebarMode?.(!!on); },
+    saveWispUrl(url) { return proxy.setWisp(String(url||"")); },
+    clearBrowsingData() { bookmarks=[];closedTabs=[];try{localStorage.removeItem(STORAGE_KEY+":visits")}catch(_){}renderBookmarks();persistState();notify();return true; },
+    updateOmnibox() {}, hideOmnibox() {}, selectOmniboxNext() {}, selectOmniboxPrev() {},
+    activateOmniboxSelection() { return null; }, jumpNavStack() {},
+    findNext() { try{active()?.frame.frame.contentWindow.find($("find-input")?.value||"",false,false,true,false,true,false)}catch(_){} },
+    findPrev() { try{active()?.frame.frame.contentWindow.find($("find-input")?.value||"",false,true,true,false,true,false)}catch(_){} },
+    findClose() { const bar=hooks.root?.querySelector(".find-bar");if(bar)bar.style.display="none"; },
+    zoomIn() {setZoom(10);}, zoomOut(){setZoom(-10);}, zoomReset(){const tab=active();if(tab?.frame?.frame){tab._yukiZoom=100;tab.frame.frame.style.zoom="1";notify();}},
+    toggleSplit() { const layer=hooks.root?.querySelector(".browser-viewport-layer");layer?.classList.toggle("dexx-split-view");return !!layer?.classList.contains("dexx-split-view"); },
+    isSplitActive() { return !!hooks.root?.querySelector(".browser-viewport-layer.dexx-split-view"); },
+    navigateSplit(url) { return store.addTab(url); },
+    handleMenuAction(name) {
+      const action=String(name||"");
+      if(action==="reload")return reload();
+      if(action==="back")return goHistory(-1);
+      if(action==="forward")return goHistory(1);
+      if(action==="home")return showHome();
+      if(action==="new-tab")return store.addTab();
+      if(action==="close-tab")return active()&&closeTab(activeId);
+      if(action==="toggle-bookmark")return toggleBookmark();
+      if(action==="reopen-closed")return reopenClosedTab();
+      if(action==="duplicate")return store.duplicateTab(activeId);
+      if(action==="toggle-pin")return store.togglePin(activeId);
+      if(action==="toggle-mute")return store.toggleMute(activeId);
+      if(action==="find"){const bar=hooks.root?.querySelector(".find-bar");if(bar){bar.style.display="flex";bar.querySelector("input")?.focus();}return true;}
+      if(action==="zoom-in")return store.zoomIn();
+      if(action==="zoom-out")return store.zoomOut();
+      if(action==="zoom-reset")return store.zoomReset();
+      if(action==="split")return store.toggleSplit();
+      if(action==="darkmode"){hooks.root?.querySelector(".browser-native-root")?.classList.toggle("browser-darkmode");return true;}
+      if(action==="fullscreen"){hooks.root?.requestFullscreen?.();return true;}
+      if(action==="clear-data")return store.clearBrowsingData();
+      return null;
+    },
+    openYukiPage() { return false; }, closeYukiPage() { return false; },
+    destroy() {},
+  };
+  return store;
+}
+function handleYukiBrowserAction(action) {
+  const root=$("yuki-browser-root");
+  const tab=activeTab();
+  switch(String(action||"")){
+    case "back": return goHistory(-1);
+    case "forward": return goHistory(1);
+    case "reload": return reload();
+    case "new-tab": return newTab().catch(console.error);
+    case "close": if(tab) return closeTab(tab.id); break;
+    case "toggle-bookmark": return toggleBookmark();
+    case "wisp-settings": case "connection-info": return openSettings();
+    case "toggle-sidebar": return yukiBrowserView?.tabsApi.toggleSidebar();
+    case "collapse-sidebar": return yukiBrowserView?.tabsApi.collapseSidebar();
+    case "find": {const bar=root?.querySelector(".find-bar");if(bar){bar.style.display="flex";bar.querySelector("input")?.focus();}return;}
+    case "find-next": return yukiBrowserView?.tabsApi.handleMenuAction("find-next") || storeFind(true);
+    case "find-prev": return storeFind(false);
+    case "find-close": {const bar=root?.querySelector(".find-bar");if(bar)bar.style.display="none";return;}
+    case "toggle-bookmarkbar": {const bar=root?.querySelector(".bookmark-bar");bar?.classList.toggle("hidden");return;}
+    case "split": return yukiBrowserView?.tabsApi.handleMenuAction("split");
+    case "zoom-reset": return yukiBrowserView?.tabsApi.handleMenuAction("zoom-reset");
+    case "history": return openSettings();
+    case "downloads": return openSettings();
+    case "palette": return openSettings();
+    case "save-page": status("Page saving is not available for this proxy frame.","failed");return;
+    case "skip-loading": {const overlay=root?.querySelector(".message-container");if(overlay)overlay.style.display="none";return;}
+    case "pdf-close": {const pdf=root?.querySelector(".pdf-viewer-overlay");if(pdf)pdf.style.display="none";return;}
+    case "open-blocking-log": return openSettings();
+    case "adblock-toggle": status("Request filtering is managed by Dexx settings.","ready");return;
+    case "main-menu": return;
+    case "maximize": case "minimize": return;
+    default: console.debug("[Dexx/Yuki UI] action",action);
+  }
+}
+function storeFind(forward) { try {const q=$("yuki-browser-root")?.querySelector(".find-input")?.value||"";activeTab()?.frame.frame.contentWindow.find(q,false,!forward,true,false,true,false);}catch(_){} }
+function mountYukiBrowser() {
+  const host=$("yuki-browser-root");if(!host||yukiBrowserView)return;
+  const initial=activeTab()?.url||"dexx://newtab";
+  yukiBrowserView=buildBrowserView(host,{
+    initialUrl:initial,appId:"n3xnDexxBrowser",instanceNum:1,
+    onNavigate:value=>navigate(activeTab(),value),
+    onAction:handleYukiBrowserAction,
+    createTabsStore:createDexxYukiStore
+  });
+  const backend=yukiBrowserView.els?.backendBtn?.closest?.(".backend-control, .backend-selector")||yukiBrowserView.els?.backendBtn;
+  if(backend)backend.hidden=true;
+  if(yukiBrowserView.els?.backendMenu)yukiBrowserView.els.backendMenu.hidden=true;
+  const welcome=$("welcome");
+  if(welcome)yukiBrowserView.viewportContainer.append(welcome);
+  for(const tab of tabs)if(tab.frame?.frame)yukiBrowserView.viewportContainer.append(tab.frame.frame);
+  yukiBrowserView.tabsApi.refresh();
+  const active=activeTab();if(welcome)welcome.hidden=!(active&&(!active.url||active.url==="dexx://newtab"));
+  status("Dexx Proxy ready · Yuki Browser UI","ready");
+}
+
 function showHome() {
   const tab = activeTab();
   if (!tab) return;
@@ -785,6 +938,7 @@ async function boot() {
     status("Dexx Proxy ready", "ready");
     if (popoutTarget) await newTab(popoutTarget);
     else await restoreSession();
+    mountYukiBrowser();
     window.n3xnProxyBrowser = {
       tabs, navigate: (url) => navigate(activeTab(), url), newTab,
       openUrlInNewTab: (url) => newTab(url),

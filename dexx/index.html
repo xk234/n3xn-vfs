@@ -263,7 +263,7 @@
     // Dexx's own browser shell is a normal same-origin application.
     // Scramjet is initialized by api.js and used only by tab frames created in app.js.
     import "/dexx/api.js";
-    import("/dexx/app.js?v=dexx-browser-36").catch(error => {
+    import("/dexx/app.js?v=dexx-browser-38").catch(error => {
       console.error("[Dexx Proxy] Browser UI startup failed:", error);
       const status = document.getElementById("status-text");
       if (status) status.textContent = "Browser UI failed: " + (error.message || error);

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dexx Pop-out</title>
+<title>Dexx Cloaked</title>
 <link id="n3xn-proxy-icon" rel="icon" href="/icons/icon-192.png">
-<link rel="stylesheet" href="/dexx/popout.css?v=dexx-popout-6">
+<link rel="stylesheet" href="/dexx/popout.css?v=dexx-popout-9">
 </head>
 <body>
 <button id="site-settings-toggle" type="button" aria-label="Open Site Settings" title="Global / This Window settings" aria-haspopup="true" aria-expanded="false" aria-controls="site-settings-menu" hidden>D</button>
@@ -15,42 +15,236 @@
 <iframe id="n3xn-cloak-layer" title="Dexx cloaked content layer" src="about:blank" referrerpolicy="no-referrer" loading="eager" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen; microphone; camera; display-capture" allowfullscreen></iframe>
 <script>
 (async function () {
-  const encoded = new URLSearchParams(location.search).get("url") || "";
+  const params = new URLSearchParams(location.search);
+  const injectedConfig = window.__N3XN_CLOAK_CONFIG && typeof window.__N3XN_CLOAK_CONFIG === "object" ? window.__N3XN_CLOAK_CONFIG : {};
+  const encoded = params.get("url") || String(injectedConfig.url || "");
+  const pinId = params.get("pinId") || String(injectedConfig.pinId || "");
   const layer = document.getElementById("n3xn-cloak-layer");
+  let cloakedBlobUrl = "";
+  // Cloak guards are installed at every same-origin frame level we can reach.
+  // Browsers may suppress beforeunload prompts and cross-origin frames remain isolated.
+  const guarded = new WeakSet();
+  const watchedFrames = new WeakSet();
+  function guardWindow(win, depth=0) {
+    if (!win || depth > 32) return;
+    try {
+      const doc=win.document;
+      if(!doc || !doc.documentElement || guarded.has(doc))return;
+      guarded.add(doc);
+      win.addEventListener("beforeunload",event=>{event.preventDefault();event.returnValue="";return "";});
+      try {
+        const sentinel={__n3xnCloakHistoryGuard:true,at:Date.now()};
+        win.history.pushState(sentinel,"",win.location.href);
+        win.addEventListener("popstate",()=>{try{win.history.pushState(sentinel,"",win.location.href);}catch(_){}},true);
+      } catch (_) {}
+      win.addEventListener("keydown",event=>{
+        const key=String(event.key||"").toLowerCase();
+        if(event.key==="F5"||(event.altKey&&event.key==="F4")||((event.ctrlKey||event.metaKey)&&["r","w"].includes(key))){event.preventDefault();event.stopImmediatePropagation();}
+      },true);
+      const guardForms=()=>{
+        for(const form of Array.from(doc.forms||[])){
+          if(form.dataset.n3xnCloakFormGuard==="1")continue;
+          form.dataset.n3xnCloakFormGuard="1";
+          form.addEventListener("submit",event=>{
+            if(String(form.method||"get").toLowerCase()!=="post")return;
+            const key="n3xn-cloak-post:"+String(form.action||doc.location.href);
+            try {
+              const previous=Number(win.sessionStorage.getItem(key)||0);
+              if(previous && Date.now()-previous<30000){
+                event.preventDefault();event.stopImmediatePropagation();
+                let resubmit=false;
+                try{resubmit=win.confirm("This form was recently submitted. Do you want to submit it again?");}catch(_){}
+                if(resubmit){
+                  win.sessionStorage.removeItem(key);
+                  win.setTimeout(()=>{try{form.requestSubmit();}catch(_){try{form.submit();}catch(__){}}},0);
+                }
+                console.warn("[Dexx Cloak] Repeated POST submission requires confirmation.");
+                return;
+              }
+              win.sessionStorage.setItem(key,String(Date.now()));
+            } catch (_) {}
+          },true);
+        }
+      };
+      const guardFrames=()=>{
+        guardForms();
+        for(const frame of Array.from(doc.querySelectorAll("iframe,frame"))){
+          try{
+            if(!watchedFrames.has(frame)){
+              watchedFrames.add(frame);
+              frame.addEventListener("load",()=>{try{guardWindow(frame.contentWindow,depth+1);}catch(_){}},{passive:true});
+            }
+            guardWindow(frame.contentWindow,depth+1);
+          }catch(_){}
+        }
+      };
+      guardFrames();
+      const observer=new win.MutationObserver(guardFrames);
+      observer.observe(doc.documentElement,{childList:true,subtree:true});
+    } catch (_) {}
+  }
+  guardWindow(window);
+  window.addEventListener("pagehide",()=>{try{if(cloakedBlobUrl)URL.revokeObjectURL(cloakedBlobUrl);}catch(_){}},{once:true});
+  window.addEventListener("message",event=>{
+    const data=event.data||{};
+    const type=data.type;
+    if(type!=="n3xn-aboutblank-cloak"&&type!=="n3xn-proxy-page-chrome")return;
+    // In the restored architecture this document IS the top-level about:blank
+    // popup. Apply the identity here instead of relaying it back to ourselves.
+    if(typeof data.title==="string"&&data.title.trim())document.title=data.title.slice(0,180);
+    const icon=document.getElementById("n3xn-proxy-icon");
+    if(icon&&typeof data.iconUrl==="string"&&(/^https?:/i.test(data.iconUrl)||data.iconUrl.startsWith("data:image/")))icon.href=data.iconUrl;
+    try{if(window.parent!==window)window.parent.postMessage(data,"*");}catch(_){}
+  });
+  let pin = null;
+  try { pin = (JSON.parse(localStorage.getItem("n3xn_dexx_quick_pins_v1") || "[]") || []).find(item => item && item.id === pinId) || null; } catch (_) {}
+  const pinTitle = String(pin?.title || "").trim();
+  const pinFavicon = String(pin?.favicon || "").trim();
+  function setShellIdentity(title, favicon) {
+    if (title) document.title = String(title).slice(0,180);
+    if (favicon && (/^https?:/i.test(favicon) || favicon.startsWith("data:image/"))) document.getElementById("n3xn-proxy-icon").href = favicon;
+    if (params.get("aboutblank") === "1") try { window.parent.postMessage({type:"n3xn-aboutblank-cloak",title:document.title,iconUrl:document.getElementById("n3xn-proxy-icon").href},"*"); } catch (_) {}
+  }
   const decodeShuffle = async (raw) => { const { decodePopoutTarget } = await import("/js/offline-proxy.js?v=popout-shuffle-1"); return decodePopoutTarget(raw); };
   try {
     const target = new URL(await decodeShuffle(encoded));
-    if (!["http:", "https:", "vfs:", "n3xn:", "file:"].includes(target.protocol)) throw new Error("Unsupported URL scheme");
-    const proxiedUrl = "/dexx/" + encodeURIComponent(target.href);
+    if (!["http:", "https:", "vfs:", "n3xn:", "file:", "data:"].includes(target.protocol)) throw new Error("Unsupported URL scheme");
     document.documentElement.dataset.n3xnTargetUrl = target.href;
-    document.title = "Dexx · " + target.hostname;
-    const sandbox = "allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts";
-    const allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen; microphone; camera; display-capture";
-    const safeUrl = proxiedUrl.replace(/&/g,"&amp;").replace(/"/g,"&quot;");
-    const inner = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-proxy-page{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}</style></head><body><iframe id="n3xn-proxy-page" title="Proxied page" src="' + safeUrl + '" sandbox="' + sandbox + '" allow="' + allow + '" allowfullscreen referrerpolicy="no-referrer" loading="eager"></iframe></body></html>';
-    const escapedInner = inner.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-    const wrapper = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-nested-shell{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head><body><iframe id="n3xn-nested-shell" title="Dexx nested cloak frame" sandbox="' + sandbox + '" allow="' + allow + '" allowfullscreen referrerpolicy="no-referrer" srcdoc="' + escapedInner + '"></iframe></body></html>';
-    layer.setAttribute("sandbox", sandbox);
-    layer.addEventListener("load", () => {
-      const attachControls = () => {
-        const controls = document.createElement("script");
-        controls.src = "/js/proxy-page-shell-controller.js?v=dexx-popout-controls-11";
-        document.body.append(controls);
+    document.documentElement.dataset.n3xnPinId = pinId;
+    if (target.protocol === "data:") {
+      layer.removeAttribute("sandbox");
+      const comma=target.href.indexOf(",");
+      const metadata=comma>=0?target.href.slice(5,comma):"";
+      const htmlData=comma>=0&&/^text\/html/i.test(metadata)?target.href.slice(comma+1):null;
+      if(htmlData!==null){
+        let html=htmlData;
+        try{html=/;base64/i.test(metadata)?new TextDecoder().decode(Uint8Array.from(atob(html.replace(/-/g,"+").replace(/_/g,"/")),ch=>ch.charCodeAt(0))):decodeURIComponent(html);}catch(_){}
+        // Data documents are isolated in an opaque-origin sandbox. Embed the
+        // pin script as a separate base64 payload so it cannot break HTML parsing.
+        layer.setAttribute("sandbox","allow-scripts");
+        if(pin?.userScriptEnabled&&pin.userScript){
+          const scriptPayload=btoa(unescape(encodeURIComponent(String(pin.userScript))));
+          const injected='<script>(function(){try{const s=decodeURIComponent(escape(atob("'+scriptPayload+'")));(0,eval)(s);}catch(e){console.warn("[Dexx pin UserScript]",e);}})();<\/script>';
+          html=/<\/body>/i.test(html)?html.replace(/<\/body>/i,injected+"</body>"):html+injected;
+        }
+        layer.srcdoc=html;
+      }else{layer.setAttribute("sandbox","");layer.src=target.href;}
+      setShellIdentity(pinTitle || "Dexx · Data URL", pinFavicon);
+      return;
+    }
+    const proxiedUrl="/dexx/"+encodeURIComponent(target.href)+"?n3xnCloaked=1";
+    setShellIdentity(pinTitle||"Dexx · "+target.hostname,pinFavicon);
+    const sandbox="allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols";
+    const allow="accelerometer *; autoplay *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; gamepad *; geolocation *; gyroscope *; magnetometer *; microphone *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; serial *; usb *; web-share *; xr-spatial-tracking *";
+    const policy=f=>{f.setAttribute("sandbox",sandbox);f.setAttribute("allow",allow);f.setAttribute("allowfullscreen","");f.setAttribute("referrerpolicy","no-referrer");f.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;background:#000";return f;};
+    const routeMarkup="<!doctype html><html><body style='margin:0;background:#000'><iframe id='n3xn-target-route' data-n3xn-proxy-top-level='1' title='Dexx routed page' src='"+proxiedUrl.replace(/&/g,"&amp;").replace(/'/g,"&#39;")+"' sandbox='"+sandbox+"' allow='"+allow+"' allowfullscreen referrerpolicy='no-referrer' style='position:fixed;inset:0;width:100%;height:100%;border:0'></iframe></body></html>";
+    const relay=doc=>{try{doc.defaultView.addEventListener("message",e=>{if(["n3xn-proxy-page-chrome","n3xn-aboutblank-cloak"].includes(e.data?.type))doc.defaultView.parent.postMessage(e.data,"*");});}catch(_){}};
+    const mount=doc=>{if(!doc?.body)return false;const f=policy(doc.createElement("iframe"));f.id="n3xn-target-route";f.dataset.n3xnProxyTopLevel="1";f.title="Dexx routed page";f.src=proxiedUrl;doc.body.replaceChildren(f);return true;};
+    let routed=false;
+    const fallback=(doc,why)=>{if(routed)return;console.info("[Dexx Cloaked] fallback:",why);if(mount(doc)){routed=true;return;}try{const f=policy(doc.createElement("iframe"));cloakedBlobUrl=URL.createObjectURL(new Blob([routeMarkup],{type:"text/html"}));doc.body.replaceChildren(f);f.src=cloakedBlobUrl;routed=true;}catch(e){console.warn("[Dexx Cloaked] fallback failed:",e);}};
+    const timing={blob:60,blank:130,xd:240,blobTimeout:1100,blankTimeout:1100,timeout:1800,srcdocFallback:1100};
+    let built=false;
+    const build=()=>{
+      if(built||routed)return;built=true;
+      const srcdoc=layer.contentDocument?.getElementById("n3xn-srcdoc-layer");
+      if(!srcdoc){fallback(layer.contentDocument,"srcdoc missing");return;}
+      const startBlob=()=>{
+        if(routed)return;
+        let sd;try{sd=srcdoc.contentDocument;if(!sd?.body)throw 0;}catch(_){fallback(layer.contentDocument,"srcdoc inaccessible");return;}
+        relay(sd);
+        const blob=policy(sd.createElement("iframe"));blob.id="n3xn-blob-layer";
+        let blobLoaded=false;
+        blob.addEventListener("load",()=>{
+          blobLoaded=true;
+          if(routed)return;
+          let bd;try{bd=blob.contentDocument;if(!bd?.body)throw 0;}catch(_){fallback(sd,"blob inaccessible");return;}
+          relay(bd);
+          const blank=policy(bd.createElement("iframe"));blank.id="n3xn-aboutblank-layer";
+          let blankLoaded=false;
+          blank.addEventListener("load",()=>{
+            blankLoaded=true;
+            if(routed)return;
+            let ad;try{ad=blank.contentDocument;if(!ad?.body)throw 0;}catch(_){fallback(bd,"about:blank inaccessible");return;}
+            relay(ad);
+            const xd=policy(ad.createElement("iframe"));xd.id="n3xn-xd-layer";
+            const useBlank=()=>{if(xd.dataset.fallback||routed)return;xd.dataset.fallback="1";xd.addEventListener("load",()=>{try{const d=xd.contentDocument;d.open();d.write(routeMarkup);d.close();relay(d);routed=true;}catch(_){fallback(ad,"about:blank write failed");}},{once:true});xd.src="about:blank";};
+            xd.addEventListener("load",()=>{if(routed||xd.dataset.fallback)return;try{const d=xd.contentDocument;if(!d||d.location.protocol!=="xd:")throw 0;d.open();d.write("<!doctype html><html><body style='margin:0;background:#000'></body></html>");d.close();relay(d);if(!mount(d))throw 0;routed=true;}catch(_){useBlank();}},{once:true});
+            xd.addEventListener("error",useBlank,{once:true});ad.body.replaceChildren(xd);
+            setTimeout(()=>{if(!routed)useBlank();},timing.timeout);
+            setTimeout(()=>{if(!routed)xd.src="xd://";},timing.xd);
+          },{once:true});
+          bd.body.replaceChildren(blank);setTimeout(()=>{if(blank.isConnected)blank.src="about:blank";},timing.blank);
+          setTimeout(()=>{if(!blankLoaded&&!routed)fallback(bd,"about:blank load timeout");},timing.blankTimeout);
+        },{once:true});
+        sd.body.replaceChildren(blob);
+        // Keep the generated URL in the same variable used by pagehide cleanup.
+        // Previously blobUrl was assigned while cloakedBlobUrl stayed empty, so
+        // this iframe never navigated to the generated Blob document.
+        cloakedBlobUrl=URL.createObjectURL(new Blob(["<!doctype html><html><body style='margin:0;background:#000'></body></html>"],{type:"text/html"}));
+        setTimeout(()=>{if(blob.isConnected)blob.src=cloakedBlobUrl;},timing.blob);
+        setTimeout(()=>{if(!blobLoaded&&!routed)fallback(sd,"blob load timeout");},timing.blobTimeout);
       };
-      const nested = layer.contentDocument?.getElementById("n3xn-nested-shell");
-      if (nested?.contentDocument?.readyState === "complete") attachControls();
-      else nested?.addEventListener("load", attachControls, { once: true });
-    }, { once: true });
-    layer.srcdoc = wrapper;
+      srcdoc.addEventListener("load",startBlob,{once:true});
+      if(srcdoc.contentDocument?.readyState==="complete")setTimeout(startBlob,0);
+    };
+    layer.addEventListener("load",()=>{
+      const d=layer.contentDocument;if(!d?.body)return;
+      relay(d);
+      const f=policy(d.createElement("iframe"));f.id="n3xn-srcdoc-layer";f.title="Dexx xd protocol layer";
+      let rootFallback=false,rootReady=false;
+      const fallbackToSrcdoc=reason=>{
+        if(rootFallback||rootReady||built||routed)return;
+        rootFallback=true;
+        console.info("[Dexx Cloaked] xd:// rejected; using srcdoc fallback:",reason);
+        f.addEventListener("load",()=>{if(!built&&!routed)build();},{once:true});
+        f.srcdoc="<!doctype html><html><body style='margin:0;background:#000'></body></html>";
+      };
+      f.addEventListener("load",()=>{
+        if(rootFallback||rootReady||built||routed)return;
+        try{
+          const child=f.contentDocument;
+          if(!child||child.location.protocol!=="xd:"||!child.documentElement)throw new Error("xd:// did not create an accessible xd: document");
+          rootReady=true;
+          console.info("[Dexx Cloaked] xd:// root frame accepted.");
+          build();
+        }catch(error){fallbackToSrcdoc(error?.message||error);}
+      },{once:true});
+      f.addEventListener("error",()=>fallbackToSrcdoc("iframe navigation error"),{once:true});
+      d.body.replaceChildren(f);
+      setTimeout(()=>{if(f.isConnected&&!rootReady&&!rootFallback&&!built)f.src="xd://";},timing.xd);
+      setTimeout(()=>{if(!rootReady&&!rootFallback&&!built)fallbackToSrcdoc("xd:// navigation timeout");},timing.srcdocFallback||1100);
+      setTimeout(()=>{if(!built&&!routed)fallback(d,"xd:// and srcdoc startup timeout");},(timing.srcdocFallback||1100)+950);
+    },{once:true});
+    const attachController = () => {
+      if(document.querySelector('script[data-n3xn-popout-controller="1"]'))return;
+      const controls=document.createElement("script");
+      controls.dataset.n3xnPopoutController="1";
+      controls.src="/js/proxy-page-shell-controller.js?v=dexx-popout-controls-22";
+      document.body.append(controls);
+    };
+    const waitForDeepPage = () => {
+      let found=false;
+      const walk=(doc,depth=0)=>{
+        if(!doc||depth>32||found)return;
+        try{
+          if(doc.getElementById("n3xn-proxy-page")){found=true;return;}
+          for(const frame of doc.querySelectorAll("iframe,frame"))walk(frame.contentDocument,depth+1);
+        }catch(_){}
+      };
+      walk(document);
+      if(found)attachController();else setTimeout(waitForDeepPage,120);
+    };
+    layer.src="about:blank";
+    waitForDeepPage();
   } catch (error) {
-    document.title = "Dexx Pop-out · Invalid URL";
+    document.title = "Dexx Cloaked · Invalid URL";
     document.documentElement.dataset.n3xnTargetUrl = "";
     layer.remove();
     const message = document.createElement("p");
-    message.textContent = "This pop-out needs a valid encoded page URL. Return to Dexx and try opening the page again.";
+    message.textContent = "This Cloaked window needs a valid encoded URL. Return to Dexx and try again.";
     Object.assign(message.style, { position:"fixed", inset:"50% 20px auto", transform:"translateY(-50%)", color:"#fff", textAlign:"center", font:"14px system-ui" });
     document.body.append(message);
-    console.warn("[Dexx pop-out] Invalid destination:", error);
+    console.warn("[Dexx Cloaked] Invalid destination:", error);
   }
 })();
 </script>

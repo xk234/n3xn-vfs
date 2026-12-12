@@ -512,27 +512,35 @@ function openCloakedPopout(targetOverride="", pin=null) {
   let prefs={};try{prefs=JSON.parse(localStorage.getItem("dexx.popoutPrefs")||"{}")||{};}catch(_){}
   const width=Math.max(480,Math.min(2400,Number(prefs.width)||1100)),height=Math.max(360,Math.min(1600,Number(prefs.height)||800));
   const features="popup=yes,width="+width+",height="+height+",resizable="+(prefs.resizable===false?"no":"yes");
-  const shellUrl=new URL("/dexx/popout.html",location.origin);
-  shellUrl.searchParams.set("url",proxy.encodePopoutTarget(target));
-  shellUrl.searchParams.set("aboutblank","1");
-  shellUrl.searchParams.set("v","dexx-popout-17");
-  if(pin?.id)shellUrl.searchParams.set("pinId",pin.id);
-
-  // Keep the browser-visible top-level document genuinely about:blank.
-  // The HTTPS shell lives in a child frame, as in the known-working launcher.
+  // Open synchronously in the click gesture so popup blockers do not reject it.
+  // The VFS cloak document is written into this about:blank host directly.
   const popup=window.open("about:blank#DexX_Cloaked","_blank",features);
   if(!popup){status("Cloaked window blocked. Allow pop-ups for this site and retry.","failed");return;}
-  const src=shellUrl.href.replace(/&/g,"&amp;").replace(/"/g,"&quot;");
-  const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading Cloaked window…</title><link id="n3xn-aboutblank-icon" rel="icon" href="/icons/icon-192.png"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-aboutblank-frame{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}</style></head><body><iframe id="n3xn-aboutblank-frame" title="Cloaked Dexx shell" src="'+src+'"></iframe><script>(function(){const frame=document.getElementById("n3xn-aboutblank-frame"),icon=document.getElementById("n3xn-aboutblank-icon");window.addEventListener("message",event=>{const data=event.data;if(event.origin!==location.origin||event.source!==frame.contentWindow)return;if(data?.type!=="n3xn-aboutblank-cloak"&&data?.type!=="n3xn-proxy-page-chrome")return;if(data.title)document.title=String(data.title).slice(0,180);if(data.iconUrl&&/^(https?:|data:image\\/)/i.test(data.iconUrl))icon.href=data.iconUrl;});})();<\/script></body></html>';
-  try{
-    const doc=popup.document;
-    doc.open();doc.write(html);doc.close();
-    status("Opened in an about:blank Cloaked window.","ready");
-  }catch(error){
-    console.error("[Dexx Cloaked] Could not initialize about:blank host:",error);
-    try{popup.close();}catch(_){}
-    status("Could not initialize the Cloaked window: "+(error.message||error),"failed");
-  }
+  const encoded=proxy.encodePopoutTarget(target);
+  const config=JSON.stringify({url:encoded,aboutblank:true,pinId:pin?.id||""}).replace(/</g,"\\u003c");
+  const shellUrl=new URL("/dexx/popout.html?v=dexx-popout-18",location.origin).href;
+  status("Writing the Cloaked runtime into about:blank…","loading");
+  (async()=>{
+    try{
+      const response=await fetch(shellUrl,{credentials:"same-origin",cache:"no-cache"});
+      if(!response.ok)throw new Error("Cloak shell returned HTTP "+response.status);
+      let html=await response.text();
+      const meta=/<meta\\s+charset=["']?utf-8["']?\\s*>/i;
+      if(!meta.test(html))throw new Error("Cloak shell is missing its UTF-8 document header");
+      html=html.replace(meta,match=>match+'<base href="'+location.origin+'/"><script>window.__N3XN_CLOAK_CONFIG='+config+';</script>');
+      if(!/<script[\\s>]/i.test(html))throw new Error("Cloak shell runtime script was not found");
+      if(popup.closed)return;
+      const doc=popup.document;
+      doc.open();
+      doc.write(html);
+      doc.close();
+      status("Cloak runtime written directly into about:blank.","ready");
+    }catch(error){
+      console.error("[Dexx Cloaked] Could not write the direct about:blank cloak:",error);
+      try{if(!popup.closed)popup.close();}catch(_){}
+      status("Could not initialize the Cloaked window: "+(error.message||error),"failed");
+    }
+  })();
 }
 function showHome() {
   const tab = activeTab();

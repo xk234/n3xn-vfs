@@ -78,9 +78,13 @@ function getN3xnMonacoBases(_win) {
   // remains stable both before and after the full npm archive is uploaded.
   const localBase = new URL("monaco/min/", N3XN_VENDOR_BASE).href;
   return [
+    // Same-origin route is backed by the root service worker and is the
+    // preferred path for both online and offline sessions.
     localBase,
     "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/",
-    "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/min/"
+    // unpkg serves the same pinned npm package; unlike the old cdnjs URL,
+    // this is a real package-root fallback with the expected /min/vs tree.
+    "https://unpkg.com/monaco-editor@0.52.0/min/"
   ];
 }
 function loadN3xnMonaco(win, doc) {

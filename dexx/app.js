@@ -117,7 +117,18 @@ function switchTab(id) {
     applyYukiSplitView();
   } else {
     for (const item of tabs) {
-      if (item.frame?.frame) item.frame.frame.hidden = item.id !== activeId;
+      if (item.frame?.frame) {
+        const selected=item.id===activeId;
+        item.frame.frame.hidden=!selected;
+        item.frame.frame.style.display=selected?"block":"none";
+        if(selected){
+          item.frame.frame.style.position="absolute";
+          item.frame.frame.style.inset="0";
+          item.frame.frame.style.width="100%";
+          item.frame.frame.style.height="100%";
+          item.frame.frame.style.border="0";
+        }
+      }
     }
   }
   const welcome = $("welcome");
@@ -794,10 +805,38 @@ function mountYukiBrowser() {
   const backend=yukiBrowserView.els?.backendBtn?.closest?.(".backend-control, .backend-selector")||yukiBrowserView.els?.backendBtn;
   if(backend)backend.hidden=true;
   if(yukiBrowserView.els?.backendMenu)yukiBrowserView.els.backendMenu.hidden=true;
+  // Reuse Dexx's existing about:blank Cloaked shell from the native toolbar.
+  const actionGroup=yukiBrowserView.els?.actionGroup;
+  if(actionGroup&&!actionGroup.querySelector('[data-dexx-action="cloaked"]')){
+    const cloakButton=document.createElement("button");
+    cloakButton.type="button";
+    cloakButton.className="nav-action-btn dexx-cloaked-action";
+    cloakButton.dataset.dexxAction="cloaked";
+    cloakButton.title="Open current page in a Cloaked window";
+    cloakButton.setAttribute("aria-label","Open current page in a Cloaked window");
+    cloakButton.innerHTML='<i class="fa-solid fa-mask" aria-hidden="true"></i>';
+    cloakButton.addEventListener("click",()=>openCloakedPopout());
+    actionGroup.insertBefore(cloakButton,yukiBrowserView.els?.wispBtn||null);
+  }
   const welcome=$("welcome");
   // Keep proxied iframes beneath the New Tab surface; later DOM siblings otherwise
   // paint over the welcome page even when the selected tab is dexx://newtab.
-  for(const tab of tabs)if(tab.frame?.frame)yukiBrowserView.viewportContainer.append(tab.frame.frame);
+  yukiBrowserView.viewportContainer.style.position="relative";
+  yukiBrowserView.viewportContainer.style.flex="1 1 auto";
+  yukiBrowserView.viewportContainer.style.width="100%";
+  yukiBrowserView.viewportContainer.style.height="100%";
+  yukiBrowserView.viewportContainer.style.minHeight="0";
+  for(const tab of tabs)if(tab.frame?.frame){
+    yukiBrowserView.viewportContainer.append(tab.frame.frame);
+    const selected=tab.id===activeId;
+    tab.frame.frame.hidden=!selected;
+    tab.frame.frame.style.display=selected?"block":"none";
+    tab.frame.frame.style.position="absolute";
+    tab.frame.frame.style.inset="0";
+    tab.frame.frame.style.width="100%";
+    tab.frame.frame.style.height="100%";
+    tab.frame.frame.style.border="0";
+  }
   if(welcome){yukiBrowserView.viewportContainer.append(welcome);const showNewTab=!activeTab()?.url||activeTab()?.url==="dexx://newtab";welcome.hidden=!showNewTab;welcome.style.zIndex=showNewTab?"2":"";}
   status("Dexx Proxy ready · Yuki Browser UI","ready");
 }
@@ -1044,9 +1083,12 @@ async function boot() {
     const preferredWisp = readSavedWisp();
     await proxy.initialize(preferredWisp ? { wisp: preferredWisp } : {});
     status("Dexx Proxy ready", "ready");
+    // Mount the real browser viewport before creating any proxy frames.
+    // Creating Scramjet iframes in the legacy hidden viewport can leave pages
+    // loaded-but-unpainted after the Yuki browser shell takes ownership.
+    mountYukiBrowser();
     if (popoutTarget) await newTab(popoutTarget);
     else await restoreSession();
-    mountYukiBrowser();
     window.n3xnProxyBrowser = {
       tabs, navigate: (url) => navigate(activeTab(), url), newTab,
       openUrlInNewTab: (url) => newTab(url),

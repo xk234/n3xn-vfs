@@ -98,6 +98,10 @@ function addField(host, labelText, control) {
 }
 function renderFloatingButton(tab) {
   const button=$("dexx-floating-button"); if(!button)return;
+  // Use a visible native glyph instead of the old bare "D" placeholder.
+  button.textContent="⚙";
+  button.setAttribute("aria-label","Open window settings");
+  button.title="Window settings · drag to reposition";
   const dock=readSettings(tab).buttonDock || "bottom-right";
   button.hidden=dock==="hidden";
   button.className="dexx-floating-button dock-"+dock;

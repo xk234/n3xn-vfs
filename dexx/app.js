@@ -1,5 +1,5 @@
 import * as proxy from "../js/offline-proxy.js?v=popout-shuffle-1";
-import { buildBrowserView } from "./browser-view.js?v=yuki-browser-3";
+import { buildBrowserView } from "./browser-view.js?v=yuki-browser-4";
 import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-13";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
 import { toggleEruda } from "../js/eruda.js?v=dexx-eruda-2";
@@ -670,7 +670,7 @@ function handleYukiBrowserAction(action) {
     case "split": return yukiBrowserView?.tabsApi.handleMenuAction("split");
     case "zoom-in": return yukiBrowserView?.tabsApi.handleMenuAction("zoom-in");
     case "zoom-out": return yukiBrowserView?.tabsApi.handleMenuAction("zoom-out");
-    case "fullscreen": return $("yuki-browser-root")?.requestFullscreen?.();
+    case "fullscreen": case "maximize": {const el=$("yuki-browser-root");if(document.fullscreenElement)document.exitFullscreen?.();else el?.requestFullscreen?.();return;}
     case "darkmode": return yukiBrowserView?.tabsApi.handleMenuAction("darkmode");
     case "new-window": return openCloakedPopout();
     case "new-private-window": status("Dexx does not currently provide an isolated private profile. Use a separate browser profile for private browsing.","failed");return;
@@ -686,11 +686,10 @@ function handleYukiBrowserAction(action) {
     case "save-page": status("Page saving is not available for this proxy frame.","failed");return;
     case "skip-loading": {const overlay=root?.querySelector(".message-container");if(overlay)overlay.style.display="none";return;}
     case "pdf-close": {const pdf=root?.querySelector(".pdf-viewer-overlay");if(pdf)pdf.style.display="none";return;}
-    case "open-blocking-log": return openSettings();
-    case "adblock-toggle": status("Request filtering is managed by Dexx settings.","ready");return;
+    case "open-blocking-log": status("The proxy request log is available in Dexx diagnostics, not the Yuki UI menu.","ready");return;
     case "main-menu": return;
     case "maximize": {const el=$("yuki-browser-root");if(document.fullscreenElement)document.exitFullscreen?.();else el?.requestFullscreen?.();return;}
-    case "minimize": {const el=$("yuki-browser-root");if(el)el.style.visibility=el.style.visibility==="hidden"?"":"hidden";return;}
+    case "minimize": return;
     default: console.debug("[Dexx/Yuki UI] action",action);
   }
 }
@@ -725,6 +724,7 @@ function mountYukiBrowser() {
     onAction:handleYukiBrowserAction,
     createTabsStore:createDexxYukiStore
   });
+  if(yukiBrowserView.els?.minBtn)yukiBrowserView.els.minBtn.hidden=true;
   const backend=yukiBrowserView.els?.backendBtn?.closest?.(".backend-control, .backend-selector")||yukiBrowserView.els?.backendBtn;
   if(backend)backend.hidden=true;
   if(yukiBrowserView.els?.backendMenu)yukiBrowserView.els.backendMenu.hidden=true;

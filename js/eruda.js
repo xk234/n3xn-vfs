@@ -3,48 +3,35 @@
  * Loads the same pinned Eruda bundle and initializes it hidden, so the
  * floating entry button / toolbar action are the only ways to reveal it.
  */
-const ERUDA_URL = new URL("/eruda/eruda.js", window.location.href).href;
+const ERUDA_URL = new URL("/eruda/eruda.js", document.baseURI).href;
 let bundlePromise = null;
 let initPromise = null;
 
-function fetchBundle() {
+function loadClassicBundle() {
+  if (window.eruda) return Promise.resolve();
   if (!bundlePromise) {
-    bundlePromise = fetch(ERUDA_URL, {
-      mode: "cors",
-      credentials: "omit",
-      cache: "force-cache",
-    }).then((response) => {
-      if (!response.ok) throw new Error("Local /eruda/eruda.js returned HTTP " + response.status);
-      return response.text();
-    }).then((source) => {
-      if (!source || source.length < 10000) throw new Error("Eruda bundle was empty or incomplete");
-      return source;
-    }).catch((error) => {
+    bundlePromise = new Promise((resolve, reject) => {
+      let script = document.querySelector('script[data-n3xn-eruda-bundle="1"]');
+      if (!script) {
+        script = document.createElement("script");
+        script.async = true;
+        script.dataset.n3xnErudaBundle = "1";
+        script.src = ERUDA_URL;
+        (document.head || document.documentElement).appendChild(script);
+      }
+      const ready = () => {
+        if (window.eruda) resolve();
+        else reject(new Error("Eruda bundle loaded but did not expose window.eruda"));
+      };
+      if (window.eruda) { resolve(); return; }
+      script.addEventListener("load", ready, { once: true });
+      script.addEventListener("error", () => reject(new Error("Same-origin Eruda bundle could not load: " + script.src)), { once: true });
+    }).catch(error => {
       bundlePromise = null;
       throw error;
     });
   }
   return bundlePromise;
-}
-
-function loadClassicBundle() {
-  if (window.eruda) return Promise.resolve();
-  return fetchBundle().then((source) => new Promise((resolve, reject) => {
-    const blobUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = blobUrl;
-    const release = () => URL.revokeObjectURL(blobUrl);
-    script.onload = () => {
-      window.setTimeout(release, 1000);
-      resolve();
-    };
-    script.onerror = () => {
-      release();
-      reject(new Error("Eruda bundle could not execute in this document"));
-    };
-    (document.head || document.documentElement).appendChild(script);
-  }));
 }
 
 

@@ -34,6 +34,8 @@
         const found = findProxyPage();
         if (found) {
           window.__n3xnProxyControllerRetrying = false;
+  if (window.__N3XN_PROXY_SHELL_CONTROLLER_READY) return;
+  window.__N3XN_PROXY_SHELL_CONTROLLER_READY = true;
           const script = document.createElement("script");
           script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-20", location.origin).href;
           script.dataset.n3xnProxyControllerRetry = "1";
@@ -57,18 +59,6 @@
   let shellTab = null;
   const settingsButton = document.getElementById("dexx-floating-button");
   const hud = document.getElementById("dexx-window-hud");
-  // Explicit click fallback: the controls module also binds this button, but
-  // this keeps it actionable if its drag initializer is unavailable.
-  settingsButton?.addEventListener("click",event=>{
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const menu=document.getElementById("site-settings-menu");
-    if(!menu)return;
-    menu.hidden=!menu.hidden;
-    menu.classList.toggle("floating-open",!menu.hidden);
-    settingsButton.setAttribute("aria-expanded",String(!menu.hidden));
-    if(!menu.hidden)windowControls?.refresh?.();
-  },{capture:true});
   function readIdentityOverrides() {
     try { return JSON.parse(localStorage.getItem("n3xn_dexx_identity_overrides_v1") || "{}") || {}; }
     catch (_) { return {}; }
@@ -124,7 +114,7 @@
       windowControls?.refresh();
     }
   };
-  import("/dexx/window-controls.js?v=dexx-window-controls-12").then(({ initWindowControls }) => {
+  import("/dexx/window-controls.js?v=dexx-window-controls-14").then(({ initWindowControls }) => {
     shellTab = {
       url: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
       realUrl: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,

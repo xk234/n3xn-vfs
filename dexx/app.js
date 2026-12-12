@@ -1,5 +1,5 @@
 import * as proxy from "../js/offline-proxy.js?v=popout-shuffle-1";
-import { buildBrowserView } from "./browser-view.js?v=yuki-browser-1";
+import { buildBrowserView } from "./browser-view.js?v=yuki-browser-2";
 import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-13";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
 import { toggleEruda } from "../js/eruda.js?v=dexx-eruda-2";
@@ -649,6 +649,7 @@ function handleYukiBrowserAction(action) {
     case "reload": return reload();
     case "new-tab": return newTab().catch(console.error);
     case "close": if(tab) return closeTab(tab.id); break;
+    case "reopen-tab": return reopenClosedTab();
     case "toggle-bookmark": return toggleBookmark();
     case "wisp-settings": case "connection-info": return openSettings();
     case "toggle-sidebar": return yukiBrowserView?.tabsApi.toggleSidebar();

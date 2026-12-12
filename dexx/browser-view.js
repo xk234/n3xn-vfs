@@ -4,7 +4,7 @@
  */
 import "./browser-native.css?v=yuki-native-1";
 import { os, StorageKeys, KeybindManager, getWispUrl, createTabsStore, bindBrowserAdClose, disableBrowserAds, enableBrowserAds, shouldEnableAds } from "./browser-compat.js";
-import { $, $, createElement, bindEvent, setStyle, setHTML } from "./browser-dom.js";
+import { $, $$, createElement, bindEvent, setStyle, setHTML } from "./browser-dom.js";
 
 import { showTabMenu, showClosedTabsMenu } from "./browser-tab-menu.js";
 const FALLBACK_HOME = "yuki://home";

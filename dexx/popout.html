@@ -103,7 +103,7 @@
   function setShellIdentity(title, favicon) {
     if (title) document.title = String(title).slice(0,180);
     if (favicon && (/^https?:/i.test(favicon) || favicon.startsWith("data:image/"))) document.getElementById("n3xn-proxy-icon").href = favicon;
-    if (params.get("aboutblank") === "1") try { window.parent.postMessage({type:"n3xn-aboutblank-cloak",title:document.title,iconUrl:document.getElementById("n3xn-proxy-icon").href},"*"); } catch (_) {}
+    if (params.get("aboutblank") === "1" || injectedConfig.aboutblank === true) try { window.parent.postMessage({type:"n3xn-aboutblank-cloak",title:document.title,iconUrl:document.getElementById("n3xn-proxy-icon").href},"*"); } catch (_) {}
   }
   const decodeShuffle = async (raw) => { const { decodePopoutTarget } = await import("/js/offline-proxy.js?v=popout-shuffle-1"); return decodePopoutTarget(raw); };
   try {

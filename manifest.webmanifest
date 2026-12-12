@@ -29,9 +29,9 @@
     }
   ],
   "display_override": [
-    "fullscreen",
     "window-controls-overlay",
     "standalone",
+    "fullscreen",
     "minimal-ui"
   ],
   "launch_handler": {

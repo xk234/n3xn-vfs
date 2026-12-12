@@ -1,7 +1,7 @@
 import * as proxy from "../js/offline-proxy.js?v=popout-shuffle-1";
 import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-13";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
-import { toggleEruda } from "../js/eruda.js";
+import { toggleEruda } from "../js/eruda.js?v=dexx-eruda-2";
 import { initSettingsExtras } from "./settings-page.js?v=dexx-browser-12";
 import { CLOAK_PRESETS, enrichPreset } from "../js/cloak-presets.js";
 import { encodeDexxFile, decodeDexxFile, downloadDexxFile } from "./data-format.js?v=dexx-file-1";

@@ -26,6 +26,8 @@ let closedTabs = [];
 let saveTimer = null;
 let windowControls = null;
 let yukiBrowserView = null;
+let yukiSplitEnabled = false;
+let yukiSplitTabId = null;
 const yukiForwardedDocuments = new WeakSet();
 
 function status(message, state = "loading") {
@@ -272,13 +274,28 @@ function updateControls() {
   updateBookmarkButton();
   windowControls?.refresh();
 }
-function switchTab(id) {
-  activeId = id;
-  const active = tabs.find((tab) => tab.id === id) || null;
-  for (const tab of tabs) tab.frame.frame.hidden = tab.id !== id || !tab.url || tab.url === "dexx://newtab";
-  const welcome = $("welcome");
-  if (welcome) welcome.hidden = !(active && (!active.url || active.url === "dexx://newtab"));
-  renderTabs(); updateControls(); persistState();
+function applyYukiSplitView() {
+  const layer=yukiBrowserView?.viewportContainer;
+  if(!layer)return;
+  layer.classList.toggle("dexx-split-view",yukiSplitEnabled);
+  const primary=activeTab();
+  if(!yukiSplitEnabled){
+    for(const tab of tabs)if(tab.frame?.frame)tab.frame.frame.hidden=tab.id!==activeId||!tab.url||tab.url==="dexx://newtab";
+    return;
+  }
+  let secondary=tabs.find(tab=>tab.id===yukiSplitTabId&&tab.id!==primary?.id&&tab.url&&tab.url!=="dexx://newtab");
+  if(!secondary)secondary=tabs.find(tab=>tab.id!==primary?.id&&tab.url&&tab.url!=="dexx://newtab");
+  if(!primary||!primary.url||primary.url==="dexx://newtab"||!secondary){
+    yukiSplitEnabled=false;layer.classList.remove("dexx-split-view");
+    for(const tab of tabs)if(tab.frame?.frame)tab.frame.frame.hidden=tab.id!==activeId||!tab.url||tab.url==="dexx://newtab";
+    status("Open two loaded pages before enabling split view.","failed");
+    return;
+  }
+  yukiSplitTabId=secondary.id;
+  for(const tab of tabs){
+    const visible=tab.id===primary.id||tab.id===secondary.id;
+    if(tab.frame?.frame){tab.frame.frame.hidden=!visible;if(visible){tab.frame.frame.style.position="relative";tab.frame.frame.style.inset="auto";tab.frame.frame.style.width="100%";tab.frame.frame.style.height="100%";}}
+  }
 }
 async function newTab(url = "dexx://newtab", options = {}) {
   if (tabs.length >= MAX_TABS) {
@@ -490,6 +507,8 @@ function closeTab(id) {
   closedTabs.unshift({ url: tab.url, title: tab.title, favicon: tab.favicon || "", history: tab.history.slice(-80), historyIndex: tab.historyIndex, isPinned: tab.isPinned === true, isMuted: tab.isMuted === true });
   closedTabs = closedTabs.slice(0, 10);
   try { tab.frame.frame.remove(); } catch (_) {}
+  if(yukiSplitTabId===id)yukiSplitTabId=null;
+  applyYukiSplitView();
   if (!tabs.length) {
     activeId = null; $("welcome").hidden = false;
     newTab().catch(console.error);
@@ -636,9 +655,9 @@ function createDexxYukiStore(viewportContainer, hooks = {}) {
     findPrev() { try{active()?.frame.frame.contentWindow.find(hooks.root?.querySelector(".find-bar input")?.value||"",false,true,true,false,true,false)}catch(_){} },
     findClose() { const bar=hooks.root?.querySelector(".find-bar");if(bar)bar.style.display="none"; },
     zoomIn() {setZoom(10);}, zoomOut(){setZoom(-10);}, zoomReset(){const tab=active();if(tab?.frame?.frame){tab._yukiZoom=100;tab.frame.frame.style.zoom="1";notify();}},
-    toggleSplit() { const layer=hooks.root?.querySelector(".browser-viewport-layer");layer?.classList.toggle("dexx-split-view");return !!layer?.classList.contains("dexx-split-view"); },
-    isSplitActive() { return !!hooks.root?.querySelector(".browser-viewport-layer.dexx-split-view"); },
-    navigateSplit(url) { return store.addTab(url); },
+    toggleSplit() { if(yukiSplitEnabled){yukiSplitEnabled=false;yukiSplitTabId=null;applyYukiSplitView();return false;}const current=active();const other=tabs.find(tab=>tab.id!==current?.id&&tab.url&&tab.url!=="dexx://newtab");if(!current||!current.url||current.url==="dexx://newtab"||!other){status("Open two loaded pages before enabling split view.","failed");return false;}yukiSplitEnabled=true;yukiSplitTabId=other.id;applyYukiSplitView();return true; },
+    isSplitActive() { return yukiSplitEnabled; },
+    navigateSplit(url) { const target=byId(yukiSplitTabId);return yukiSplitEnabled&&target?navigate(target,url):store.addTab(url); },
     handleMenuAction(name) {
       const action=String(name||"");
       if(action==="reload")return reload();

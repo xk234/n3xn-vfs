@@ -527,7 +527,7 @@ function openCloakedPopout(targetOverride="", pin=null) {
       let html=await response.text();
       const meta=/<meta\s+charset=["']?utf-8["']?\s*>/i;
       if(!meta.test(html))throw new Error("Cloak shell is missing its UTF-8 document header");
-      html=html.replace(meta,match=>match+'<base href="'+location.origin+'/"><script>window.__N3XN_CLOAK_CONFIG='+config+';</script>');
+      html=html.replace(meta,match=>match+'<script>window.__N3XN_CLOAK_CONFIG='+config+';</script>');
       if(!/<script[\s>]/i.test(html))throw new Error("Cloak shell runtime script was not found");
       if(popup.closed)return;
       const doc=popup.document;

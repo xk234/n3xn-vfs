@@ -515,28 +515,24 @@ function openCloakedPopout(targetOverride="", pin=null) {
   const shellUrl=new URL("/dexx/popout.html",location.origin);
   shellUrl.searchParams.set("url",proxy.encodePopoutTarget(target));
   shellUrl.searchParams.set("aboutblank","1");
-  shellUrl.searchParams.set("v","dexx-popout-16");
+  shellUrl.searchParams.set("v","dexx-popout-17");
   if(pin?.id)shellUrl.searchParams.set("pinId",pin.id);
-  // The popup itself remains about:blank#DexX_Cloaked; write the shell into it.
+
+  // Keep the browser-visible top-level document genuinely about:blank.
+  // The HTTPS shell lives in a child frame, as in the known-working launcher.
   const popup=window.open("about:blank#DexX_Cloaked","_blank",features);
   if(!popup){status("Cloaked window blocked. Allow pop-ups for this site and retry.","failed");return;}
-  const config={url:proxy.encodePopoutTarget(target),pinId:pin?.id||"",aboutblank:true};
-  const configScript="<script>window.__N3XN_CLOAK_CONFIG="+JSON.stringify(config).replace(/</g,"\\u003c")+";</scr"+"ipt>";
-  fetch(shellUrl.href,{credentials:"same-origin",cache:"no-store"}).then(response=>{
-    if(!response.ok)throw new Error("Cloaked shell request failed: HTTP "+response.status);
-    return response.text();
-  }).then(html=>{
-    if(popup.closed)return;
-    if(!/<head[^>]*>/i.test(html))throw new Error("Cloaked shell has no head element");
-    html=html.replace(/<head[^>]*>/i,match=>match+configScript);
+  const src=shellUrl.href.replace(/&/g,"&amp;").replace(/"/g,"&quot;");
+  const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading Cloaked window…</title><link id="n3xn-aboutblank-icon" rel="icon" href="/icons/icon-192.png"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#n3xn-aboutblank-frame{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}</style></head><body><iframe id="n3xn-aboutblank-frame" title="Cloaked Dexx shell" src="'+src+'"></iframe><script>(function(){const frame=document.getElementById("n3xn-aboutblank-frame"),icon=document.getElementById("n3xn-aboutblank-icon");window.addEventListener("message",event=>{const data=event.data;if(event.origin!==location.origin||event.source!==frame.contentWindow)return;if(data?.type!=="n3xn-aboutblank-cloak"&&data?.type!=="n3xn-proxy-page-chrome")return;if(data.title)document.title=String(data.title).slice(0,180);if(data.iconUrl&&/^(https?:|data:image\\/)/i.test(data.iconUrl))icon.href=data.iconUrl;});})();<\/script></body></html>';
+  try{
     const doc=popup.document;
     doc.open();doc.write(html);doc.close();
-    status("Opened in a Cloaked window.","ready");
-  }).catch(error=>{
-    console.error("[Dexx Cloaked] Could not write shell into the about:blank popup:",error);
+    status("Opened in an about:blank Cloaked window.","ready");
+  }catch(error){
+    console.error("[Dexx Cloaked] Could not initialize about:blank host:",error);
     try{popup.close();}catch(_){}
     status("Could not initialize the Cloaked window: "+(error.message||error),"failed");
-  });
+  }
 }
 function showHome() {
   const tab = activeTab();

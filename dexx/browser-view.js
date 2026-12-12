@@ -1513,9 +1513,14 @@ export function buildBrowserView(rootContainer, opts = {}) {
   const tabsApi = {
     addTab(url) {
       const tab = store.addTab(url);
-      if (tab) {
-        lastAddedTabId = tab.id;
+      if (tab && typeof tab.then === "function") {
+        return tab.then((created) => {
+          if (created) lastAddedTabId = created.id;
+          renderTabStrip();
+          return created;
+        });
       }
+      if (tab) lastAddedTabId = tab.id;
       renderTabStrip();
       return tab;
     },
@@ -1991,7 +1996,13 @@ export function buildBrowserView(rootContainer, opts = {}) {
     popup.classList.remove("open");
   });
   renderBookmarks();
-  store.addTab(initialUrl);
+  const existingTabs = store.getAll();
+  if (existingTabs.length > 0) {
+    const current = store.getActive();
+    store.switchTab(current ? current.id : existingTabs[0].id);
+  } else {
+    store.addTab(initialUrl);
+  }
   try {
     if (os.storage.get(StorageKeys.browserRestoreTabs) === true) {
       const savedTabs = os.storage.get(StorageKeys.browserOpenTabs);

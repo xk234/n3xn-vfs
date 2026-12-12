@@ -518,7 +518,7 @@ function openCloakedPopout(targetOverride="", pin=null) {
   if(!popup){status("Cloaked window blocked. Allow pop-ups for this site and retry.","failed");return;}
   const encoded=proxy.encodePopoutTarget(target);
   const config=JSON.stringify({url:encoded,aboutblank:true,pinId:pin?.id||""}).replace(/</g,"\\u003c");
-  const shellUrl=new URL("/dexx/popout.html?v=dexx-popout-18",location.origin).href;
+  const shellUrl=new URL("/dexx/popout.html?v=dexx-popout-19",location.origin).href;
   status("Writing the Cloaked runtime into about:blank…","loading");
   (async()=>{
     try{

@@ -24,6 +24,28 @@
     isTabRoot = isTabRoot || !!window.frameElement?.hasAttribute("data-n3xn-proxy-top-level");
   } catch (_) {}
   if (document.contentType !== "text/html" || !/^https?:$/.test(location.protocol)) return;
+  const cloakedFrameContext = (() => {
+    try {
+      return new URLSearchParams(location.search).get("n3xnCloaked") === "1" ||
+        !!window.frameElement?.hasAttribute("data-n3xn-cloaked-frame");
+    } catch (_) { return false; }
+  })();
+  const cloakedSandbox = "allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols";
+  const cloakedAllow = "accelerometer *; autoplay *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; gamepad *; geolocation *; gyroscope *; magnetometer *; microphone *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; serial *; usb *; web-share *; xr-spatial-tracking *";
+  if (cloakedFrameContext) {
+    const applyCloakedPolicy = () => {
+      for (const frame of Array.from(document.querySelectorAll("iframe"))) {
+        frame.setAttribute("data-n3xn-cloaked-frame", "1");
+        frame.setAttribute("sandbox", cloakedSandbox);
+        frame.setAttribute("allow", cloakedAllow);
+        frame.setAttribute("allowfullscreen", "");
+      }
+    };
+    applyCloakedPolicy();
+    if (document.documentElement && typeof MutationObserver !== "undefined") {
+      new MutationObserver(applyCloakedPolicy).observe(document.documentElement, { childList: true, subtree: true });
+    }
+  }
 
   if (!isTabRoot) {
     let insideProxyShell = false;
@@ -71,6 +93,7 @@
   const nonce = bootstrapScript?.nonce || "";
   const nonceAttr = nonce ? ' nonce="' + escapeAttr(nonce) + '"' : "";
   const shellOrigin = location.origin;
+  const cloakedFrameAttr = cloakedFrameContext ? ' data-n3xn-cloaked-frame="1"' : "";
   const shellAsset = (path) => new URL(path, shellOrigin).href;
   const shell = `<!doctype html>
 <html lang="en" data-n3xn-proxy-shell="1" data-n3xn-proxy-cloak-active="1" data-n3xn-target-url="${escapeAttr(initialTargetUrl)}">
@@ -134,8 +157,8 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 <button id="dexx-floating-button" class="dexx-floating-button dock-bottom-right" type="button" aria-label="Open Site Settings" title="Site Settings · This page only">D</button>
 <section id="site-settings-menu" class="site-settings-menu" aria-label="Settings for this page" hidden><div class="site-settings-head"><strong id="site-settings-title">Site Settings</strong><span>THIS WINDOW ONLY</span></div></section>
 <div id="dexx-window-hud" class="dexx-window-hud" hidden></div>
-<iframe id="n3xn-proxy-page" title="${escapeAttr(initialTitle)}" src="${escapeAttr(new URL(targetUrl, shellOrigin).href)}" referrerpolicy="no-referrer" loading="eager"></iframe>
-<script src="${escapeAttr(shellAsset("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-11"))}" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
+<iframe id="n3xn-proxy-page" title="${escapeAttr(initialTitle)}"${cloakedFrameAttr} src="${escapeAttr(new URL(targetUrl, shellOrigin).href)}" referrerpolicy="no-referrer" loading="eager" sandbox="allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols" allow="accelerometer *; autoplay *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; gamepad *; geolocation *; gyroscope *; magnetometer *; microphone *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; serial *; usb *; web-share *; xr-spatial-tracking *" allowfullscreen></iframe>
+<script src="${escapeAttr(shellAsset("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-22"))}" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
 </body>
 </html>`;
   try {

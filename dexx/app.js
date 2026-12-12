@@ -1,5 +1,5 @@
 import * as proxy from "../js/offline-proxy.js?v=popout-shuffle-1";
-import { buildBrowserView } from "./browser-view.js?v=yuki-browser-2";
+import { buildBrowserView } from "./browser-view.js?v=yuki-browser-3";
 import { initWindowControls } from "./window-controls.js?v=dexx-window-controls-13";
 import { createSettingsController, readSavedWisp } from "./modules/settings.js?v=dexx-browser-12";
 import { toggleEruda } from "../js/eruda.js?v=dexx-eruda-2";
@@ -326,6 +326,7 @@ async function newTab(url = "dexx://newtab", options = {}) {
     syncMetadata();
   });
   frame.frame.addEventListener("load", () => {
+    yukiBrowserView?.tabsApi.setProgress(100);
     syncMetadata();
     injectErudaIntoTab(tab);
     windowControls?.apply(tab);
@@ -440,6 +441,7 @@ async function navigate(tab, input, { replace = false, history = true } = {}) {
   if(url==="dexx://settings"){openSettings();status("Dexx settings","ready");return;}
   if(url==="dexx://bookmarks"){openBookmarkManager();status("Bookmark manager","ready");return;}
   status("Navigating…");
+  yukiBrowserView?.tabsApi.setProgress(12);
   try {
     const local = vfsUrl(url);
     if (!local && /^https?:\/\//i.test(url) && windowControls?.forUrl) {

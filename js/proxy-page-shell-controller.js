@@ -37,7 +37,7 @@
   if (window.__N3XN_PROXY_SHELL_CONTROLLER_READY) return;
   window.__N3XN_PROXY_SHELL_CONTROLLER_READY = true;
           const script = document.createElement("script");
-          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-20", location.origin).href;
+          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-24", location.origin).href;
           script.dataset.n3xnProxyControllerRetry = "1";
           (document.head || document.documentElement).appendChild(script);
         } else if (++attempts < 60) {
@@ -125,6 +125,7 @@
       shellManaged: true
     };
     windowControls = initWindowControls({ getActiveTab: () => shellTab, onChange: () => applyIdentity(page.contentDocument?.title || shellTab?.title, icon.href), actions: { toggleSettings: () => (settingsButton && !settingsButton.hidden ? settingsButton : document.getElementById("site-settings-toggle"))?.click(), toggleF5: () => windowControls?.setSetting("extraInfo", !windowControls.getSettings(shellTab).extraInfo, "window"), reload: () => { try { page.contentWindow.location.reload(); } catch (_) {} } } });
+    window.__N3XN_DEXX_CONTROLS_READY = true;
     shellTab.windowSettings = windowControls.forUrl(shellTab.url);
     windowControls.apply(shellTab);
     settingsButton?.setAttribute("aria-label", "Open Site Settings");

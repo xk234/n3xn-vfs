@@ -210,8 +210,10 @@
         }catch(error){fallbackToSrcdoc(error?.message||error);}
       },{once:true});
       f.addEventListener("error",()=>fallbackToSrcdoc("iframe navigation error"),{once:true});
+      // Set the custom scheme before insertion so the initial about:blank
+      // document cannot win the one-shot load handler.
+      f.src="xd://";
       d.body.replaceChildren(f);
-      setTimeout(()=>{if(f.isConnected&&!rootReady&&!rootFallback&&!built)f.src="xd://";},timing.xd);
       setTimeout(()=>{if(!rootReady&&!rootFallback&&!built)fallbackToSrcdoc("xd:// navigation timeout");},timing.srcdocFallback||1100);
       setTimeout(()=>{if(!built&&!routed)fallback(d,"xd:// and srcdoc startup timeout");},(timing.srcdocFallback||1100)+950);
     },{once:true});

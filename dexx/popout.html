@@ -132,7 +132,7 @@
       setShellIdentity(pinTitle || "Dexx · Data URL", pinFavicon);
       return;
     }
-    const proxiedUrl="/dexx/"+encodeURIComponent(target.href)+"?n3xnCloaked=1";
+    const proxiedUrl=new URL("/dexx/"+encodeURIComponent(target.href)+"?n3xnCloaked=1",location.origin).href;
     setShellIdentity(pinTitle||"Dexx · "+target.hostname,pinFavicon);
     const sandbox="allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols";
     const allow="accelerometer *; autoplay *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; gamepad *; geolocation *; gyroscope *; magnetometer *; microphone *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; serial *; usb *; web-share *; xr-spatial-tracking *";

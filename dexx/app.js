@@ -697,7 +697,7 @@ function openDexxCommandPalette() {
   input.addEventListener("input",render);input.addEventListener("keydown",e=>{if(e.key==="Escape")dialog.close();if(e.key==="Enter")list.querySelector("button")?.click()});render();if(!dialog.open)dialog.showModal();input.focus();
 }
 
-function storeFind(forward) { try {const q=$("yuki-browser-root")?.querySelector(".find-input")?.value||"";activeTab()?.frame.frame.contentWindow.find(q,false,!forward,true,false,true,false);}catch(_){} }
+function storeFind(forward) { try {const q=$("yuki-browser-root")?.querySelector(".find-bar input")?.value||"";activeTab()?.frame.frame.contentWindow.find(q,false,!forward,true,false,true,false);}catch(_){} }
 function mountYukiBrowser() {
   const host=$("yuki-browser-root");if(!host||yukiBrowserView)return;
   const initial=activeTab()?.url||"dexx://newtab";

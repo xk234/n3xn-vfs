@@ -119,3 +119,20 @@
 /* Keep Dexx dialogs above tab strips, floating controls, and embedded app layers. */
 dialog[open],.settings-dialog[open]{position:fixed;z-index:2147483000;isolation:isolate;}
 dialog[open]::backdrop,.settings-dialog[open]::backdrop{z-index:2147482999;}
+
+
+/* Use the installed PWA's Window Controls Overlay titlebar area when available. */
+@media (display-mode: window-controls-overlay) {
+  .topbar {
+    height: env(titlebar-area-height, 48px);
+    padding-left: calc(env(titlebar-area-x, 0px) + 14px);
+    padding-right: max(14px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px));
+    app-region: drag;
+  }
+  .topbar .brand,
+  .topbar .top-actions,
+  .topbar button,
+  .topbar a {
+    app-region: no-drag;
+  }
+}

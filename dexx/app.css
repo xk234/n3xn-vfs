@@ -127,12 +127,14 @@ dialog[open]::backdrop,.settings-dialog[open]::backdrop{z-index:2147482999;}
     height: env(titlebar-area-height, 48px);
     padding-left: calc(env(titlebar-area-x, 0px) + 14px);
     padding-right: max(14px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px));
+    -webkit-app-region: drag;
     app-region: drag;
   }
   .topbar .brand,
   .topbar .top-actions,
   .topbar button,
   .topbar a {
+    -webkit-app-region: no-drag;
     app-region: no-drag;
   }
 }

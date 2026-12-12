@@ -158,7 +158,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 <section id="site-settings-menu" class="site-settings-menu" aria-label="Settings for this page" hidden><div class="site-settings-head"><strong id="site-settings-title">Site Settings</strong><span>THIS WINDOW ONLY</span></div></section>
 <div id="dexx-window-hud" class="dexx-window-hud" hidden></div>
 <iframe id="n3xn-proxy-page" title="${escapeAttr(initialTitle)}"${cloakedFrameAttr} src="${escapeAttr(new URL(targetUrl, shellOrigin).href)}" referrerpolicy="no-referrer" loading="eager" sandbox="allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols" allow="accelerometer *; autoplay *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; gamepad *; geolocation *; gyroscope *; magnetometer *; microphone *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; serial *; usb *; web-share *; xr-spatial-tracking *" allowfullscreen></iframe>
-<script src="${escapeAttr(shellAsset("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-22"))}" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
+<script src="${escapeAttr(shellAsset("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-23"))}" data-n3xn-proxy-shell-controller="1"${nonceAttr}></script>
 </body>
 </html>`;
   try {

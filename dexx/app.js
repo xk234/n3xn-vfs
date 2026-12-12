@@ -562,9 +562,7 @@ function createDexxYukiStore(viewportContainer, hooks = {}) {
   };
   const store = {
     addTab(url = "dexx://newtab") {
-      const current = active();
       const requested = String(url || "dexx://newtab");
-      if (current && current.url === requested) return current;
       const promise = newTab(requested);
       promise.then(notify).catch(error => console.error("[Dexx/Yuki UI] new tab failed", error));
       return promise;

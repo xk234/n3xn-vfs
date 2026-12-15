@@ -6,8 +6,10 @@
 import * as fs from "./fs.js";
 import * as modal from "./modal.js";
 import { decodeText, detectTextEncoding, encodeText, isProbablyText } from "./encoding.js";
-import { attachModel } from "../intelligence/core/editor-manager.js";
+import { attachModel, detachModel, getModelRecord, onDiagnostics, publishDiagnostics } from "../intelligence/core/editor-manager.js";
 import { loadManifest as loadIntelligenceManifest } from "../intelligence/core/registry.js";
+import { createIntelligenceWorker } from "../intelligence/offline/worker-loader.js";
+import { installBiomeWasm, isBiomeInstalled, BIOME_VERSION } from "../intelligence/offline/biome-installer.js";
 
 let editor = null;
 let openTabs = []; // { path, model, viewState }
@@ -15,6 +17,164 @@ let activePath = null;
 let monacoReady = false;
 let monacoLoading = null;
 let encodingSelectorBound = false;
+let biomeInstalled = false;
+let biomeWorker = null;
+let biomeWorkerPromise = null;
+let biomeRequestSequence = 0;
+const biomePending = new Map();
+const biomeTimers = new WeakMap();
+const BIOME_EXTENSIONS = /\.(?:[cm]?js|jsx|[cm]?ts|tsx|jsonc?|css|html|graphql|gql|ya?ml|md|mdx)$/i;
+
+function setIntelligenceStatus(message) {
+  const node = document.getElementById("intelligence-status");
+  if (node) node.textContent = "Intelligence: " + String(message || "");
+}
+function rejectBiomePending(error) {
+  for (const pending of biomePending.values()) pending.reject(error);
+  biomePending.clear();
+}
+function handleBiomeWorkerMessage(event) {
+  const message = event.data || {};
+  const pending = biomePending.get(message.requestId);
+  if (!pending) return;
+  biomePending.delete(message.requestId);
+  if (message.type === "tool-missing" || message.type === "tool-error") {
+    pending.reject(new Error(message.error || "Biome worker failed"));
+    return;
+  }
+  pending.resolve(message);
+}
+async function ensureBiomeWorker() {
+  if (biomeWorker) return biomeWorker;
+  if (biomeWorkerPromise) return biomeWorkerPromise;
+  biomeWorkerPromise = (async () => {
+    const worker = await createIntelligenceWorker("analysis.worker.js");
+    worker.addEventListener("message", handleBiomeWorkerMessage);
+    worker.addEventListener("error", event => {
+      const error = new Error(event.message || "Biome worker crashed");
+      rejectBiomePending(error);
+      biomeWorker = null;
+      biomeWorkerPromise = null;
+      setIntelligenceStatus("worker error · " + error.message);
+    });
+    biomeWorker = worker;
+    const requestId = "biome-init-" + (++biomeRequestSequence);
+    const ready = new Promise((resolve, reject) => biomePending.set(requestId, { resolve, reject }));
+    worker.postMessage({ type: "initialize", requestId });
+    await ready;
+    return worker;
+  })().catch(error => {
+    biomeWorker = null;
+    biomeWorkerPromise = null;
+    throw error;
+  });
+  return biomeWorkerPromise;
+}
+async function requestBiome(type, payload = {}) {
+  const worker = await ensureBiomeWorker();
+  const requestId = "biome-" + (++biomeRequestSequence);
+  return new Promise((resolve, reject) => {
+    biomePending.set(requestId, { resolve, reject });
+    try { worker.postMessage({ type, requestId, ...payload }); }
+    catch (error) { biomePending.delete(requestId); reject(error); }
+  });
+}
+function scheduleBiomeAnalysis(model, delay = 420) {
+  if (!model || !biomeInstalled) return;
+  const record = getModelRecord(model);
+  const path = record?.path || model.uri?.path || "";
+  if (!BIOME_EXTENSIONS.test(path)) return;
+  const previous = biomeTimers.get(model);
+  if (previous) clearTimeout(previous);
+  const timer = setTimeout(async () => {
+    if (model.isDisposed?.()) return;
+    const version = model.getVersionId?.() || 0;
+    const content = model.getValue();
+    try {
+      const result = await requestBiome("analyze", { path, content, version });
+      if (model.isDisposed?.() || (model.getVersionId?.() || 0) !== version) return;
+      const diagnostics = publishDiagnostics(model, "biome", result.diagnostics || []);
+      const severity = window.monaco?.MarkerSeverity || {};
+      const markers = diagnostics.map(item => ({
+        ...item.range,
+        message: item.message,
+        source: "Biome",
+        code: item.code,
+        severity: item.severity === "error" ? severity.Error || 8 : item.severity === "info" ? severity.Info || 2 : severity.Warning || 4
+      }));
+      window.monaco?.editor?.setModelMarkers(model, "n3xn-intelligence-biome", markers);
+      setIntelligenceStatus("Biome " + BIOME_VERSION + " · " + markers.length + " diagnostics");
+    } catch (error) {
+      setIntelligenceStatus("Biome unavailable · " + (error.message || error));
+    }
+  }, delay);
+  biomeTimers.set(model, timer);
+}
+function bindIntelligenceControls() {
+  const install = document.getElementById("btn-intelligence-install");
+  const check = document.getElementById("btn-intelligence-check");
+  const format = document.getElementById("btn-intelligence-format");
+  const fix = document.getElementById("btn-intelligence-fix");
+  if (install && install.dataset.bound !== "1") {
+    install.dataset.bound = "1";
+    install.addEventListener("click", async () => {
+      install.disabled = true;
+      try {
+        await installBiomeWasm({ onProgress: progress => setIntelligenceStatus(progress.message || progress.phase || "installing") });
+        biomeInstalled = true;
+        biomeWorker = null;
+        biomeWorkerPromise = null;
+        await ensureBiomeWorker();
+        setIntelligenceStatus("Biome " + BIOME_VERSION + " installed locally");
+        for (const tab of openTabs) if (tab.model) scheduleBiomeAnalysis(tab.model, 0);
+      } catch (error) {
+        setIntelligenceStatus("install failed · " + (error.message || error));
+        console.error("[n3xn Intelligence] Biome installation failed:", error);
+      } finally { install.disabled = false; }
+    });
+  }
+  if (check && check.dataset.bound !== "1") {
+    check.dataset.bound = "1";
+    check.addEventListener("click", () => {
+      const tab = openTabs.find(item => item.path === activePath);
+      if (tab?.model) scheduleBiomeAnalysis(tab.model, 0);
+      else setIntelligenceStatus("open a supported source file first");
+    });
+  }
+  if (format && format.dataset.bound !== "1") {
+    format.dataset.bound = "1";
+    format.addEventListener("click", async () => {
+      const tab = openTabs.find(item => item.path === activePath);
+      if (!tab?.model) return setIntelligenceStatus("open a supported source file first");
+      try {
+        const result = await requestBiome("format", { path: tab.path, content: tab.model.getValue(), version: tab.model.getVersionId?.() || 0 });
+        if (typeof result.content === "string") tab.model.setValue(result.content);
+        setIntelligenceStatus("formatted " + tab.path);
+      } catch (error) { setIntelligenceStatus("format failed · " + (error.message || error)); }
+    });
+  }
+  if (fix && fix.dataset.bound !== "1") {
+    fix.dataset.bound = "1";
+    fix.addEventListener("click", async () => {
+      const tab = openTabs.find(item => item.path === activePath);
+      if (!tab?.model) return setIntelligenceStatus("open a supported source file first");
+      try {
+        const result = await requestBiome("fix", { path: tab.path, content: tab.model.getValue(), version: tab.model.getVersionId?.() || 0 });
+        if (typeof result.content === "string") tab.model.setValue(result.content);
+        setIntelligenceStatus("safe fixes applied to " + tab.path);
+      } catch (error) { setIntelligenceStatus("safe fix failed · " + (error.message || error)); }
+    });
+  }
+}
+onDiagnostics(event => {
+  if (event.type === "model-attached" || event.type === "model-change" || event.type === "language-change") {
+    scheduleBiomeAnalysis(event.model);
+  } else if (event.type === "model-detached" && event.model) {
+    const timer = biomeTimers.get(event.model);
+    if (timer) clearTimeout(timer);
+    window.monaco?.editor?.setModelMarkers(event.model, "n3xn-intelligence-biome", []);
+  }
+});
 function bindEncodingSelector() {
   if (encodingSelectorBound) return;
   const select = document.getElementById("editor-encoding");
@@ -324,6 +484,17 @@ export function initEditor() {
     } catch (error) {
       console.warn("[n3xn Intelligence] Offline manifest unavailable:", error);
     }
+    bindIntelligenceControls();
+    isBiomeInstalled().then(async installed => {
+      biomeInstalled = installed;
+      setIntelligenceStatus(installed ? "Biome " + BIOME_VERSION + " cached locally" : "Biome not installed · offline-ready installer");
+      if (installed) {
+        try {
+          await ensureBiomeWorker();
+          for (const tab of openTabs) if (tab.model) scheduleBiomeAnalysis(tab.model, 0);
+        } catch (error) { setIntelligenceStatus("Biome startup failed · " + (error.message || error)); }
+      }
+    }).catch(error => setIntelligenceStatus("tool storage unavailable · " + (error.message || error)));
     requestMonacoOfflineWarm();
     try {
       const cl = await import("./custom-languages.js");
@@ -647,7 +818,7 @@ export async function closeTab(path) {
   if (idx === -1) return;
   const tab = openTabs[idx];
   if (tab.dirty && !(await modal.confirm(`${path} has unsaved changes. Close anyway?`, { title: "Unsaved changes", danger: true, okText: "Close without saving" }))) return;
-  if (tab.model) tab.model.dispose();
+  if (tab.model) { detachModel(tab.model); tab.model.dispose(); }
   revokeTabBlob(tab);
   openTabs.splice(idx, 1);
   if (activePath === path) {

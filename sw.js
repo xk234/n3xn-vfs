@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.121-beta — non-blocking Monaco startup */
-const SHELL = "n3xn-shell-v4-0-122";
+const SHELL = "n3xn-shell-v4-0-123";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -807,6 +807,7 @@ const SHELL_URLS = [
   "./js/react-runner.js",
   "./js/runner.js",
   "./js/runtime-window.js",
+  "./js/vfs-browser-bridge.js",
   "./js/workspaces.js",
   "./js/security-review.js",
   "./js/runtime-monitor.js",

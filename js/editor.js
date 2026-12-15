@@ -282,13 +282,18 @@ function requestMonacoOfflineWarm() {
   if (!("serviceWorker" in navigator)) return Promise.resolve({ phase: "unavailable", error: "Service Worker is unavailable" });
   monacoOfflineWarmRequested = true;
   let finish;
+  let timeout = null;
   monacoFullPackageWarmPromise = new Promise(resolve => { finish = resolve; });
   window.__n3xnFinishMonacoPackageWarm = result => {
-    if (result.phase !== "complete") monacoOfflineWarmRequested = false;
+    if (timeout) clearTimeout(timeout);
+    if (result.phase !== "complete") {
+      monacoOfflineWarmRequested = false;
+      monacoFullPackageWarmPromise = null;
+    }
     finish(result);
     window.__n3xnFinishMonacoPackageWarm = null;
   };
-  const timeout = setTimeout(() => {
+  timeout = setTimeout(() => {
     window.__n3xnFinishMonacoPackageWarm?.({ phase: "timeout", error: "Timed out waiting for the full Monaco package cache" });
   }, 15 * 60 * 1000);
   const send = worker => {
@@ -331,7 +336,13 @@ const monacoBasicLanguageModules = new Map();
 async function loadMonacoBasicLanguage(meta) {
   // Wait for the full package so non-core tokenizers never race the offline warm.
   if (window.__n3xnMonacoPackageReady) {
-    const status = await window.__n3xnMonacoPackageReady;
+    let status = await window.__n3xnMonacoPackageReady;
+    if (status.phase !== "complete" && navigator.onLine !== false) {
+      // A transient CDN/quota/network failure must not permanently poison the
+      // language loader. A later language activation gets one fresh warm attempt.
+      window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
+      status = await window.__n3xnMonacoPackageReady;
+    }
     if (status.phase !== "complete") {
       throw new Error("Full Monaco offline package is not complete (" + status.phase + "). " + (status.error || "Reconnect and retry the offline package install."));
     }

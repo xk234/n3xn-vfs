@@ -7,7 +7,7 @@ import * as fs from "./fs.js";
 import * as modal from "./modal.js";
 import { decodeText, detectTextEncoding, encodeText, isProbablyText } from "./encoding.js";
 import { attachModel, detachModel, getModelRecord, onDiagnostics, publishDiagnostics } from "../intelligence/core/editor-manager.js";
-import { loadManifest as loadIntelligenceManifest } from "../intelligence/core/registry.js";
+import { loadManifest as loadIntelligenceManifest, updateTool as updateIntelligenceTool } from "../intelligence/core/registry.js";
 import { createIntelligenceWorker } from "../intelligence/offline/worker-loader.js";
 import { installBiomeWasm, isBiomeInstalled, BIOME_VERSION } from "../intelligence/offline/biome-installer.js";
 
@@ -123,6 +123,7 @@ function bindIntelligenceControls() {
       try {
         await installBiomeWasm({ onProgress: progress => setIntelligenceStatus(progress.message || progress.phase || "installing") });
         biomeInstalled = true;
+        updateIntelligenceTool("biome", { status: "ready" });
         biomeWorker = null;
         biomeWorkerPromise = null;
         await ensureBiomeWorker();

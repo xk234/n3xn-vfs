@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.100-beta — Scramjet route canonicalization fix */
-const SHELL = "n3xn-shell-v4-0-100";
+const SHELL = "n3xn-shell-v4-0-101";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -19,7 +19,7 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v54";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v55";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -697,6 +697,10 @@ const SHELL_URLS = [
   "./js/version.js",
   "./js/compress.js",
   "./js/offline-proxy.js",
+  "./bare-mux/bare-mux.js",
+  "./bare-mux/bare-mux-worker.js",
+  "./bare-mux/LICENSE.txt",
+  "./transport/libcurl.mjs",
   "./js/penguin-eruda.js",
   "./js/eruda-controls.js",
   "./js/eruda.js",

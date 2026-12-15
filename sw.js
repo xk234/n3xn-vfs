@@ -6,12 +6,12 @@ let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v2";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v5";
-const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v5";
+const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v6";
 const ERUDA_PREFIX = "/eruda/";
 const ERUDA_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
-const MONACO_VERSION = "0.52.0";
+const MONACO_VERSION = "0.52.2";
 const JSPAINT_CACHE = "xkpaint-shell-v3";
 const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONACO_VERSION + "/";
 const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco-editor@" + MONACO_VERSION + "/flat";
@@ -670,6 +670,15 @@ const SHELL_URLS = [
   "./n3xn-chat.html",
   "./manifest.webmanifest",
   "./monaco/languages.json",
+  "./intelligence/manifest.json",
+  "./intelligence/index.js",
+  "./intelligence/README.md",
+  "./intelligence/core/detect.js",
+  "./intelligence/core/registry.js",
+  "./intelligence/core/editor-manager.js",
+  "./intelligence/offline/database.js",
+  "./intelligence/offline/worker-loader.js",
+  "./intelligence/workers/analysis.worker.js",
   "./n3xn-lang-highlights.js",
   "./css/theme.css",
   "./css/app.css",
@@ -2469,7 +2478,7 @@ async function monacoAssetProxy(req, url, rel) {
 
 async function monacoProxy(req, url) {
   let rel = url.pathname.slice(PREFIX.length);
-  const legacyPrefix = "npm/monaco-editor@0.52.0/min/";
+  const legacyPrefix = "npm/monaco-editor@0.52.2/min/";
   if (rel.startsWith(legacyPrefix)) rel = rel.slice(legacyPrefix.length);
   const localUrl = new URL(MONACO_LOCAL_PREFIX + rel + url.search, self.location.origin);
   const localRequest = new Request(localUrl.href, req);

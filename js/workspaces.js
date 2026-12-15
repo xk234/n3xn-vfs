@@ -597,9 +597,10 @@ function createWorkspaceHandle(id, config) {
       const charset = '<meta charset="utf-8">';
 const runtimeAgent = `<script src="${new URL("./runtime-agent.js", import.meta.url).href}" data-n3xn-runtime-agent="1" data-runtime-id="${encodeURIComponent(runtimeId)}" data-workspace-id="${encodeURIComponent(id)}"></script>`;
       const devtoolsAgent = `<script src="${new URL("./penguin-eruda.js", import.meta.url).href}" data-penguin-eruda-host="1"></script>`;
+      const devtoolsControls = '<script src="' + new URL("./eruda-controls.js", import.meta.url).href + '" data-n3xn-eruda-controls="1"></script>';
             const html = /<head(?:\s[^>]*)?>/i.test(htmlSource)
-        ? htmlSource.replace(/<head(?:\s[^>]*)?>/i, match => match + charset + baseTag + bridgeScript + devtoolsAgent + runtimeAgent)
-        : '<!doctype html><html><head>' + charset + baseTag + bridgeScript + devtoolsAgent + runtimeAgent + '</head><body>' + htmlSource + '</body></html>';
+        ? htmlSource.replace(/<head(?:\s[^>]*)?>/i, match => match + charset + baseTag + bridgeScript + devtoolsAgent + devtoolsControls + runtimeAgent)
+        : '<!doctype html><html><head>' + charset + baseTag + bridgeScript + devtoolsAgent + devtoolsControls + runtimeAgent + '</head><body>' + htmlSource + '</body></html>';
       if (mode === "blob") {
         const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=UTF-8" }));
         opened.addEventListener("pagehide", () => URL.revokeObjectURL(blobUrl), { once: true });

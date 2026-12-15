@@ -690,6 +690,9 @@ const SHELL_URLS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./js/app.js",
+  "./js/console-capture.js",
+  "./js/workspace-boot-diag.js",
+  "./js/topbar-controls.js",
   "./js/modal.js",
   "./js/plugin-system.js",
   "./plugins/crt-visual.js",
@@ -705,6 +708,9 @@ const SHELL_URLS = [
   "./js/penguin-eruda.js",
   "./js/eruda-controls.js",
   "./js/eruda.js",
+  "./eruda/eruda.js",
+  "./eruda/n3xn-eruda.css",
+  ...ERUDA_PLUGIN_PACKAGES.map((packagePath) => "./eruda-plugins/" + packagePath),
   "./js/proxy-page-shell.js",
   "./js/proxy-page-shell-controller.js",
   "./js/runtime-agent.js",
@@ -863,7 +869,15 @@ self.addEventListener("install", (event) => {
     (async () => {
       await saveFlags();
       const cache = await caches.open(SHELL);
-      await Promise.all(SHELL_URLS.map((u) => cache.add(u).catch(() => null)));
+      await Promise.all(SHELL_URLS.map(async (u) => {
+        try {
+          const request = new Request(new URL(u, self.registration.scope).href, { cache: "reload" });
+          const response = await fetch(request);
+          if (response.ok && !(response.headers.get("content-type") || "").toLowerCase().includes("text/html")) {
+            await cache.put(request, response.clone());
+          }
+        } catch (_) {}
+      }));
       // Keep installation lean: do not block activation on optional heavy packs.
       await Promise.all([warmMonaco(), warmEruda(), warmErudaPlugins(), warmJsZip(), warmJQuery()]);
       await self.skipWaiting();
@@ -2422,8 +2436,13 @@ async function localVendorProxy(req, url, prefix, cacheName, label) {
 
 async function monacoAssetProxy(req, url, rel) {
   const cache = await caches.open(MONACO_CDN_CACHE);
-  const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel + url.search;
+  const canonicalUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel;
+  const localUrl = canonicalUrl + url.search;
+  // Monaco AMD and CSS assets are often requested with cache-busting query
+  // strings. The offline package installer stores canonical query-free keys;
+  // always consult those before declaring a local runtime miss.
   let hit = await cache.match(localUrl);
+  if (!hit && url.search) hit = await cache.match(canonicalUrl);
   if (hit && rel === "min/vs/loader.js") {
     const source = await hit.clone().text();
     if (!/requirejs|require\\s*=|define\\s*=/.test(source)) {

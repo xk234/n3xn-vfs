@@ -6,6 +6,8 @@
 import * as fs from "./fs.js";
 import * as modal from "./modal.js";
 import { decodeText, detectTextEncoding, encodeText, isProbablyText } from "./encoding.js";
+import { attachModel } from "../intelligence/core/editor-manager.js";
+import { loadManifest as loadIntelligenceManifest } from "../intelligence/core/registry.js";
 
 let editor = null;
 let openTabs = []; // { path, model, viewState }
@@ -316,6 +318,12 @@ export function initEditor() {
     monacoSettings.applySettings(startupSettings);
     monacoReady = true;
     bindEncodingSelector();
+    try {
+      const intelligenceManifest = await loadIntelligenceManifest();
+      console.info("[n3xn Intelligence] Foundation ready:", intelligenceManifest.systemVersion, "· tools:", intelligenceManifest.tools.length);
+    } catch (error) {
+      console.warn("[n3xn Intelligence] Offline manifest unavailable:", error);
+    }
     requestMonacoOfflineWarm();
     try {
       const cl = await import("./custom-languages.js");
@@ -484,6 +492,9 @@ export async function openFile(path) {
       monaco.editor.setModelLanguage(model, "plaintext");
     } catch (__) {}
   }
+  // Register this Monaco model with the new diagnostics/language tooling
+  // lifecycle. Existing Monaco JS/TS services remain untouched.
+  attachModel(model, { path, language: lang });
   tab = { path, model, media: false, dirty: false, viewState: null, language: lang, encoding: detectedEncoding.encoding, bom: detectedEncoding.bom, mime, originalBytes: bytes.slice() };
   openTabs.push(tab);
   switchTo(path);

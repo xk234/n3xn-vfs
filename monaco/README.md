@@ -1,52 +1,43 @@
 # Monaco Editor 0.52.2 offline distribution
 
-n3xn pins the official **Monaco Editor 0.52.2** npm package. The active AMD runtime is loaded from the same-origin /monaco/min/ tree first; the service worker falls back to the exact pinned jsDelivr package and caches successful responses under the same local URLs.
+## Pinned runtime
 
-## Full package upload
+- npm package: [monaco-editor 0.52.2](https://www.npmjs.com/package/monaco-editor/v/0.52.2)
+- Official repository: [microsoft/monaco-editor](https://github.com/microsoft/monaco-editor)
+- Same-origin runtime namespace: `/monaco/min/`
+- Hand-maintained language registry: `/monaco/languages.json`
+- Service-worker package cache: `n3xn-monaco-cdn-v7`
 
-Open [the browser-based package uploader](./upload.html) (or /monaco/upload.html on the deployed site), choose the official monaco-editor-0.52.2.tgz archive, and provide a short-lived GitHub token with public_repo access. The uploader streams and unpacks the archive in the browser, validates the package/version, uploads the distribution files through GitHub's Git Data API, and commits the complete tree to the selected branch. The token stays in memory and is cleared when the run ends.
+The editor waits for the service worker to warm and verify the core Monaco files before it inserts the AMD loader. It then requests the full pinned package inventory in the background so optional language contributions, workers, ESM files, declarations and metadata can also be cached.
 
-The complete npm distribution contains 1,467 files. The uploader also generates languages.json from the upstream ESM language contributions. It validates required AMD, dev, and ESM entry points before creating the commit.
+## Runtime versus installation
 
-**Repository state:** the current branch has the language registry and uploader, but does not yet contain the 1,467-file vendor tree. Until that archive is uploaded, missing assets are served from the pinned CDN when online and cached lazily. Do not describe the entire package as locally vendored/offline until the uploader completes.
+**Runtime requests are local-only.** The service worker's `monacoAssetProxy()` serves a cache hit or a committed same-origin override. If an asset is absent, it returns HTTP 503 with a local-install error. It does not silently fall through to jsDelivr or unpkg.
 
-## Repository layout
+The exact pinned npm package hosts are used only by the explicit service-worker warm/install messages:
 
-| npm package path | n3xn path | Purpose |
-|---|---|---|
-| min/vs/ | /monaco/min/vs/ | Minified AMD browser runtime used by the editor |
-| dev/vs/ | /monaco/dev/vs/ | Development/debug AMD distribution |
-| esm/vs/ | /monaco/esm/vs/ | ES module distribution |
-| min-maps/vs/ | /monaco/min-maps/vs/ | Source maps for the minified distribution |
+- `WARM_MONACO`: warms the core loader and worker assets needed to start the editor.
+- `N3XN_MONACO_WARM_ALL`: fetches the exact published package inventory and caches the full package.
 
-The archive also includes monaco.d.ts, package.json, upstream documentation, LICENSE, and ThirdPartyNotices.txt.
+The package is not committed as a 1,467-file repository subtree. It is stored in Cache API after the warm completes. The service worker records completion and progress; partial downloads, quota failures and missing files are not reported as complete.
 
-## Runtime and workers
+## What Monaco includes versus what it does not
 
-The n3xn Eruda Console and Sources integrations use:
+Monaco includes editor features, language definitions/tokenizers and built-in language services. Its strongest built-in IntelliSense/validation support is JavaScript/TypeScript, JSON, CSS/SCSS/LESS and HTML. Basic-language contributions for other languages provide syntax/tokenization and language metadata; they do not automatically provide a compiler, formatter, debugger or full semantic IntelliSense for every language.
 
-- /monaco/min/vs/loader.js
-- /monaco/min/vs/editor/editor.main.js
-- /monaco/min/vs/base/worker/workerMain.js
+n3xn keeps Monaco's native JS/TS services and layers the new `intelligence/` system beside them. See [the offline editor stack](../docs/OFFLINE-EDITOR-STACK.md) and [n3xn Intelligence](../intelligence/README.md).
 
-The loader validates the local response before execution, then falls back to pinned jsDelivr and cdnjs mirrors if needed. Worker bootstrap URLs use the same validated base as the loader, rather than silently switching to a different package root. The worker is Monaco's supported JavaScript worker runtime; Monaco 0.52.2 does not ship an official WASM worker entry point.
+## Worker bootstrap
 
-The 89 language IDs in /monaco/languages.json are registered centrally. Individual language tokenizers/configuration modules load only when that language is used.
+Monaco's AMD modules and worker bootstrap URLs use the same-origin `/monaco/min/` path. `MonacoEnvironment.getWorkerUrl` creates a small same-origin blob bootstrap that imports `vs/base/worker/workerMain.js` from that local path. The worker source itself remains service-worker controlled.
 
-## Offline behavior and repeated downloads
+## Offline acceptance
 
-The root service worker warms the small Monaco core set during install. The complete 1,467-file package is an explicit warm operation, not part of every page load. It uses a persisted completion marker and a bounded four-request worker pool:
-- already-cached assets are skipped;
-- a fully completed package warm is recognized immediately on later requests;
-- partial/quota-failed runs do not mark the package complete and can resume by skipping assets already cached;
-- HTML/challenge responses are rejected instead of being cached as JavaScript.
+1. Open the editor while online and wait for the core and full-package warm to report complete.
+2. Reload the VFS.
+3. Disable network access.
+4. Open JavaScript, TypeScript, JSON, CSS, HTML and other supported files.
+5. Confirm the editor and workers load from same-origin `/monaco/` URLs.
+6. In a test profile, remove one cached package file and verify that the service worker returns a clear 503 instead of a CDN request.
 
-After the full warm succeeds, the package is available from Cache Storage offline. Browser storage eviction can still remove cached assets; a committed vendor tree is the durable offline option.
-
-## Provenance
-
-- Package: monaco-editor
-- Version: 0.52.2
-- Upstream: https://github.com/microsoft/monaco-editor
-- npm archive: https://registry.npmjs.org/monaco-editor/-/monaco-editor-0.52.2.tgz
-- License: MIT; retain the upstream license and third-party notices.
+A browser may evict Cache API data or refuse the full package because of quota pressure. Offline availability is guaranteed only while the required assets remain cached.

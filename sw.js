@@ -2486,7 +2486,7 @@ async function monacoAssetProxy(req, url, rel) {
   }
   if (hit && rel === "min/vs/loader.js") {
     const source = await hit.clone().text();
-    if (!/requirejs|require\s*=|define\\s*=/.test(source)) {
+    if (!/requirejs|require\s*=|define\s*=/.test(source)) {
       await cache.delete(localUrl);
       hit = null;
     }
@@ -2500,7 +2500,7 @@ async function monacoAssetProxy(req, url, rel) {
     const local = await fetch(req, { cache: "no-cache" });
     const type = (local.headers.get("content-type") || "").toLowerCase();
     if (local.ok && !type.includes("text/html")) {
-      if (rel !== "min/vs/loader.js" || /requirejs|require\s*=|define\\s*=/.test(await local.clone().text())) {
+      if (rel !== "min/vs/loader.js" || /requirejs|require\s*=|define\s*=/.test(await local.clone().text())) {
         await cache.put(localUrl, local.clone());
         return local;
       }

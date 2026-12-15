@@ -368,6 +368,8 @@ if (typeof navigator !== "undefined" && navigator.serviceWorker) {
     const data = event.data;
     if (!data || data.type !== "N3XN_MONACO_PROGRESS") return;
     window.__n3xnMonacoOfflineStatus = data;
+    if (data.phase === "progress") setMonacoBootState("loading", "Installing offline Monaco package: " + (data.completed || 0) + "/" + (data.total || "?") + " files.");
+    else if (["complete", "partial", "quota", "error"].includes(data.phase) && data.phase !== "complete") setMonacoBootState("loading", "Offline package " + data.phase + " · checking available editor assets…");
     if (data.phase === "progress") {
       console.info("[n3xn Monaco] Offline package cache:", data.completed + "/" + data.total, "files; cached:", data.cached, "failed:", data.failed);
     } else {
@@ -484,14 +486,17 @@ export function initEditor() {
   if (editor && monacoReady) return Promise.resolve(editor);
   if (monacoLoading) return monacoLoading;
 
+  setMonacoBootState("loading", "Waiting for the service worker and local editor assets…");
   monacoLoading = (async () => {
     if (window.__n3xnSwReady) await window.__n3xnSwReady;
     // Explicitly install/verify the core package before loading its AMD entry.
     // After this step, Monaco requests are local-only and cache misses fail closed.
-    setMonacoBootState("loading", "Verifying Monaco core files…");\n    await ensureMonacoCoreOffline();
+    setMonacoBootState("loading", "Verifying Monaco core files…");\n    setMonacoBootState("loading", "Verifying Monaco core files…");
+    await ensureMonacoCoreOffline();
     // Wait for the complete pinned npm package before evaluating AMD modules.
     // This prevents editor.main and its transitive dependencies/workers from
     // racing the package installer and accidentally requesting uncached files.
+    setMonacoBootState("loading", "Loading the complete offline Monaco package. The workspace remains usable while this runs…");
     window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
     const packageStatus = await window.__n3xnMonacoPackageReady;
     if (packageStatus.phase !== "complete") {
@@ -610,6 +615,7 @@ export function initEditor() {
     // chrome, caret effects, transitions and per-editor options.
     monacoSettings.applySettings(startupSettings);
     monacoReady = true;
+    setMonacoBootState("ready");
     bindEncodingSelector();
     try {
       const intelligenceManifest = await loadIntelligenceManifest();
@@ -648,6 +654,7 @@ export function initEditor() {
     return editor;
   })().catch((e) => {
     monacoLoading = null;
+    setMonacoBootState("error", (e?.message || String(e)) + " Your files and the rest of the workspace are still available. Retry when ready.");
     throw e;
   });
 

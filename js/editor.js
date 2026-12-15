@@ -255,11 +255,11 @@ async function ensureMonacoCoreOffline() {
     const result = await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         navigator.serviceWorker.removeEventListener("message", onMessage);
-        reject(new Error("Timed out while preparing the local Monaco 0.52.2 runtime"));
+        reject(new Error("Timed out while preparing the local Monaco 0.52.0 runtime"));
       }, 90000);
       const onMessage = event => {
         const data = event.data;
-        if (data?.type !== "N3XN_MONACO_CORE_READY" || data.version !== "0.52.2") return;
+        if (data?.type !== "N3XN_MONACO_CORE_READY" || data.version !== "0.52.0") return;
         clearTimeout(timeout);
         navigator.serviceWorker.removeEventListener("message", onMessage);
         resolve(data);
@@ -282,7 +282,7 @@ function requestMonacoOfflineWarm() {
   const send = (worker) => {
     if (!worker) return;
     worker.postMessage({ type: "N3XN_MONACO_WARM_ALL" });
-    console.info("[n3xn Monaco] Requested complete 0.52.2 offline package cache.");
+    console.info("[n3xn Monaco] Requested complete 0.52.0 offline package cache.");
   };
   if (navigator.serviceWorker.controller) {
     send(navigator.serviceWorker.controller);
@@ -343,7 +343,7 @@ async function installMonacoBasicLanguages() {
     const response = await fetch("/monaco/languages.json", { cache: "force-cache" });
     if (!response.ok) throw new Error("Language registry HTTP " + response.status);
     const manifest = await response.json();
-    if (manifest.version !== "0.52.2" || !Array.isArray(manifest.languages)) {
+    if (manifest.version !== "0.52.0" || !Array.isArray(manifest.languages)) {
       throw new Error("Unsupported Monaco language registry");
     }
 

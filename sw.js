@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.109-beta — Monaco recovery and offline text fallback */
-const SHELL = "n3xn-shell-v4-0-109";
+/* n3xn VFS SW v4.0.110-beta — Monaco 0.52.0 rollback and Bare-Mux bootstrap fix */
+const SHELL = "n3xn-shell-v4-0-110";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -11,7 +11,7 @@ const ERUDA_PREFIX = "/eruda/";
 const ERUDA_CACHE = "n3xn-eruda-assets-v2";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
-const MONACO_VERSION = "0.52.2";
+const MONACO_VERSION = "0.52.0";
 const JSPAINT_CACHE = "xkpaint-shell-v3";
 const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONACO_VERSION + "/";
 const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco-editor@" + MONACO_VERSION + "/flat";
@@ -57,6 +57,8 @@ let dexxActiveWisp = null;
 const DEXX_WINDOW_SETTINGS = new Map();
 let dexxWorker = null;
 let dexxWorkerReady = Promise.resolve(null);
+let dexxWorkerInitPromise = null;
+let DexxServiceWorkerClass = null;
 let dexxWorkerError = null;
 
 function n3xnCodecRandom(seed) {
@@ -576,24 +578,38 @@ try {
     wasm: DEXX_WASM_LOCAL,
     sync: new URL("./dexx/scramjet.sync.js", self.location.href).href
   };
+  // Load Scramjet's service-worker event handlers during initial evaluation,
+  // but do not create its Bare-Mux client until the Dexx page has installed
+  // the matching page-side SharedWorker bridge.
   importScripts("./dexx/scramjet.all.js");
-  const { DexxServiceWorker } = self.$dexx_03();
-  dexxWorkerReady = ensureDexxDatabase().then(database => {
-    // DexxServiceWorker's bundled constructor takes no options; it loads
-    // the controller's canonical config from the shared dexx.01 IndexedDB.
-    dexxWorker = new DexxServiceWorker();
+  DexxServiceWorkerClass = self.$dexx_03()?.DexxServiceWorker;
+  if (typeof DexxServiceWorkerClass !== "function") {
+    throw new Error("DexxServiceWorker export is unavailable");
+  }
+} catch (error) {
+  dexxWorkerError = error;
+  console.warn("[n3xn sw] Dexx Proxy engine unavailable; core VFS remains active:", error);
+}
+
+function initializeDexxWorker() {
+  if (dexxWorker) return Promise.resolve(dexxWorker);
+  if (dexxWorkerInitPromise) return dexxWorkerInitPromise;
+  dexxWorkerInitPromise = ensureDexxDatabase().then(database => {
+    // The Dexx page must create its local Bare-Mux connection before it sends
+    // N3XN_PROXY_BOOTSTRAP. This prevents the SW's port discovery loop from
+    // racing ahead of the page-side SharedWorker registration.
+    dexxWorker = new DexxServiceWorkerClass();
     installDexxRequestHandler(dexxWorker);
     console.info("[n3xn sw] Dexx Proxy database ready:", database.version, database.stores);
     return dexxWorker;
   }).catch(error => {
     dexxWorkerError = error;
     console.error("[n3xn sw] Dexx Proxy database/worker initialization failed:", error);
+    dexxWorkerInitPromise = null;
     return null;
   });
-} catch (error) {
-  dexxWorkerError = error;
-  dexxWorkerReady = Promise.resolve(null);
-  console.warn("[n3xn sw] Dexx Proxy worker unavailable; core VFS remains active:", error);
+  dexxWorkerReady = dexxWorkerInitPromise;
+  return dexxWorkerInitPromise;
 }
 const PREFIX = "/__monaco__/";
 const PY_PREFIX = "/__pyodide__/";
@@ -2497,7 +2513,7 @@ async function monacoAssetProxy(req, url, rel) {
 }
 async function monacoProxy(req, url) {
   let rel = url.pathname.slice(PREFIX.length);
-  const legacyPrefix = "npm/monaco-editor@0.52.2/min/";
+  const legacyPrefix = "npm/monaco-editor@0.52.0/min/";
   if (rel.startsWith(legacyPrefix)) rel = rel.slice(legacyPrefix.length);
   const localUrl = new URL(MONACO_LOCAL_PREFIX + rel + url.search, self.location.origin);
   const localRequest = new Request(localUrl.href, req);
@@ -2663,8 +2679,7 @@ self.addEventListener("message", (event) => {
     const port = event.ports && event.ports[0];
     console.debug("[n3xn sw] Dexx bootstrap ping:", { workerReady: !!dexxWorker, workerError: dexxWorkerError?.message || null, ports: event.ports?.length || 0 });
     if (port) {
-      if (dexxWorker) { port.postMessage({ ready: true }); port.close(); return; }
-      event.waitUntil(dexxWorkerReady.then(worker => {
+      event.waitUntil(initializeDexxWorker().then(worker => {
         port.postMessage(worker
           ? { ready: true }
           : { ready: false, error: dexxWorkerError?.message || "Dexx service worker did not initialize" });

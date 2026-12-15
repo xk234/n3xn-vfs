@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.105-beta — DexX Eruda tab fix */
-const SHELL = "n3xn-shell-v4-0-105";
+/* n3xn VFS SW v4.0.106-beta — offline file opening and Eruda assets */
+const SHELL = "n3xn-shell-v4-0-106";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

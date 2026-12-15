@@ -1161,7 +1161,7 @@ function installPenguinEruda(doc, openPanel = false) {
           try {
             const storage = assetWindow.caches || win.caches;
             if (storage && typeof storage.open === "function") {
-              const cache = await storage.open("dexx-monaco-package-0.52.0");
+              const cache = await storage.open("n3xn-eruda-assets-v2");
               const cached = await cache.match(assetUrl);
               if (cached && cached.ok) {
                 const type = (cached.headers.get("content-type") || "").toLowerCase();

@@ -374,7 +374,12 @@ async function bootApp() {
     console.warn(e);
   }
   term.initTerminal();
-  await ed.initEditor();
+  try {
+    await ed.initEditor();
+  } catch (error) {
+    console.warn("[n3xn] Editor startup deferred; files remain selectable:", error);
+    setStatus("Editor unavailable: " + (error?.message || error) + " · files can retry when opened");
+  }
   try {
     const pluginHost = await import("./plugin-system.js");
     await pluginHost.bootLocalPlugins({ fs, editor: ed, terminal: term, app: window });
@@ -548,25 +553,38 @@ function renderNode(container, node, path, depth) {
     const isDir = child.type === "dir";
     const isImage = /\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i.test(name);
     item.innerHTML = `<span class="icon">${isDir ? "📁" : isImage ? "🖼️" : "📄"}</span><span class="name">${escapeTree(name)}</span>`;
-    item.onclick = async () => {
-      document.querySelectorAll(".tree-item").forEach((el) => el.classList.remove("active"));
-      item.classList.add("active");
-      document.getElementById("current-path").textContent = full;
-    };
-    item.ondblclick = async () => {
-      if (isDir) return;
+    let openingFile = false;
+    let lastOpenAt = 0;
+    const openTreeFile = async () => {
+      if (isDir || openingFile) return;
+      const now = Date.now();
+      if (now - lastOpenAt < 420) return;
+      lastOpenAt = now;
+      openingFile = true;
       try {
+        setStatus("Opening " + full + "…");
         if (isImage) {
           const { openImageEditor } = await import("./jspaint-bridge.js");
           await openImageEditor({ path: full });
           setStatus("JSPaint · " + full);
         } else {
           await ed.openFile(full);
+          setStatus("Opened " + full);
         }
       } catch (e) {
-        setStatus("Error: " + e.message);
+        console.error("[n3xn] File open failed:", full, e);
+        setStatus("Open failed: " + (e?.message || e));
+      } finally {
+        openingFile = false;
       }
     };
+    item.onclick = async () => {
+      document.querySelectorAll(".tree-item").forEach((el) => el.classList.remove("active"));
+      item.classList.add("active");
+      document.getElementById("current-path").textContent = full;
+      if (!isDir) await openTreeFile();
+    };
+    item.ondblclick = openTreeFile;
     item.oncontextmenu = async (e) => {
       e.preventDefault();
       const action = await modal.choose({ title: "File actions", message: full, options: [{id:"rename",title:"Rename"},{id:"delete",title:"Delete"},{id:"download",title:"Download"}] });

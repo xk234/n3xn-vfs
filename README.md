@@ -38,7 +38,7 @@ The project brings together tools that are usually separate:
 
 It is designed to be **local-first, extensible, and deployable as static web content**. Network-dependent tools are optional; they are not the same thing as the core local filesystem.
 
-> **Project status:** The version module currently identifies this update as **v4.0.101-beta**. This is beta software. Interfaces, commands, and features can change; check the current source and in-app help output when something differs from this guide.
+> **Project status:** The version module currently identifies this update as **v4.0.102-beta**. This is beta software. Interfaces, commands, and features can change; check the current source and in-app help output when something differs from this guide.
 
 ### Implementation snapshot
 
@@ -55,7 +55,7 @@ This README follows the **`beta` branch**. The branch is actively changing; the 
 | DexX Browser | YukiOS-derived browser UI integrated with the newer standalone DexX/Scramjet engine, persistent per-tab frames, Cloaked pop-outs and local Bare-Mux/transport assets | The VFS root service worker remains the sole worker owner; WISP relays and destination websites remain network services |
 | Other workspaces | Python, Dreamland, HTML+ Studio, JSPaint, WorkSpaces, GitHub, collaboration, media and game tools | Individual runtimes have their own asset and connectivity requirements |
 
-**Version note:** The VFS shell and service-worker cache namespace are being coordinated at **4.0.101-beta** on this branch. Individual pages may still contain older static version text while their shared version module loads.
+**Version note:** The VFS shell and service-worker cache namespace are being coordinated at **4.0.102-beta** on this branch. Individual pages may still contain older static version text while their shared version module loads.
 
 **Offline policy:** The application is being moved toward a strict local-runtime model: runtime execution must use same-origin, pinned assets; the network may be used for an explicit installation/update step, never as a silent runtime fallback. This is an implementation target, not a claim that every optional runtime is already fully offline.
 
@@ -311,7 +311,7 @@ The `intelligence/` directory is the shared home for language tooling. It is des
 - `workers/analysis.worker.js`: versioned message protocol shell for future analysis engines.
 - `manifest.json`: declared engine targets, runtime types and offline requirements.
 
-The editor now loads the Intelligence manifest and registers opened Monaco models with the model manager. This does not yet mean a linter is running: a tool is only considered ready when its pinned local assets and worker adapter have been installed and verified.
+The editor now loads the Intelligence manifest and registers opened Monaco models with the model manager. Biome 2.6.11 has an explicit installer and dedicated WASM worker adapter; use **⚡ Install tools** in the editor toolbar once while online. The installer verifies the npm tarball SHA-512 integrity and caches the WASM and JS glue under same-origin virtual URLs. Once installed, the worker loads those local assets only.
 
 ### Tooling direction
 
@@ -322,7 +322,7 @@ The editor now loads the Intelligence manifest and registers opened Monaco model
 | Tree-sitter | Incremental syntax trees, structural parsing, symbol queries and recovery on incomplete code | Dedicated worker + pinned WASM runtime and grammar files |
 | Monaco native services | Existing JS/TS completion, diagnostics and type services | Retained and extended, not duplicated |
 
-The first engine target is `@biomejs/wasm-web` **2.6.11**. It is a WASM package intended for browser use and has no runtime dependency on Node.js. The package version is a target pin; the package is not yet marked installed in the Intelligence manifest. See the [Biome WASM package](https://www.npmjs.com/package/@biomejs/wasm-web) and [Biome project](https://biomejs.dev/).
+The first engine target is `@biomejs/wasm-web` **2.6.11**. It is a WASM package intended for browser use and has no runtime dependency on Node.js. The package version is pinned in the manifest. Biome becomes ready only after the explicit install succeeds and its local Cache API assets and IndexedDB record are verified. See the [Biome WASM package](https://www.npmjs.com/package/@biomejs/wasm-web) and [Biome project](https://biomejs.dev/).
 
 ### Offline contract
 
@@ -1198,7 +1198,7 @@ n3xn VFS core is distributed under the **MIT License**. See [LICENSE](LICENSE). 
 
 <div align="center">
 
-### **n3xn VFS · v4.0.101-beta**
+### **n3xn VFS · v4.0.102-beta**
 
 **A local-first workspace for building, running, and managing projects in your browser.**
 

@@ -391,7 +391,8 @@ async function loadMonacoBasicLanguage(meta) {
     if (status.phase !== "complete" && navigator.onLine !== false) {
       // A transient CDN/quota/network failure must not permanently poison the
       // language loader. A later language activation gets one fresh warm attempt.
-      setMonacoBootState("loading", "Loading the complete offline Monaco package. The workspace remains usable while this runs…");\n    window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
+      setMonacoBootState("loading", "Loading the complete offline Monaco package. The workspace remains usable while this runs…");
+    window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
       status = await window.__n3xnMonacoPackageReady;
     }
     if (status.phase !== "complete") {

@@ -1369,3 +1369,37 @@
   .topbar .user-area{order:4;flex:1 1 100%;width:100%;max-width:100%;padding:2px 0 5px}
   .topbar .user-area .btn{min-height:30px}
 }
+
+
+/* Non-blocking Monaco startup surface */
+#monaco-container { position: relative; }
+.monaco-boot-state {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px;
+  text-align: center;
+  color: var(--text, #d7e2ef);
+  background: radial-gradient(ellipse at center, rgba(24, 35, 48, .94), rgba(5, 8, 13, .97));
+  pointer-events: auto;
+}
+.monaco-boot-state::before {
+  content: "";
+  width: 30px;
+  height: 30px;
+  border: 3px solid rgba(80, 170, 255, .2);
+  border-top-color: var(--accent, #258bff);
+  border-radius: 50%;
+  animation: n3xn-monaco-spin .85s linear infinite;
+}
+.monaco-boot-state[data-state="error"]::before { display: none; }
+.monaco-boot-title { font: 600 14px ui-monospace, monospace; letter-spacing: .04em; }
+.monaco-boot-detail { max-width: 520px; color: var(--muted, #9aa8b8); font: 12px/1.6 ui-monospace, monospace; overflow-wrap: anywhere; }
+.monaco-boot-retry[hidden] { display: none; }
+@keyframes n3xn-monaco-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .monaco-boot-state::before { animation: none; } }

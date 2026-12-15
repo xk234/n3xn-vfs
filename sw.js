@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.115-beta — gate lazy Monaco languages on verified package readiness */
-const SHELL = "n3xn-shell-v4-0-115";
+/* n3xn VFS SW v4.0.116-beta — cache-first all DexX Eruda editor modules */
+const SHELL = "n3xn-shell-v4-0-116";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -2358,7 +2358,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/js/penguin-eruda.js" ||
     url.pathname === "/js/eruda-controls.js" ||
     url.pathname === "/js/eruda.js" ||
-    url.pathname.startsWith("/xk/runtime/dexx-eruda-")
+    url.pathname.startsWith("/xk/runtime/dexx-")
   )) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL);

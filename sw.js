@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.108-beta — offline file opening and Eruda assets */
-const SHELL = "n3xn-shell-v4-0-108";
+/* n3xn VFS SW v4.0.109-beta — Monaco recovery and offline text fallback */
+const SHELL = "n3xn-shell-v4-0-109";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -2434,6 +2434,35 @@ async function monacoAssetProxy(req, url, rel) {
   // always consult those before declaring a local runtime miss.
   let hit = await cache.match(localUrl);
   if (!hit && url.search) hit = await cache.match(canonicalUrl);
+  // Search older Monaco cache namespaces and canonical same-origin aliases.
+  // This repairs installs where warmMonaco logged success into a previous
+  // cache bucket while the active worker only checked the newest bucket.
+  if (!hit) {
+    const expectedPath = new URL(canonicalUrl).pathname;
+    for (const name of await caches.keys()) {
+      if (!/monaco|n3xn-shell/i.test(name)) continue;
+      const oldCache = await caches.open(name);
+      const keys = await oldCache.keys();
+      const key = keys.find(item => {
+        try {
+          const candidate = new URL(item.url);
+          return candidate.origin === self.location.origin &&
+            (candidate.pathname === expectedPath ||
+             candidate.pathname === "/__monaco__/npm/monaco-editor@0.52.2/" + rel ||
+             candidate.pathname === "/__monaco__/" + rel);
+        } catch (_) { return false; }
+      });
+      if (key) {
+        const recovered = await oldCache.match(key);
+        if (recovered?.ok) {
+          hit = recovered;
+          try { await cache.put(canonicalUrl, recovered.clone()); } catch (_) {}
+          console.info("[n3xn Monaco] Recovered cached asset:", name, rel);
+          break;
+        }
+      }
+    }
+  }
   if (hit && rel === "min/vs/loader.js") {
     const source = await hit.clone().text();
     if (!/requirejs|require\\s*=|define\\s*=/.test(source)) {

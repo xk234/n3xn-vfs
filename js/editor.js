@@ -276,24 +276,38 @@ async function ensureMonacoCoreOffline() {
   });
   return monacoCoreWarmPromise;
 }
+let monacoFullPackageWarmPromise = null;
 function requestMonacoOfflineWarm() {
-  if (monacoOfflineWarmRequested || !("serviceWorker" in navigator)) return;
+  if (monacoFullPackageWarmPromise) return monacoFullPackageWarmPromise;
+  if (!("serviceWorker" in navigator)) return Promise.resolve({ phase: "unavailable", error: "Service Worker is unavailable" });
   monacoOfflineWarmRequested = true;
-  const send = (worker) => {
-    if (!worker) return;
+  let finish;
+  monacoFullPackageWarmPromise = new Promise(resolve => { finish = resolve; });
+  window.__n3xnFinishMonacoPackageWarm = result => {
+    if (result.phase !== "complete") monacoOfflineWarmRequested = false;
+    finish(result);
+    window.__n3xnFinishMonacoPackageWarm = null;
+  };
+  const timeout = setTimeout(() => {
+    window.__n3xnFinishMonacoPackageWarm?.({ phase: "timeout", error: "Timed out waiting for the full Monaco package cache" });
+  }, 15 * 60 * 1000);
+  const send = worker => {
+    if (!worker) {
+      clearTimeout(timeout);
+      window.__n3xnFinishMonacoPackageWarm?.({ phase: "unavailable", error: "No active n3xn service worker" });
+      return;
+    }
     worker.postMessage({ type: "N3XN_MONACO_WARM_ALL" });
     console.info("[n3xn Monaco] Requested complete 0.52.0 offline package cache.");
   };
-  if (navigator.serviceWorker.controller) {
-    send(navigator.serviceWorker.controller);
-  } else {
-    navigator.serviceWorker.ready.then((registration) => {
-      send(navigator.serviceWorker.controller || registration.active);
-    }).catch((error) => {
-      monacoOfflineWarmRequested = false;
-      console.warn("[n3xn Monaco] Could not start offline package cache:", error);
-    });
-  }
+  if (navigator.serviceWorker.controller) send(navigator.serviceWorker.controller);
+  else navigator.serviceWorker.ready.then(registration => {
+    send(navigator.serviceWorker.controller || registration.active);
+  }).catch(error => {
+    clearTimeout(timeout);
+    window.__n3xnFinishMonacoPackageWarm?.({ phase: "error", error: error.message || String(error) });
+  });
+  return monacoFullPackageWarmPromise;
 }
 if (typeof navigator !== "undefined" && navigator.serviceWorker) {
   navigator.serviceWorker.addEventListener("message", (event) => {
@@ -304,6 +318,9 @@ if (typeof navigator !== "undefined" && navigator.serviceWorker) {
       console.info("[n3xn Monaco] Offline package cache:", data.completed + "/" + data.total, "files; cached:", data.cached, "failed:", data.failed);
     } else {
       console.info("[n3xn Monaco] Offline package cache status:", data);
+      if (["complete", "partial", "quota", "error"].includes(data.phase)) {
+        window.__n3xnFinishMonacoPackageWarm?.(data);
+      }
     }
   });
 }
@@ -312,6 +329,13 @@ let monacoBasicLanguageManifestPromise = null;
 const monacoBasicLanguageModules = new Map();
 
 async function loadMonacoBasicLanguage(meta) {
+  // Wait for the full package so non-core tokenizers never race the offline warm.
+  if (window.__n3xnMonacoPackageReady) {
+    const status = await window.__n3xnMonacoPackageReady;
+    if (status.phase !== "complete") {
+      throw new Error("Full Monaco offline package is not complete (" + status.phase + "). " + (status.error || "Reconnect and retry the offline package install."));
+    }
+  }
   let modulePromise = monacoBasicLanguageModules.get(meta.module);
   if (!modulePromise) {
     modulePromise = new Promise((resolve, reject) => {
@@ -405,6 +429,8 @@ export function initEditor() {
     // Explicitly install/verify the core package before loading its AMD entry.
     // After this step, Monaco requests are local-only and cache misses fail closed.
     await ensureMonacoCoreOffline();
+    // Warm the complete npm package in parallel with editor boot. Lazy tokenizers wait for completion.
+    window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
     // Every AMD module and worker now resolves through the same-origin SW route.
     const MONACO_MIN = new URL("/monaco/min/", window.location.origin).href;
     const MONACO_VS = MONACO_MIN + "vs";
@@ -537,7 +563,6 @@ export function initEditor() {
         } catch (error) { setIntelligenceStatus("Biome startup failed · " + (error.message || error)); }
       }
     }).catch(error => setIntelligenceStatus("tool storage unavailable · " + (error.message || error)));
-    requestMonacoOfflineWarm();
     try {
       const cl = await import("./custom-languages.js");
       const log = (msg, cls) => {

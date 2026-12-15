@@ -563,6 +563,17 @@ export async function initialize({ wisp, autoWisp = false } = {}) {
         serviceWorker.postMessage({ type: "N3XN_URL_SHUFFLE", enabled: routeShuffleEnabled });
         serviceWorker.postMessage({ type: "N3XN_URL_ROUTE_MODE", mode: routeMode });
       } catch (_) {}
+      // Register the page-side SharedWorker bridge before asking the root
+      // service worker to construct DexxServiceWorker. The SW's Bare-Mux
+      // client discovers this page through a getPort message.
+      stage = "loading-bare-mux";
+      reportInit(stage);
+      const BareMux = await timeout(loadLocalBareMux(), "Local Bare-Mux module load", 20000);
+      if (typeof BareMux?._ak44v7 !== "function") throw new Error("Local Bare-Mux connection export is missing");
+      stage = "connecting-bare-mux-shared-worker";
+      reportInit(stage);
+      bareMuxConnection = new BareMux._ak44v7(new URL("bareworker.js", BASE).href);
+
       stage = "checking-proxy-worker-database";
       reportInit(stage);
       await waitForProxyWorkerBootstrap(serviceWorker);
@@ -594,13 +605,6 @@ export async function initialize({ wisp, autoWisp = false } = {}) {
       window["dexx.17"] = controller;
       await timeout(controller.init(), "Dexx Proxy engine initialization", 25000);
 
-      stage = "loading-bare-mux";
-      reportInit(stage);
-      const BareMux = await timeout(loadLocalBareMux(), "Local Bare-Mux module load", 20000);
-      if (typeof BareMux?._ak44v7 !== "function") throw new Error("Local Bare-Mux connection export is missing");
-      stage = "connecting-bare-mux-shared-worker";
-      reportInit(stage);
-      bareMuxConnection = new BareMux._ak44v7(new URL("bareworker.js", BASE).href);
       stage = "selecting-end-to-end-tested-wisp";
       reportInit(stage, desiredWisp || "automatic pool selection");
       await selectWorkingWisp(desiredWisp);

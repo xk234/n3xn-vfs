@@ -36,7 +36,7 @@ export function detachModel(model) {
   record.disposed = true;
   for (const disposable of record.disposables) { try { disposable.dispose(); } catch (_) {} }
   attached.delete(model);
-  emit({ type: "model-detached", path: record.path, language: record.language });
+  emit({ type: "model-detached", model, path: record.path, language: record.language });
   return true;
 }
 export function getModelRecord(model) { return attached.get(model) || null; }

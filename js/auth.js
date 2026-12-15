@@ -80,9 +80,10 @@ export function showApp() {
 }
 
 export function refreshAccountList() {
-  const select = document.getElementById("account-select");
-  if (!select) return;
-  select.innerHTML = "";
+  const input = document.getElementById("account-select");
+  const list = document.getElementById("account-options");
+  if (!input || !list) return;
+  list.replaceChildren();
   let accounts = [];
   try {
     accounts = db.listAccounts() || [];
@@ -93,14 +94,14 @@ export function refreshAccountList() {
   if (accounts.length === 0) {
     const opt = document.createElement("option");
     opt.value = "";
-    opt.textContent = "No accounts — create one";
-    select.appendChild(opt);
+    opt.label = "No accounts — create one";
+    list.appendChild(opt);
   } else {
-    accounts.forEach((a) => {
+    accounts.forEach((account) => {
       const opt = document.createElement("option");
-      opt.value = a.username;
-      opt.textContent = a.username || "(unnamed)";
-      select.appendChild(opt);
+      opt.value = account.username;
+      opt.label = account.username || "(unnamed)";
+      list.appendChild(opt);
     });
   }
 }
@@ -176,5 +177,7 @@ document.getElementById("btn-logout").onclick = () => {
 };
 
 
+// Make the login form usable before the heavier workspace module graph resolves.
+showAuth();
 window.__n3xnAuthHandlersReady = true;
 try { window.__n3xnWorkspaceDiag?.log("auth.handlers.ready",{login:!!document.getElementById("login-form"),create:!!document.getElementById("create-form")}); } catch (_) {}

@@ -64,6 +64,7 @@ async function ensureBiomeWorker() {
     await ready;
     return worker;
   })().catch(error => {
+    try { biomeWorker?.terminate(); } catch (_) {}
     biomeWorker = null;
     biomeWorkerPromise = null;
     throw error;

@@ -164,13 +164,14 @@
         <main class="editor-area" id="editor-area">
           <div class="editor-toolbar">
             <div class="tabs" id="editor-tabs"></div>
+            <button type="button" class="toolbar-scroll-btn" id="runbar-scroll-left" title="Scroll file options left" aria-label="Scroll file options left">‹</button>
+            <div class="run-bar-viewport" id="run-bar-viewport">
             <div class="run-bar" id="run-bar">
               <button id="btn-save" class="btn small" title="Save file (Ctrl+S)">💾 Save</button>
               <button id="btn-intelligence-install" class="btn small ghost" title="Install Biome WASM 2.6.11 for offline linting">⚡ Install tools</button>
               <button id="btn-intelligence-check" class="btn small ghost" title="Run offline Biome diagnostics">✓ Check</button>
               <button id="btn-intelligence-format" class="btn small ghost" title="Format with offline Biome">Format</button>
               <button id="btn-intelligence-fix" class="btn small ghost" title="Apply Biome safe fixes">Safe fix</button>
-              <span id="intelligence-status" class="intelligence-status" role="status">Intelligence: not installed</span>
               <select id="editor-encoding" class="encoding-select" title="Per-file text encoding" aria-label="Text encoding" hidden>
                 <option value="utf-8">UTF-8</option><option value="utf-16le">UTF-16 LE</option><option value="utf-16be">UTF-16 BE</option><option value="windows-1252">Windows-1252</option><option value="iso-8859-1">ISO-8859-1</option>
               </select>
@@ -212,6 +213,8 @@
               <button id="btn-fs-editor" class="btn small ghost" title="Fullscreen editor">⛶</button>
               <button id="btn-preview-close-bar" class="btn small ghost hidden" title="Close preview">✕ Preview</button>
             </div>
+            </div>
+            <button type="button" class="toolbar-scroll-btn" id="runbar-scroll-right" title="Scroll file options right" aria-label="Scroll file options right">›</button>
           </div>
           <div class="editor-split" id="editor-split">
             <div id="monaco-container"></div>
@@ -266,7 +269,17 @@
     <footer class="statusbar">
       <span id="status-msg">Ready</span>
       <span id="status-stats"></span>
+      <button type="button" id="btn-notifications" class="notification-toggle" aria-expanded="false" aria-controls="notification-note" title="Workspace notifications">▤ <span id="notification-count">0</span></button>
     </footer>
+    <aside id="notification-note" class="notification-note hidden" aria-label="Workspace notifications" aria-live="polite">
+      <div class="notification-note-head">
+        <span class="notification-note-pin">📌</span><strong>Workspace notes</strong><span class="notification-note-spacer"></span>
+        <button type="button" id="btn-notifications-clear" title="Clear notifications">Clear</button>
+        <button type="button" id="btn-notifications-close" title="Close notifications" aria-label="Close notifications">×</button>
+      </div>
+      <div id="intelligence-status" class="intelligence-status" role="status">Intelligence: not installed</div>
+      <div id="notification-list" class="notification-list"><div class="notification-empty">No notifications yet.</div></div>
+    </aside>
   </div>
 
   <div id="modal-overlay" class="modal-overlay hidden">

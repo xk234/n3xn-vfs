@@ -440,9 +440,15 @@ export function initEditor() {
     // Explicitly install/verify the core package before loading its AMD entry.
     // After this step, Monaco requests are local-only and cache misses fail closed.
     await ensureMonacoCoreOffline();
-    // Warm the complete npm package in parallel with editor boot. Lazy tokenizers wait for completion.
+    // Wait for the complete pinned npm package before evaluating AMD modules.
+    // This prevents editor.main and its transitive dependencies/workers from
+    // racing the package installer and accidentally requesting uncached files.
     window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
-    // Every AMD module and worker now resolves through the same-origin SW route.
+    const packageStatus = await window.__n3xnMonacoPackageReady;
+    if (packageStatus.phase !== "complete") {
+      throw new Error("Monaco 0.52.0 offline package is incomplete (" + packageStatus.phase + "). " + (packageStatus.error || "Connect once and retry the offline package warm."));
+    }
+    // Every AMD module, language, theme, font and worker now resolves locally.
     const MONACO_MIN = new URL("/monaco/min/", window.location.origin).href;
     const MONACO_VS = MONACO_MIN + "vs";
 

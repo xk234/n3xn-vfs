@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.116-beta — cache-first all DexX Eruda editor modules */
-const SHELL = "n3xn-shell-v4-0-116";
+/* n3xn VFS SW v4.0.117-beta — warm Monaco package before AMD editor startup */
+const SHELL = "n3xn-shell-v4-0-117";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -823,6 +823,8 @@ const MONACO_CORE = [
   "min/vs/loader.js",
   "min/vs/editor/editor.main.js",
   "min/vs/editor/editor.main.css",
+  "min/vs/base/browser/ui/codicons/codicon/codicon.css",
+  "min/vs/base/browser/ui/codicons/codicon/codicon.ttf",
   "min/vs/base/worker/workerMain.js",
   "min/vs/language/html/htmlWorker.js",
   "min/vs/language/css/cssWorker.js",

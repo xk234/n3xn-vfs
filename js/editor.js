@@ -587,6 +587,28 @@ function showMediaView(html) {
   document.getElementById("empty-editor")?.classList.add("hidden");
 }
 
+function showTextFallbackView(tab) {
+  const mv = document.getElementById("media-view");
+  const mc = document.getElementById("monaco-container");
+  if (mc) mc.classList.add("hidden");
+  if (!mv) return;
+  mv.classList.remove("hidden");
+  mv.replaceChildren();
+  const wrap = document.createElement("section");
+  wrap.style.cssText = "display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;padding:12px;box-sizing:border-box";
+  const note = document.createElement("div");
+  note.textContent = "Offline text editor · Monaco is unavailable. You can still edit this file and use Save.";
+  note.style.cssText = "flex:none;color:var(--text-muted,#9aa4b2);font:12px system-ui";
+  const area = document.createElement("textarea");
+  area.spellcheck = false;
+  area.value = tab.fallbackText;
+  area.setAttribute("aria-label", "Text file editor");
+  area.style.cssText = "flex:1;min-height:240px;width:100%;resize:none;box-sizing:border-box;padding:14px;border:1px solid var(--border,#334155);border-radius:8px;background:var(--editor-bg,#080b12);color:var(--text,#e8edf5);font:13px/1.55 ui-monospace,monospace;tab-size:2;white-space:pre;overflow:auto";
+  area.addEventListener("input", () => { tab.fallbackText = area.value; tab.dirty = true; updateTabUI(); });
+  wrap.append(note, area);
+  mv.append(wrap);
+  document.getElementById("empty-editor")?.classList.add("hidden");
+}
 function showMonacoView() {
   const mv = document.getElementById("media-view");
   const mc = document.getElementById("monaco-container");
@@ -698,7 +720,21 @@ export async function openFile(path) {
     try {
       await initEditor();
     } catch (error) {
-      throw new Error("The editor is not ready yet: " + (error?.message || error));
+      // Monaco must not be a hard dependency for opening a local text file.
+      tab = {
+        path, model: null, media: false, fallback: true,
+        fallbackText: decodeText(bytes, detectedEncoding.encoding),
+        dirty: false, viewState: null, language: "plaintext",
+        encoding: detectedEncoding.encoding, bom: detectedEncoding.bom,
+        mime, originalBytes: bytes.slice()
+      };
+      openTabs.push(tab);
+      switchTo(path);
+      updateTabUI();
+      setEditingMode(true);
+      setStatus("Opened in offline text mode · Monaco unavailable: " + (error?.message || error));
+      console.warn("[n3xn Monaco] Text fallback opened:", path, error);
+      return;
     }
   }
   if (!monacoReady || !editor || !window.monaco?.editor) {
@@ -798,19 +834,20 @@ function switchTo(path) {
   const tab = openTabs.find((t) => t.path === path);
   if (editor) editor.updateOptions({ readOnly: !tab || tab.media || !tab.model });
   if (tab) {
-    if (tab.media) {
+    if (tab.fallback) {
+      if (editor) editor.setModel(null);
+      showTextFallbackView(tab);
+    } else if (tab.media) {
       if (editor) editor.setModel(null);
       renderMediaTab(tab);
     } else {
       showMonacoView();
-      if (tab.model) {
+      if (tab.model && editor) {
         editor.setModel(tab.model);
         if (tab.viewState) editor.restoreViewState(tab.viewState);
         editor.focus();
       }
-      requestAnimationFrame(() => {
-        if (editor) editor.layout();
-      });
+      requestAnimationFrame(() => { if (editor) editor.layout(); });
     }
   }
   updateTabUI();
@@ -850,6 +887,15 @@ export async function saveActive() {
   if (!activePath) return;
   const tab = openTabs.find((t) => t.path === activePath);
   if (!tab) return;
+  if (tab.fallback) {
+    const bytes = encodeText(tab.fallbackText, tab.encoding || "utf-8", !!tab.bom);
+    await fs.writeFile(activePath, bytes, { mime: tab.mime || "text/plain", encoding: tab.encoding || "utf-8", bom: !!tab.bom });
+    tab.originalBytes = bytes.slice();
+    tab.dirty = false;
+    updateTabUI();
+    setStatus("Saved " + activePath + " (offline text mode)");
+    return;
+  }
   // Media tabs are binary — do not save Monaco text over them
   if (tab.media || !tab.model) {
     setStatus("Media file — use Media editor / export to modify");

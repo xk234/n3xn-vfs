@@ -1065,7 +1065,7 @@ async function warmMonacoPackage() {
             if (!body.byteLength) { intact = false; break; }
             if (path === "min/vs/loader.js") {
               const source = new TextDecoder().decode(body);
-              if (!/requirejs|require\\s*=|define\\s*=/.test(source)) { intact = false; break; }
+              if (!/requirejs|require\s*=|define\s*=/.test(source)) { intact = false; break; }
             }
           }
           if (intact) {
@@ -1095,7 +1095,7 @@ async function warmMonacoPackage() {
             let valid = existing.ok && existing.type !== "opaque" && body.byteLength > 0 && !type.includes("text/html");
             if (valid && path === "min/vs/loader.js") {
               const source = new TextDecoder().decode(body);
-              valid = /requirejs|require\\s*=|define\\s*=/.test(source);
+              valid = /requirejs|require\s*=|define\s*=/.test(source);
             }
             if (valid) cached++;
             else await cache.delete(localUrl);
@@ -1110,7 +1110,7 @@ async function warmMonacoPackage() {
             if (!body.byteLength) throw new Error("Empty Monaco package asset");
             if (path === "min/vs/loader.js") {
               const source = new TextDecoder().decode(body);
-              if (!/requirejs|require\\s*=|define\\s*=/.test(source)) throw new Error("Invalid AMD loader in package response");
+              if (!/requirejs|require\s*=|define\s*=/.test(source)) throw new Error("Invalid AMD loader in package response");
             }
             await cache.put(localUrl, response.clone());
             cached++;
@@ -1330,14 +1330,22 @@ async function erudaPluginProxy(req, url) {
   }
   const cache = await caches.open(LOCAL_VENDOR_CACHE);
   const localUrl = self.location.origin + ERUDA_PLUGIN_PREFIX + packagePath;
-  const hit = await cache.match(localUrl);
-  if (hit) return hit;
+  let hit = await cache.match(localUrl);
+  if (hit) {
+    const type = (hit.headers.get("content-type") || "").toLowerCase();
+    const bytes = await hit.clone().arrayBuffer();
+    if (hit.ok && hit.type !== "opaque" && bytes.byteLength > 100 && !type.includes("text/html")) return hit;
+    await cache.delete(localUrl);
+    console.warn("[n3xn Eruda] Removed invalid cached plugin:", packagePath);
+  }
   try {
     const response = await fetch("https://cdn.jsdelivr.net/npm/" + packagePath, {
       mode: "cors", credentials: "omit", redirect: "follow"
     });
     const type = (response.headers.get("content-type") || "").toLowerCase();
-    if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
+    if (!response.ok || response.type === "opaque" || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
+    const bytes = await response.clone().arrayBuffer();
+    if (bytes.byteLength <= 100) throw new Error("Plugin bundle is empty or truncated");
     await cache.put(localUrl, response.clone());
     return response;
   } catch (error) {
@@ -1366,8 +1374,14 @@ async function warmErudaPlugins() {
 async function erudaAssetProxy(req, url) {
   const cache = await caches.open(ERUDA_CACHE);
   const localUrl = self.location.origin + ERUDA_PREFIX + "eruda.js";
-  const hit = await cache.match(localUrl);
-  if (hit) return hit;
+  let hit = await cache.match(localUrl);
+  if (hit) {
+    const type = (hit.headers.get("content-type") || "").toLowerCase();
+    const bytes = await hit.clone().arrayBuffer();
+    if (hit.ok && hit.type !== "opaque" && bytes.byteLength >= 10000 && !type.includes("text/html")) return hit;
+    await cache.delete(localUrl);
+    console.warn("[n3xn Eruda] Removed invalid cached Eruda bundle.");
+  }
   const candidates = [
     async () => fetch(localUrl, { cache: "reload" })
   ];
@@ -1410,11 +1424,18 @@ async function warmEruda() {
     console.warn("[n3xn Eruda] Bundle warm failed:", error);
   }
   const cssUrl = self.location.origin + ERUDA_PREFIX + "n3xn-eruda.css";
-  let cssReady = !!(await cache.match(cssUrl));
+  let cssEntry = await cache.match(cssUrl);
+  let cssReady = false;
+  if (cssEntry) {
+    const type = (cssEntry.headers.get("content-type") || "").toLowerCase();
+    const bytes = await cssEntry.clone().arrayBuffer();
+    cssReady = cssEntry.ok && !type.includes("text/html") && bytes.byteLength >= 100;
+    if (!cssReady) await cache.delete(cssUrl);
+  }
   if (!cssReady) {
     try {
       const response = await fetch(cssUrl, { cache: "reload" });
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (!response.ok || (response.headers.get("content-type") || "").toLowerCase().includes("text/html")) throw new Error("HTTP " + response.status + " / invalid stylesheet response");
       const bytes = await response.arrayBuffer();
       if (bytes.byteLength < 100) throw new Error("stylesheet is incomplete");
       await cache.put(cssUrl, new Response(bytes, {

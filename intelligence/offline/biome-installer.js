@@ -85,8 +85,15 @@ export async function installBiomeWasm({ force = false, onProgress } = {}) {
   }
   if (!("caches" in globalThis) || !("indexedDB" in globalThis)) throw new Error("Cache Storage and IndexedDB are required for offline tool installation");
   if (!force && await isBiomeInstalled()) {
+    const existing = {
+      id: "biome", version: BIOME_VERSION, package: PACKAGE_NAME,
+      license: "MIT OR Apache-2.0", installedAt: Date.now(),
+      assets: PACKAGE_FILES.map(file => LOCAL_ROOT + file.name),
+      runtime: "wasm-worker", status: "installed", verifiedExisting: true
+    };
+    await idbPut("tools", existing);
     report(onProgress, "already-installed", { message: "Biome WASM " + BIOME_VERSION + " is already cached locally." });
-    return { id: "biome", version: BIOME_VERSION, alreadyInstalled: true };
+    return { ...existing, alreadyInstalled: true };
   }
   report(onProgress, "start", { message: "Verifying the pinned Biome package…" });
   const { files, integrity, metadata } = await fetchVerifiedPackage(onProgress);

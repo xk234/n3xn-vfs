@@ -1,3 +1,4 @@
+import { idbGet } from "../offline/database.js";
 const languages = new Map();
 const tools = new Map();
 export function registerLanguage(id, descriptor = {}) {
@@ -39,9 +40,13 @@ export async function loadManifest(url = "/intelligence/manifest.json") {
   const manifest = await response.json();
   if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.tools)) throw new Error("Unsupported intelligence manifest schema");
   for (const item of manifest.tools) {
+    const installed = await idbGet("tools", item.id).catch(() => null);
+    const expectedVersion = item.targetVersion || item.version;
+    const ready = installed?.status === "installed" && installed.version === expectedVersion;
+    const hydrated = { ...item, status: ready ? "ready" : item.status };
     const existing = getTool(item.id);
-    if (existing) updateTool(item.id, item);
-    else registerTool(item);
+    if (existing) updateTool(item.id, hydrated);
+    else registerTool(hydrated);
   }
   return manifest;
 }

@@ -1,10 +1,10 @@
-# Monaco Editor 0.52.0 offline distribution
+# Monaco Editor 0.52.2 offline distribution
 
-n3xn pins the official **Monaco Editor 0.52.0** npm package. The active AMD runtime is loaded from the same-origin /monaco/min/ tree first; the service worker falls back to the exact pinned jsDelivr package and caches successful responses under the same local URLs.
+n3xn pins the official **Monaco Editor 0.52.2** npm package. The active AMD runtime is loaded from the same-origin /monaco/min/ tree first; the service worker falls back to the exact pinned jsDelivr package and caches successful responses under the same local URLs.
 
 ## Full package upload
 
-Open [the browser-based package uploader](./upload.html) (or /monaco/upload.html on the deployed site), choose the official monaco-editor-0.52.0.tgz archive, and provide a short-lived GitHub token with public_repo access. The uploader streams and unpacks the archive in the browser, validates the package/version, uploads the distribution files through GitHub's Git Data API, and commits the complete tree to the selected branch. The token stays in memory and is cleared when the run ends.
+Open [the browser-based package uploader](./upload.html) (or /monaco/upload.html on the deployed site), choose the official monaco-editor-0.52.2.tgz archive, and provide a short-lived GitHub token with public_repo access. The uploader streams and unpacks the archive in the browser, validates the package/version, uploads the distribution files through GitHub's Git Data API, and commits the complete tree to the selected branch. The token stays in memory and is cleared when the run ends.
 
 The complete npm distribution contains 1,467 files. The uploader also generates languages.json from the upstream ESM language contributions. It validates required AMD, dev, and ESM entry points before creating the commit.
 
@@ -29,7 +29,7 @@ The n3xn Eruda Console and Sources integrations use:
 - /monaco/min/vs/editor/editor.main.js
 - /monaco/min/vs/base/worker/workerMain.js
 
-The loader validates the local response before execution, then falls back to pinned jsDelivr and cdnjs mirrors if needed. Worker bootstrap URLs use the same validated base as the loader, rather than silently switching to a different package root. The worker is Monaco's supported JavaScript worker runtime; Monaco 0.52.0 does not ship an official WASM worker entry point.
+The loader validates the local response before execution, then falls back to pinned jsDelivr and cdnjs mirrors if needed. Worker bootstrap URLs use the same validated base as the loader, rather than silently switching to a different package root. The worker is Monaco's supported JavaScript worker runtime; Monaco 0.52.2 does not ship an official WASM worker entry point.
 
 The 89 language IDs in /monaco/languages.json are registered centrally. Individual language tokenizers/configuration modules load only when that language is used.
 
@@ -46,7 +46,7 @@ After the full warm succeeds, the package is available from Cache Storage offlin
 ## Provenance
 
 - Package: monaco-editor
-- Version: 0.52.0
+- Version: 0.52.2
 - Upstream: https://github.com/microsoft/monaco-editor
-- npm archive: https://registry.npmjs.org/monaco-editor/-/monaco-editor-0.52.0.tgz
+- npm archive: https://registry.npmjs.org/monaco-editor/-/monaco-editor-0.52.2.tgz
 - License: MIT; retain the upstream license and third-party notices.

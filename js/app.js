@@ -374,13 +374,12 @@ async function bootApp() {
     console.warn(e);
   }
   term.initTerminal();
-  let editorStartupError = null;
-  try {
-    await ed.initEditor();
-  } catch (error) {
-    editorStartupError = error;
-    console.warn("[n3xn] Editor startup deferred; files remain selectable:", error);
-  }
+  // Monaco is deliberately non-blocking: the shell, file tree, terminal and
+  // plugins should become usable while its offline package is being verified.
+  window.__n3xnMonacoStartup = ed.initEditor().catch((error) => {
+    console.warn("[n3xn] Monaco startup deferred; workspace remains usable:", error);
+    return null;
+  });
   try {
     const pluginHost = await import("./plugin-system.js");
     await pluginHost.bootLocalPlugins({ fs, editor: ed, terminal: term, app: window });
@@ -409,9 +408,7 @@ async function bootApp() {
       if (u) setStatus("Ready · GitHub @" + u.login);
     })
     .catch(() => {});
-  setStatus(editorStartupError
-    ? "Editor unavailable: " + (editorStartupError?.message || editorStartupError) + " · files can retry when opened"
-    : "Ready — encrypted & local");
+  setStatus("Workspace ready — encrypted & local · Monaco loading in background");
 }
 
 // ========== FILE TREE ==========

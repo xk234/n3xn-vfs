@@ -6,7 +6,7 @@ let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v3";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v5";
-const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v6";
+const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v7";
 const ERUDA_PREFIX = "/eruda/";
 const ERUDA_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
@@ -2425,82 +2425,36 @@ async function monacoAssetProxy(req, url, rel) {
   let hit = await cache.match(localUrl);
   if (hit && rel === "min/vs/loader.js") {
     const source = await hit.clone().text();
-    if (!/requirejs|require\s*=|define\s*=/.test(source)) {
+    if (!/requirejs|require\\s*=|define\\s*=/.test(source)) {
       await cache.delete(localUrl);
       hit = null;
     }
   }
   if (hit) return hit;
 
-  // The hand-maintained language manifest is a repository asset, not part of
-  // the upstream npm package. Cache it locally and keep it available offline.
-  if (rel === "languages.json") {
-    try {
-      const local = await fetch(req, { cache: "no-cache" });
-      if (local.ok && !(local.headers.get("content-type") || "").includes("text/html")) {
+  // Runtime is strictly local. A same-origin committed override is allowed,
+  // but a cache miss never falls through to jsDelivr or unpkg. Those hosts are
+  // used only by the explicit WARM_MONACO / WARM_ALL installation messages.
+  try {
+    const local = await fetch(req, { cache: "no-cache" });
+    const type = (local.headers.get("content-type") || "").toLowerCase();
+    if (local.ok && !type.includes("text/html")) {
+      if (rel !== "min/vs/loader.js" || /requirejs|require\\s*=|define\\s*=/.test(await local.clone().text())) {
         await cache.put(localUrl, local.clone());
         return local;
       }
-    } catch (_) {}
-    return new Response("Monaco language registry is not available offline.", {
-      status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Monaco-Miss": "1" }
-    });
-  }
-
-  try {
-    // Prefer a committed local override if present, then the exact pinned npm
-    // package. This keeps /monaco/ the only URL surface used by the editor.
-    let local = null;
-    try {
-      const candidate = await fetch(req, { cache: "no-cache" });
-      const type = (candidate.headers.get("content-type") || "").toLowerCase();
-      if (candidate.ok && !type.includes("text/html")) {
-        if (rel !== "min/vs/loader.js" || /requirejs|require\s*=|define\s*=/.test(await candidate.clone().text())) local = candidate;
-      }
-    } catch (_) {}
-    if (local) {
-      await cache.put(localUrl, local.clone());
-      return local;
     }
+  } catch (_) {}
 
-    const packageBases = [
-      MONACO_PACKAGE_BASE,
-      "https://unpkg.com/monaco-editor@" + MONACO_VERSION + "/"
-    ];
-    let lastError = null;
-    for (const packageBase of packageBases) {
-      try {
-        const remote = await fetch(packageBase + rel + url.search, {
-          mode: "cors", credentials: "omit", redirect: "follow"
-        });
-        const type = (remote.headers.get("content-type") || "").toLowerCase();
-        if (!remote.ok || type.includes("text/html")) {
-          throw new Error("HTTP " + remote.status + " / invalid content type " + type + " from " + packageBase);
-        }
-        if (rel === "min/vs/loader.js") {
-          const source = await remote.clone().text();
-          if (!source || source.length < 10000 || /^\\s*</.test(source) ||
-              !/requirejs|require\\s*=|define\\s*=/.test(source)) {
-            throw new Error("Invalid Monaco AMD loader source from " + packageBase);
-          }
-        }
-        await cache.put(localUrl, remote.clone());
-        return remote;
-      } catch (error) {
-        lastError = error;
-        console.warn("[n3xn Monaco] Package CDN failed:", packageBase, rel, error);
-      }
+  return new Response("Monaco " + MONACO_VERSION + " asset is not installed locally: " + rel + ". Reconnect once and use the editor's offline package installer, then reload.", {
+    status: 503,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-N3XN-Monaco-Miss": "local-install-required"
     }
-    throw lastError || new Error("No Monaco package CDN responded");
-  } catch (error) {
-    console.warn("[n3xn Monaco] Cache/network miss:", rel, error);
-    return new Response("Monaco " + MONACO_VERSION + " asset unavailable: " + rel, {
-      status: 503,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Monaco-Miss": "1" }
-    });
-  }
+  });
 }
-
 async function monacoProxy(req, url) {
   let rel = url.pathname.slice(PREFIX.length);
   const legacyPrefix = "npm/monaco-editor@0.52.2/min/";
@@ -2729,7 +2683,17 @@ self.addEventListener("message", (event) => {
     })());
   }
 
-  if (data.type === "WARM_MONACO") event.waitUntil(warmMonaco());
+  if (data.type === "WARM_MONACO") {
+    event.waitUntil((async () => {
+      try {
+        const ready = await warmMonaco();
+        const result = { type: "N3XN_MONACO_CORE_READY", version: MONACO_VERSION, ready, total: MONACO_CORE.length, complete: ready === MONACO_CORE.length };
+        try { event.source?.postMessage?.(result); } catch (_) {}
+      } catch (error) {
+        try { event.source?.postMessage?.({ type: "N3XN_MONACO_CORE_READY", version: MONACO_VERSION, ready: 0, total: MONACO_CORE.length, complete: false, error: error.message || String(error) }); } catch (_) {}
+      }
+    })());
+  }
   if (data.type === "N3XN_MONACO_WARM_ALL") {
     event.waitUntil((async () => {
       try {

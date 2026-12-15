@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.117-beta — warm Monaco package before AMD editor startup */
-const SHELL = "n3xn-shell-v4-0-117";
+/* n3xn VFS SW v4.0.118-beta — preserve Eruda bundle cache across activation */
+const SHELL = "n3xn-shell-v4-0-118";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -897,7 +897,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, INTELLIGENCE_TOOL_CACHE, DEXX_CACHE, JSPAINT_CACHE]);
+      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, ERUDA_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, INTELLIGENCE_TOOL_CACHE, DEXX_CACHE, JSPAINT_CACHE]);
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
       await loadFlags();

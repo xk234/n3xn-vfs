@@ -26,6 +26,7 @@ async function ensureBiome() {
     }
     const module = await import(jsUrl);
     if (typeof module.default === "function") await module.default({ module_or_path: wasmUrl });
+    if (typeof module.main === "function") module.main();
     if (typeof module.Workspace !== "function") throw new Error("Biome WASM package does not export Workspace");
     biomeWorkspace = new module.Workspace();
     const project = biomeWorkspace.openProject({ path: "/", openUninitialized: true });

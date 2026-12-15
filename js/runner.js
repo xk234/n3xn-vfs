@@ -29,6 +29,7 @@ import * as securityReview from "./security-review.js";
 import * as db from "./db.js";
 import { injectIntoHtml } from "./n3xn-devtools.js";
 import { createVfsFrame } from "../n3xn-cloak-privacy-tools/shell-frame.js";
+import { openN3xnRuntimeWindow } from "./runtime-window.js";
 
 let previewVisible = false;
 const blobRegistry = []; // { url, path, mime, created }
@@ -100,7 +101,7 @@ function termPrintLink(label, url) {
 }
 
 function openRuntimeWindow(url, label, features) {
-  const target = window.open(url, "_blank", features);
+  const target = openN3xnRuntimeWindow(url, label || "n3xn-window", features);
   if (target) window.__n3xnRuntimeMonitor?.registerStandaloneTarget(label || "n3xn-window", target);
   return target;
 }

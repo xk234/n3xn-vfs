@@ -150,10 +150,10 @@ export function createSettingsController(proxy, status) {
     });
     const shuffleButton = $("security-shuffle-toggle");
     shuffleButton?.addEventListener("click", () => {
-      const enabled = proxy.setUrlShuffleEnabled(!proxy.isUrlShuffleEnabled());
+      const enabled = proxy.setRouteMode(proxy.isUrlShuffleEnabled() ? "percent" : "shuffle") === "shuffle";
       renderShuffleButton();
       status(
-        enabled ? "Security URL shuffling enabled" : "Security URL shuffling disabled",
+        enabled ? "Security URL shuffling enabled for new proxy navigations" : "Security URL shuffling disabled for new proxy navigations",
         "ready"
       );
     });

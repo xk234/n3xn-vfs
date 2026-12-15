@@ -122,7 +122,8 @@ export function installHtmlEditorHost(){
   if(window.__n3xnHtmlEditorHostInstalled)return;
   window.__n3xnHtmlEditorHostInstalled=true;
   window.addEventListener("message",async(event)=>{
-    if(event.origin!==location.origin||!frame||event.source!==frame.contentWindow||!event.data)return;
+    const activeFrame=frame;
+    if(event.origin!==location.origin||!activeFrame?.isConnected||event.source!==activeFrame.contentWindow||!event.data)return;
     const data=event.data;
     if(data.type==="N3XN_HTML_EDITOR_READY"){send(frame.contentWindow,"N3XN_HTML_EDITOR_EVENT",{event:"host.ready",detail:{root:activeRoot}});return;}
     if(data.type!=="N3XN_HTML_EDITOR_REQUEST"||!data.id)return;

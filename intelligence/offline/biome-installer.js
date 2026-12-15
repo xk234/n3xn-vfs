@@ -47,7 +47,7 @@ function extractTarFiles(bytes) {
   for (const file of PACKAGE_FILES) if (!found.has(file.name)) throw new Error("Biome package is missing " + file.name);
   return found;
 }
-async function fetchVerifiedPackage() {
+async function fetchVerifiedPackage(onProgress) {
   const metadataUrl = "https://registry.npmjs.org/%40biomejs%2fwasm-web/" + BIOME_VERSION;
   const metadataResponse = await fetch(metadataUrl, { cache: "no-store", mode: "cors" });
   if (!metadataResponse.ok) throw new Error("npm registry metadata request failed: HTTP " + metadataResponse.status);
@@ -57,7 +57,7 @@ async function fetchVerifiedPackage() {
   if (!integrity) throw new Error("Biome package metadata does not provide SHA-512 integrity");
   const tarballUrl = metadata.dist?.tarball;
   if (!tarballUrl) throw new Error("Biome package tarball URL is missing");
-  report(null, "download", { asset: "package", message: "Downloading the pinned npm package…" });
+  report(onProgress, "download", { asset: "package", message: "Downloading the pinned npm package…" });
   const tarballResponse = await fetch(tarballUrl, { cache: "no-store", mode: "cors" });
   if (!tarballResponse.ok) throw new Error("Biome package download failed: HTTP " + tarballResponse.status);
   const tarball = await tarballResponse.arrayBuffer();
@@ -89,7 +89,7 @@ export async function installBiomeWasm({ force = false, onProgress } = {}) {
     return { id: "biome", version: BIOME_VERSION, alreadyInstalled: true };
   }
   report(onProgress, "start", { message: "Verifying the pinned Biome package…" });
-  const { files, integrity, metadata } = await fetchVerifiedPackage();
+  const { files, integrity, metadata } = await fetchVerifiedPackage(onProgress);
   const cache = await caches.open(BIOME_TOOL_CACHE);
   const written = [];
   try {

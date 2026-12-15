@@ -19,7 +19,7 @@
     {
       "id": "biome",
       "version": null,
-      "status": "planned",
+      "status": "installable",
       "runtime": "wasm-worker",
       "languages": [
         "javascript",

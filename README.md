@@ -336,7 +336,7 @@ The first engine target is `@biomejs/wasm-web` **2.6.11**. It is a WASM package 
 
 ### Migration status
 
-XDebug is still present as a legacy debugger while this system is built. It will be removed only after real diagnostics, quick fixes and its existing UI/callers have been migrated. No claim is made that Biome, ESLint or Tree-sitter is already active in the editor.
+XDebug is still present as a legacy debugger while this system is built. It will be removed only after real diagnostics, quick fixes and its existing UI/callers have been migrated. Biome has an explicit install flow and worker adapter; it becomes active after the user installs and verifies its local WASM package. ESLint and Tree-sitter remain planned and are not represented as active.
 
 ## ▶️ Running files and projects
 

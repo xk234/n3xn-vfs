@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.107-beta — offline file opening and Eruda assets */
-const SHELL = "n3xn-shell-v4-0-107";
+/* n3xn VFS SW v4.0.108-beta — offline file opening and Eruda assets */
+const SHELL = "n3xn-shell-v4-0-108";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

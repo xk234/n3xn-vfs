@@ -62,7 +62,7 @@ This README follows the **`beta` branch**. The branch is actively changing; the 
 ## 🧭 Contents
 
 - [Highlights](#-highlights)
-- [Main-branch implementation snapshot](#-main-branch-implementation-snapshot)
+- [Implementation snapshot](#-implementation-snapshot)
 - [Quick start](#-quick-start)
 - [Accounts and encrypted storage](#-accounts-and-encrypted-storage)
 - [Filesystem](#-filesystem)

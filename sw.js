@@ -2464,7 +2464,7 @@ async function monacoAssetProxy(req, url, rel) {
           const candidate = new URL(item.url);
           return candidate.origin === self.location.origin &&
             (candidate.pathname === expectedPath ||
-             candidate.pathname === "/__monaco__/npm/monaco-editor@0.52.2/" + rel ||
+             candidate.pathname === "/__monaco__/npm/monaco-editor@0.52.0/" + rel ||
              candidate.pathname === "/__monaco__/" + rel);
         } catch (_) { return false; }
       });

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.118-beta — preserve Eruda bundle cache across activation */
-const SHELL = "n3xn-shell-v4-0-118";
+/* n3xn VFS SW v4.0.119-beta — scrollable file options and workspace notification note */
+const SHELL = "n3xn-shell-v4-0-119";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

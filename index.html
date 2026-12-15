@@ -166,6 +166,11 @@
             <div class="tabs" id="editor-tabs"></div>
             <div class="run-bar" id="run-bar">
               <button id="btn-save" class="btn small" title="Save file (Ctrl+S)">💾 Save</button>
+              <button id="btn-intelligence-install" class="btn small ghost" title="Install Biome WASM 2.6.11 for offline linting">⚡ Install tools</button>
+              <button id="btn-intelligence-check" class="btn small ghost" title="Run offline Biome diagnostics">✓ Check</button>
+              <button id="btn-intelligence-format" class="btn small ghost" title="Format with offline Biome">Format</button>
+              <button id="btn-intelligence-fix" class="btn small ghost" title="Apply Biome safe fixes">Safe fix</button>
+              <span id="intelligence-status" class="intelligence-status" role="status">Intelligence: not installed</span>
               <select id="editor-encoding" class="encoding-select" title="Per-file text encoding" aria-label="Text encoding" hidden>
                 <option value="utf-8">UTF-8</option><option value="utf-16le">UTF-16 LE</option><option value="utf-16be">UTF-16 BE</option><option value="windows-1252">Windows-1252</option><option value="iso-8859-1">ISO-8859-1</option>
               </select>

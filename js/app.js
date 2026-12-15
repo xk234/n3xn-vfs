@@ -374,11 +374,12 @@ async function bootApp() {
     console.warn(e);
   }
   term.initTerminal();
+  let editorStartupError = null;
   try {
     await ed.initEditor();
   } catch (error) {
+    editorStartupError = error;
     console.warn("[n3xn] Editor startup deferred; files remain selectable:", error);
-    setStatus("Editor unavailable: " + (error?.message || error) + " · files can retry when opened");
   }
   try {
     const pluginHost = await import("./plugin-system.js");
@@ -408,7 +409,9 @@ async function bootApp() {
       if (u) setStatus("Ready · GitHub @" + u.login);
     })
     .catch(() => {});
-  setStatus("Ready — encrypted & local");
+  setStatus(editorStartupError
+    ? "Editor unavailable: " + (editorStartupError?.message || editorStartupError) + " · files can retry when opened"
+    : "Ready — encrypted & local");
 }
 
 // ========== FILE TREE ==========

@@ -36,7 +36,7 @@
   }
   try {
     if (!encoded) throw new Error("No encoded destination was supplied.");
-    const { decodePopoutTarget } = await import("/js/offline-proxy.js?v=popout-shuffle-1");
+    const { decodePopoutTarget } = await import("/js/offline-proxy.js?v=popout-shuffle-2");
     const target = new URL(await decodePopoutTarget(encoded));
     if (!["http:", "https:", "vfs:", "n3xn:", "file:", "data:"].includes(target.protocol)) throw new Error("Unsupported destination scheme: " + target.protocol);
     document.documentElement.dataset.n3xnTargetUrl = target.href;
@@ -89,6 +89,6 @@
   });
 })();
 </script>
-<script src="/js/proxy-page-shell-controller.js?v=dexx-popout-controls-24" data-n3xn-proxy-shell-controller="1"></script>
+<script src="/js/proxy-page-shell-controller.js?v=dexx-popout-controls-28" data-n3xn-proxy-shell-controller="1"></script>
 </body>
 </html>

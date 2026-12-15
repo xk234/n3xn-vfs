@@ -914,36 +914,103 @@ function installPenguinEruda(doc, openPanel = false) {
 
     function installDexXErudaTool(win) {
       if (!win || !win.eruda || win.__n3xnDexXErudaToolInstalled || win.eruda._isInit !== true) return false;
-      const settings = win.__DEXX_FETCHPROXY_SETTINGS__;
-      if (!settings || typeof settings.mountInto !== "function") return false;
       try {
         win.eruda.add({
           name: "DexX",
           init($el) {
-            // Eruda owns visibility of each tool panel. Keep its licia wrapper
-            // so the lifecycle methods can reveal this panel and hide it again.
             this._$el = $el;
             const host = $el && typeof $el.get === "function" ? $el.get(0) :
               ($el && $el[0]) || ($el && $el.nodeType === 1 ? $el : null);
             if (!host) throw new Error("Eruda did not provide a DexX tool container.");
-            host.style.cssText = "width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;box-sizing:border-box!important;padding:0!important;margin:0!important;";
-            const mounted = settings.mountInto(host);
-            if (!mounted) {
-              host.textContent = "DexX settings could not mount. Check the proxied page console for [DexX Eruda] diagnostics.";
-              throw new Error("DexX settings mountInto() returned false.");
-            }
+            host.style.cssText = "width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:auto!important;box-sizing:border-box!important;padding:0!important;margin:0!important;";
+            const shell = getN3xnShellWindow(win);
+            const doc = host.ownerDocument || win.document;
+            const style = doc.createElement("style");
+            style.dataset.n3xnDexxErudaTabCss = "1";
+            style.textContent = `
+              .n3xn-dexx-eruda{box-sizing:border-box;min-height:100%;padding:12px;color:var(--n3xn-eruda-text,#d9ffe0);background:var(--n3xn-eruda-bg,#020704);font:12px/1.5 system-ui,sans-serif}
+              .n3xn-dexx-eruda *{box-sizing:border-box}
+              .n3xn-dexx-eruda .de-head{display:flex;align-items:center;gap:9px;margin:0 0 12px}
+              .n3xn-dexx-eruda .de-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--n3xn-eruda-accent,#39ff14);border-radius:10px;color:var(--n3xn-eruda-accent,#39ff14);font-weight:900;font-size:17px}
+              .n3xn-dexx-eruda h3{margin:0;color:var(--n3xn-eruda-text,#d9ffe0);font-size:15px;line-height:1.2}
+              .n3xn-dexx-eruda .de-sub{margin:2px 0 0;color:var(--n3xn-eruda-muted,#78a989);font-size:10px}
+              .n3xn-dexx-eruda .de-card{margin:9px 0;padding:10px;border:1px solid var(--n3xn-eruda-border,#174b27);border-radius:9px;background:var(--n3xn-eruda-panel,#07130b)}
+              .n3xn-dexx-eruda .de-label{display:block;margin-bottom:3px;color:var(--n3xn-eruda-muted,#78a989);font-size:9px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+              .n3xn-dexx-eruda .de-value{overflow-wrap:anywhere;color:var(--n3xn-eruda-text,#d9ffe0)}
+              .n3xn-dexx-eruda .de-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+              .n3xn-dexx-eruda button{min-width:0;padding:9px 8px;border:1px solid var(--n3xn-eruda-border,#174b27);border-radius:7px;background:var(--n3xn-eruda-surface,#09170d);color:var(--n3xn-eruda-text,#d9ffe0);font:inherit;font-weight:600;cursor:pointer}
+              .n3xn-dexx-eruda button:hover,.n3xn-dexx-eruda button:focus-visible{outline:none;border-color:var(--n3xn-eruda-accent,#39ff14);background:var(--n3xn-eruda-raised,#102217)}
+              .n3xn-dexx-eruda .de-status{margin:9px 0 0;color:var(--n3xn-eruda-muted,#78a989);font-size:10px;overflow-wrap:anywhere}
+            `;
+            const panel = doc.createElement("section");
+            panel.className = "n3xn-dexx-eruda";
+            panel.innerHTML = `
+              <header class="de-head"><span class="de-mark">D</span><div><h3>DexX controls</h3><p class="de-sub">n3xn browser · Eruda integration</p></div></header>
+              <div class="de-card"><span class="de-label">Connection</span><div class="de-value" data-de-status>Checking DexX shell…</div></div>
+              <div class="de-card"><span class="de-label">Inspected document</span><div class="de-value" data-de-url></div></div>
+              <div class="de-actions">
+                <button type="button" data-de-action="window">Window settings</button>
+                <button type="button" data-de-action="browser">Browser settings</button>
+                <button type="button" data-de-action="reload">Reload page</button>
+                <button type="button" data-de-action="copy">Copy page URL</button>
+              </div>
+              <p class="de-status" data-de-feedback>Controls are connected to the active DexX browser window.</p>
+            `;
+            host.replaceChildren(style, panel);
+            const status = panel.querySelector("[data-de-status]");
+            const url = panel.querySelector("[data-de-url]");
+            const feedback = panel.querySelector("[data-de-feedback]");
+            const shellDoc = shell && shell.document;
+            const inDexxShell = !!shellDoc?.querySelector("#settings-open, #site-settings-toggle");
+            status.textContent = inDexxShell
+              ? (shell === win ? "DexX browser shell ready" : "Connected to the parent DexX browser")
+              : "Eruda is active; no DexX browser shell was detected";
+            url.textContent = String(win.location.href || "Unavailable");
+            panel.addEventListener("click", async (event) => {
+              const button = event.target.closest("button[data-de-action]");
+              if (!button) return;
+              const action = button.dataset.deAction;
+              try {
+                if (action === "window") {
+                  const control = shellDoc?.querySelector("#site-settings-toggle");
+                  if (!control) throw new Error("Window settings control is unavailable in this shell.");
+                  control.click();
+                  feedback.textContent = "Opened this window's DexX settings.";
+                } else if (action === "browser") {
+                  const control = shellDoc?.querySelector("#settings-open");
+                  if (!control) throw new Error("Browser settings control is unavailable in this shell.");
+                  control.click();
+                  feedback.textContent = "Opened DexX browser settings.";
+                } else if (action === "reload") {
+                  win.location.reload();
+                } else if (action === "copy") {
+                  const value = String(win.location.href || "");
+                  if (shell?.navigator?.clipboard?.writeText) await shell.navigator.clipboard.writeText(value);
+                  else {
+                    const field = doc.createElement("textarea");
+                    field.value = value;
+                    field.style.cssText = "position:fixed;left:-9999px;top:0";
+                    (doc.body || host).appendChild(field);
+                    field.select();
+                    const copied = doc.execCommand("copy");
+                    field.remove();
+                    if (!copied) throw new Error("Clipboard access is unavailable.");
+                  }
+                  feedback.textContent = "Page URL copied.";
+                }
+              } catch (error) {
+                feedback.textContent = error?.message || String(error);
+              }
+            });
           },
           show() { this._$el?.show?.(); return this; },
           hide() { this._$el?.hide?.(); return this; },
-          destroy() {
-            try { settings.unmount && settings.unmount(); } catch (_) {}
-            try { this._$el?.remove?.(); } catch (_) {}
-          }
+          destroy() { try { this._$el?.remove?.(); } catch (_) {} }
         });
         win.__n3xnDexXErudaToolInstalled = true;
         return true;
       } catch (error) {
-        win.console.warn("[DexX Eruda] Could not register settings tool:", error);
+        win.console.warn("[DexX Eruda] Could not register DexX tab:", error);
         return false;
       }
     }

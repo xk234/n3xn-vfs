@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.121-beta — non-blocking Monaco startup */
-const SHELL = "n3xn-shell-v4-0-124";
+const SHELL = "n3xn-shell-v4-0-125";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -705,6 +705,7 @@ const SHELL_URLS = [
   "./devtools.css",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./js/auth.js",
   "./js/app.js",
   "./js/console-capture.js",
   "./js/workspace-boot-diag.js",

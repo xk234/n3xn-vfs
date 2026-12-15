@@ -1087,7 +1087,7 @@ n3xn is **local-first**, not strictly offline-only and not a guarantee of comple
 | WSS collaboration | Configured WebSocket/WSS relay |
 | Public chat/voice | Configured signaling/relay services |
 | Web-file commands | User-specified remote URLs |
-| Runtime dependencies | External CDNs/module hosts when not cached |
+| Runtime dependencies | Each subsystem has its own policy; DexX engine assets are vendored locally, while optional runtimes may still need explicit cache warming or installation |
 | Fonts and optional assets | May load from external providers |
 
 ### Security considerations
@@ -1192,7 +1192,7 @@ Please do not include passwords, GitHub tokens, private room passwords, or other
 
 ## 📜 License
 
-n3xn VFS is distributed under the **MIT License**. See [LICENSE](LICENSE) for the full license text.
+n3xn VFS core is distributed under the **MIT License**. See [LICENSE](LICENSE). The integrated DexX-derived browser/engine code retains its upstream **GPL-3.0** terms in [dexx/DEXX-LICENSE.txt](dexx/DEXX-LICENSE.txt), and its dependency inventory is in [dexx/DEPENDENCIES.md](dexx/DEPENDENCIES.md). YukiOS-derived browser UI attribution is retained in [dexx/YUKIOS-LICENSE.txt](dexx/YUKIOS-LICENSE.txt). Third-party dependencies retain their own notices and licenses.
 
 ---
 

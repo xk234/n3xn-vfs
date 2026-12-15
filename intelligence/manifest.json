@@ -45,8 +45,7 @@
         "javascriptreact",
         "typescript",
         "typescriptreact"
-      ],
-      "targetVersion": "9.x"
+      ]
     },
     {
       "id": "tree-sitter",
@@ -60,8 +59,7 @@
         "lua",
         "html",
         "css"
-      ],
-      "targetVersion": "0.26.x"
+      ]
     }
   ]
 }

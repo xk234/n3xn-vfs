@@ -491,7 +491,7 @@ export function initEditor() {
     if (window.__n3xnSwReady) await window.__n3xnSwReady;
     // Explicitly install/verify the core package before loading its AMD entry.
     // After this step, Monaco requests are local-only and cache misses fail closed.
-    setMonacoBootState("loading", "Verifying Monaco core files…");\n    setMonacoBootState("loading", "Verifying Monaco core files…");
+    setMonacoBootState("loading", "Verifying Monaco core files…");
     await ensureMonacoCoreOffline();
     // Wait for the complete pinned npm package before evaluating AMD modules.
     // This prevents editor.main and its transitive dependencies/workers from

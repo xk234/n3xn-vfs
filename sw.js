@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.100-beta — Scramjet route canonicalization fix */
-const SHELL = "n3xn-shell-v4-0-101";
+const SHELL = "n3xn-shell-v4-0-102";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -19,7 +19,8 @@ const MONACO_PACKAGE_MANIFEST_KEY = self.location.origin + "/monaco/__package_ma
 const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_complete_" + MONACO_VERSION + ".json";
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
-const DEXX_CACHE = "n3xn-dexx-proxy-offline-v55";
+const INTELLIGENCE_TOOL_CACHE = "n3xn-intelligence-tools-v1";
+const DEXX_CACHE = "n3xn-dexx-proxy-offline-v56";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
 const DEXX_LEGACY_PREFIXES = ["/scramjet/proxy/", "/dexx/proxy/"];
@@ -678,6 +679,7 @@ const SHELL_URLS = [
   "./intelligence/core/editor-manager.js",
   "./intelligence/offline/database.js",
   "./intelligence/offline/worker-loader.js",
+  "./intelligence/offline/biome-installer.js",
   "./intelligence/workers/analysis.worker.js",
   "./n3xn-lang-highlights.js",
   "./css/theme.css",
@@ -869,7 +871,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, DEXX_CACHE, JSPAINT_CACHE]);
+      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, INTELLIGENCE_TOOL_CACHE, DEXX_CACHE, JSPAINT_CACHE]);
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
       await loadFlags();
@@ -1978,6 +1980,27 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   dexxNetworkLog(event, "observed", { handler:"service-worker-dispatch" });
   const url = new URL(req.url);
+
+  // Versioned language-tool assets are installed explicitly into this local
+  // cache. Workers import them through a same-origin virtual path so runtime
+  // analysis never needs a CDN request.
+  if (url.origin === self.location.origin && url.pathname.startsWith("/__n3xn_intelligence__/")) {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      event.respondWith(new Response("Method not allowed", { status: 405, headers: { "Allow": "GET, HEAD" } }));
+      return;
+    }
+    event.respondWith((async () => {
+      const cache = await caches.open(INTELLIGENCE_TOOL_CACHE);
+      const cached = await cache.match(new Request(url.href, { method: "GET" }));
+      if (!cached) return new Response("Offline language tool asset is not installed: " + url.pathname, {
+        status: 404,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-N3XN-Tool-Asset": "missing" }
+      });
+      if (req.method === "HEAD") return new Response(null, { status: cached.status, statusText: cached.statusText, headers: cached.headers });
+      return cached;
+    })());
+    return;
+  }
 
   // Proxy requests are intercepted only when the path contains a recognized
   // encoded target (or uses an explicit legacy /proxy/ route).

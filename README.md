@@ -12,7 +12,7 @@
 [![Platform](https://img.shields.io/badge/platform-browser-0ea5e9?style=for-the-badge)](https://github.com/xk234/n3xn-vfs)
 [![Deploy](https://img.shields.io/badge/deploy-static%20hosting-f59e0b?style=for-the-badge)](#-deployment)
 
-[**Repository**](https://github.com/xk234/n3xn-vfs) · [**Python Studio**](python/) · [**Dreamland Studio**](dreamland/) · [**Report a bug**](https://github.com/xk234/n3xn-vfs/issues) · [**Browse source**](https://github.com/xk234/n3xn-vfs/tree/main)
+[**Repository**](https://github.com/xk234/n3xn-vfs) · [**Python Studio**](python/) · [**Dreamland Studio**](dreamland/) · [**Report a bug**](https://github.com/xk234/n3xn-vfs/issues) · [**Browse source**](https://github.com/xk234/n3xn-vfs/tree/beta)
 
 </div>
 
@@ -38,38 +38,27 @@ The project brings together tools that are usually separate:
 
 It is designed to be **local-first, extensible, and deployable as static web content**. Network-dependent tools are optional; they are not the same thing as the core local filesystem.
 
-> **Project status:** The version module currently identifies this update as **v4.0.0-beta**. This is beta software. Interfaces, commands, and features can change; check the current source and in-app help output when something differs from this guide.
+> **Project status:** The version module currently identifies this update as **v4.0.101-beta**. This is beta software. Interfaces, commands, and features can change; check the current source and in-app help output when something differs from this guide.
 
 ### Implementation snapshot
 
-This README describes the v4.0.0-beta architecture update on the `vscode-ide-eruda-overhaul` branch. Runtime verification is still required before treating it as a stable release.
+This README follows the **`beta` branch**. The branch is actively changing; the source tree and current service-worker cache manifest are the implementation authority. Features described as planned or in progress are not presented as shipped.
 
-| Area | What is present in the repository | Important qualification |
+| Area | Current implementation | Status / boundary |
 |---|---|---|
-| Core application | Full `js/app.js` (~43 KB), plus the VFS, editor, terminal, runner, GitHub, collaboration, and media modules | File presence is not a guarantee that every UI path has been browser-tested |
-| Encrypted VFS | `js/db.js`, `js/crypto.js`, `js/fs.js`, and OPFS chunk streaming | OPFS stores encrypted payloads; IndexedDB holds metadata and legacy records migrate on login |
-| Compression | Separate `js/compress.js` N3C1 helper and settings controls | The current `db.js` does not import or call this helper; do not assume VFS records are compressed |
-| Themes and editor settings | `js/themes-catalog.js`, `js/settings-app.js`, `js/monaco-settings.js`, `css/crt-polish.css` | CRT Phosphor is the unified default; Monaco applies `n3xn-crt` before first paint |
-| CodeMirror | `js/codemirror-loader.js` | The loader dynamically imports CodeMirror modules; offline use depends on the service worker having cached the needed ESM dependencies |
-| Connectors | `/connectors/` and `js/connectors-app.js` | Connector values are currently stored in browser `localStorage` without encryption |
-| Anti-Blocksi | `js/anti-blocksi.js`, included by the main page and the Settings/Connectors pages | Experimental page-level behavior only; it is not a reliable way to defeat managed-device, browser, or network controls |
-| Minecraft | `mc/index.html` (~25.1 MB in the repository tree) and `js/minecraft.js` | The file is present; its runtime, offline behavior, and relay connectivity still need to be tested in the target browser |
-| Plugins | `js/plugin-system.js`, `plugins/`, and the Plugins Center | Built-ins and user-installed plugins run locally; plugins are trusted code, not sandboxed |\n| Service worker | Root `sw.js`, with shell/runtime/CDN cache logic and same-origin dependency proxy paths | Offline availability depends on successful first-time downloads, cache quota, and browser retention |
+| Core application | Static browser application with modular JavaScript, CSS, HTML pages and one origin-wide service worker | No conventional application server is required for the local VFS shell |
+| Encrypted filesystem | Account-aware VFS, Web Crypto encryption, IndexedDB metadata and OPFS-backed large file payloads | Browser quota, OPFS support and backup discipline still matter |
+| Editor | Monaco Editor 0.52.2, custom language definitions, per-file models and existing native JS/TS language services | Monaco's built-in services remain active; additional Intelligence providers are being integrated alongside them |
+| Intelligence foundation | `intelligence/`: language detection, tool registry, model lifecycle, normalized diagnostics, IndexedDB/OPFS helpers and same-origin worker loader | Foundation is connected to Monaco; no external linter/parser engine is marked ready yet |
+| Diagnostics | Existing `debug` and legacy `xdebug` paths | XDebug is still present during migration; it has not been silently replaced by the new system |
+| Offline runtime | Root `sw.js`, version-pinned Monaco package cache, local DexX assets, runtime cache helpers and the Intelligence foundation asset list | A tool is offline only after its exact assets are installed and verified in local caches |
+| DexX Browser | YukiOS-derived browser UI integrated with the newer standalone DexX/Scramjet engine, persistent per-tab frames, Cloaked pop-outs and local Bare-Mux/transport assets | The VFS root service worker remains the sole worker owner; WISP relays and destination websites remain network services |
+| Other workspaces | Python, Dreamland, HTML+ Studio, JSPaint, WorkSpaces, GitHub, collaboration, media and game tools | Individual runtimes have their own asset and connectivity requirements |
 
-**Version note:** `js/version.js`, the root page, Settings page, Connectors page, manifest, and service-worker shell cache are coordinated to `4.0.0-beta` / `n3xn-shell-v4-0-0` on this branch. The older package notes describe the v3 bootstrap and are not an installation guide for v4.
+**Version note:** The VFS shell and service-worker cache namespace are being coordinated at **4.0.101-beta** on this branch. Individual pages may still contain older static version text while their shared version module loads.
 
-**Repository shape:** the root is a static-site deployment; there is no root `functions/` directory in the current tree. The repository also contains dedicated `explorer/`, `cloaker/`, `settings/`, `connectors/`, and `mc/` pages, plus a substantial `jspaint/` subtree.
+**Offline policy:** The application is being moved toward a strict local-runtime model: runtime execution must use same-origin, pinned assets; the network may be used for an explicit installation/update step, never as a silent runtime fallback. This is an implementation target, not a claim that every optional runtime is already fully offline.
 
-
-
-## v4.0.0-beta architecture update
-
-- **CRT Phosphor theme:** unified black, red, blue, grey, and white palette; app theme tokens now bridge to legacy shell CSS variables. Monaco registers and applies the matching `n3xn-crt` theme before the editor's first paint.
-- **Workbench polish:** lightweight CSS motion, keyboard focus states, editor surface tuning, and reduced-motion support. No permanent p5/canvas animation loop is required by the core UI.
-- **Local plugin host:** built-in CRT and Monaco Workbench plugins plus an optional p5.js runtime. User-installed `.js` / `.mjs` plugins are stored inside the encrypted VFS under `/.n3xn/plugins/` and loaded from local OPFS-backed files. Plugins execute with app privileges; install only trusted code.
-- **OPFS-first file payloads:** encrypted file contents are stored in the Origin Private File System. IndexedDB retains per-account metadata and the filesystem index; LocalStorage retains the account index and small preferences. Existing encrypted IndexedDB file records are migrated after successful login without changing their encryption payload.
-- **Large-file path:** payloads larger than 8 MiB can be encrypted in bounded 4 MiB AES-GCM chunks into OPFS, with a streaming read API. Browser quota and memory limits still apply; this does not mean storage is literally unlimited.
-- **Compatibility:** browsers without OPFS, or writes that cannot be completed in OPFS, retain an IndexedDB compatibility fallback. Service-worker shell assets include the CRT stylesheet and first-party plugin modules; p5.js remains optional and is served through the same-origin offline cache proxy.
 ## 🧭 Contents
 
 - [Highlights](#-highlights)
@@ -78,6 +67,8 @@ This README describes the v4.0.0-beta architecture update on the `vscode-ide-eru
 - [Accounts and encrypted storage](#-accounts-and-encrypted-storage)
 - [Filesystem](#-filesystem)
 - [Editor and terminal](#-editor-and-terminal)
+- [n3xn Intelligence and offline tooling](#-n3xn-intelligence-and-offline-tooling)
+- [DexX Browser and proxy engine](#-dexx-browser-and-proxy-engine)
 - [Running files and projects](#-running-files-and-projects)
 - [Python and other languages](#-python-and-other-languages)
 - [The .n3-site format](#-the-n3-site-format)
@@ -267,11 +258,13 @@ n3xn integrates **Monaco Editor**, the editor engine behind Visual Studio Code.
 
 Editor capabilities include:
 
-- Syntax highlighting.
-- Multiple editor themes, including a custom n3xn dark theme.
-- Configurable font, cursor, indentation, line numbers, minimap, wrapping, and other preferences.
+- Monaco 0.52.2 with its existing JavaScript/TypeScript language services.
+- Syntax highlighting and custom language definitions through the language-highlights integration.
+- Multiple editor themes and configurable font, cursor, indentation, line numbers, minimap, wrapping, and other preferences.
 - Active-file integration with terminal and runner workflows.
-- Custom language definitions through the language-highlights integration.
+- A new `intelligence/` layer attached to Monaco models for language detection, tool registration and normalized diagnostics.
+
+The new Intelligence layer is being built to provide richer diagnostics, project-aware completion, imports, symbols and code actions without duplicating Monaco's native JS/TS providers. Its foundation is present; the actual lint/parser engines are still being installed and integrated in separate stages.
 
 ### Terminal
 
@@ -303,6 +296,47 @@ Manage custom JavaScript terminal commands:
 Custom commands are stored in the current account's metadata. Their execution is powerful: only install or run command code you trust.
 
 ---
+
+## 🧠 n3xn Intelligence and offline tooling
+
+The `intelligence/` directory is the shared home for language tooling. It is designed to become an always-available editor intelligence layer rather than another monolithic debugger.
+
+### Current foundation
+
+- `core/detect.js`: filename, extension, shebang and content-based language detection.
+- `core/registry.js`: language and tool capability registry.
+- `core/editor-manager.js`: attaches to Monaco models, tracks model changes and publishes normalized diagnostics.
+- `offline/database.js`: IndexedDB metadata plus OPFS file/index helpers.
+- `offline/worker-loader.js`: same-origin dedicated worker loader with service-worker/cache checks.
+- `workers/analysis.worker.js`: versioned message protocol shell for future analysis engines.
+- `manifest.json`: declared engine targets, runtime types and offline requirements.
+
+The editor now loads the Intelligence manifest and registers opened Monaco models with the model manager. This does not yet mean a linter is running: a tool is only considered ready when its pinned local assets and worker adapter have been installed and verified.
+
+### Tooling direction
+
+| Engine | Planned role | Execution |
+|---|---|---|
+| Biome WASM | First real lint/format engine for JavaScript, TypeScript, JSX/TSX, JSON, CSS, HTML, GraphQL, YAML and Markdown | Dedicated worker + local WASM |
+| ESLint | Compatibility for ESLint rules and plugins that Biome does not cover | Isolated dedicated worker; documented JavaScript exception |
+| Tree-sitter | Incremental syntax trees, structural parsing, symbol queries and recovery on incomplete code | Dedicated worker + pinned WASM runtime and grammar files |
+| Monaco native services | Existing JS/TS completion, diagnostics and type services | Retained and extended, not duplicated |
+
+The first engine target is `@biomejs/wasm-web` **2.6.11**. It is a WASM package intended for browser use and has no runtime dependency on Node.js. The package version is a target pin; the package is not yet marked installed in the Intelligence manifest. See the [Biome WASM package](https://www.npmjs.com/package/@biomejs/wasm-web) and [Biome project](https://biomejs.dev/).
+
+### Offline contract
+
+- No WebGPU.
+- No runtime CDN fallback.
+- Workers, WASM, grammar files, configuration and plugin assets must be same-origin and version-pinned.
+- Internet access is reserved for an explicit install/update flow.
+- IndexedDB stores manifests, settings and compact analysis results; OPFS stores larger indexes and tool data; Cache API/service worker owns executable assets.
+- If an engine is absent or corrupt, the editor reports it as unavailable rather than silently switching to a heuristic checker.
+- Offline acceptance requires installing assets, reloading with network disabled, reopening files and verifying that worker startup and diagnostics still work.
+
+### Migration status
+
+XDebug is still present as a legacy debugger while this system is built. It will be removed only after real diagnostics, quick fixes and its existing UI/callers have been migrated. No claim is made that Biome, ESLint or Tree-sitter is already active in the editor.
 
 ## ▶️ Running files and projects
 
@@ -829,6 +863,26 @@ The repository also contains `js/minecraft.js` for application-side Minecraft in
 
 ---
 
+## 🌐 DexX Browser and proxy engine
+
+The `/dexx/` route embeds the YukiOS-derived browser interface while using the separate DexX/Scramjet engine from [`xk234/dexx`](https://github.com/xk234/dexx) as its proxy runtime.
+
+### Integration boundaries
+
+- The YukiOS-derived browser UI owns tabs, address bar, bookmarks, history, suggestions, split view and browser controls.
+- `js/offline-proxy.js` owns the updated DexX controller bridge, route codec, Bare-Mux connection and WISP selection.
+- `dexx/scramjet.all.js`, `dexx/scramjet.sync.js` and `scramjet.wasm.wasm` are the local Scramjet runtime assets.
+- `bare-mux/` and `transport/libcurl.mjs` contain the locally vendored Bare-Mux and libcurl transport assets.
+- `sw.js` is the only service worker for the origin. It owns VFS routing, DexX proxy routes, worker initialization and cache policy. Do not register a second worker under `/dexx/` or `/scramjet/`.
+- Per-tab iframe names are stable, and restored tabs have a one-time blank-document recovery attempt.
+- Cloaked windows use the shared proxy route and the proxied-page shell controller for title, favicon and per-window controls.
+
+### Network boundary
+
+The browser shell and engine assets can be cached locally. **Actual browsing is not offline:** a reachable WISP relay and network access to destination websites are still required. Static hosting serves the app and does not provide outbound TCP or operate the WISP relay. A relay can observe connection metadata and whatever its implementation permits; choose relay endpoints accordingly.
+
+The standalone DexX repository is the source for proxy-engine updates. When adapting it into n3xn, preserve VFS-specific URL schemes, the single root service worker, VFS/WorkSpaces routing, Eruda integration and the YukiOS-derived UI rather than replacing the whole VFS worker or browser shell.
+
 ## 🐛 Debugging and diagnostics
 
 ### Static debugger
@@ -852,9 +906,7 @@ Commands include:
     xdebug fix
     xdebug tryfix <file>
 
-The advanced debugger provides static checks and optional runtime iframe probing. Its rules include checks for equality operators, suspicious eval-like patterns, empty catches, unused variables, React keys, floating promises, Python exception patterns, mutable defaults, image decoding, and .n3-site asset issues.
-
-Selected safe fixes can be applied through **xdebug tryfix** after confirmation. Static analysis is heuristic; it is not proof that code is correct or safe.
+The advanced debugger is the legacy XDebug implementation. It uses heuristic checks and optional runtime iframe probing; it is not a real language parser or language server. The new Intelligence system is being integrated in parallel. Keep XDebug available during migration, and do not treat its heuristic output as equivalent to parser-backed diagnostics. Selected safe fixes can still be applied through **xdebug tryfix** after confirmation.
 
 ### Project inspection
 
@@ -919,7 +971,8 @@ A simplified view of important source files:
     │   ├── chat.js
     │   ├── n3-site.js
     │   ├── nexc.js
-    │   ├── xdebug.js
+    │   ├── xdebug.js                 # legacy debugger during migration
+    │   ├── offline-proxy.js          # DexX proxy engine bridge
     │   ├── storage-backends.js
     │   ├── performance.js
     │   ├── settings-app.js
@@ -930,6 +983,10 @@ A simplified view of important source files:
     │   ├── media-editor.js
     │   ├── minecraft.js
     │   └── ...
+    ├── intelligence/                # language detection, registry, workers, offline stores
+    ├── bare-mux/                    # local Bare-Mux runtime
+    ├── transport/                   # local WISP/libcurl transport
+    ├── dexx/                        # YukiOS-derived browser UI and Scramjet runtime
     ├── settings/
     ├── connectors/
     ├── mc/
@@ -943,7 +1000,10 @@ A simplified view of important source files:
 | db.js | Accounts, IndexedDB records, metadata, import/export |
 | crypto.js | Web Crypto encryption and password derivation |
 | fs.js | Virtual directory tree and file operations |
-| editor.js | Monaco editor integration |
+| editor.js | Monaco editor and Intelligence model integration |
+| intelligence/ | Language detection, tool registry, model lifecycle, workers and offline stores |
+| offline-proxy.js | DexX controller, route codec and local Bare-Mux bridge |
+| dexx/ | YukiOS-derived browser UI, Scramjet runtime, settings and Cloaked shell |
 | terminal.js | Terminal, command parsing, aliases, custom commands |
 | runner.js | File execution and preview workflows |
 | python.js | Pyodide runtime integration |
@@ -955,7 +1015,7 @@ A simplified view of important source files:
 | n3-site.js | .n3-site processing |
 | nexc.js | .nexc parsing and execution |
 | storage-backends.js | Storage backend adapters |
-| xdebug.js | Advanced static/runtime debugging |
+| xdebug.js | Legacy heuristic debugger, pending migration to Intelligence |
 | performance.js | Device, memory, and storage diagnostics |
 | sw.js | Offline shell and dependency caching |
 
@@ -1138,7 +1198,7 @@ n3xn VFS is distributed under the **MIT License**. See [LICENSE](LICENSE) for th
 
 <div align="center">
 
-### **n3xn VFS · v3.0.9-beta**
+### **n3xn VFS · v4.0.101-beta**
 
 **A local-first workspace for building, running, and managing projects in your browser.**
 

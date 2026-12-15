@@ -1,12 +1,12 @@
 
-/* n3xn VFS SW v4.0.110-beta — Monaco 0.52.0 rollback and Bare-Mux bootstrap fix */
-const SHELL = "n3xn-shell-v4-0-110";
+/* n3xn VFS SW v4.0.111-beta — Monaco loader cache validation and modularization groundwork */
+const SHELL = "n3xn-shell-v4-0-111";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v3";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v5";
-const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v7";
+const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v8-" + MONACO_VERSION;
 const ERUDA_PREFIX = "/eruda/";
 const ERUDA_CACHE = "n3xn-eruda-assets-v2";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
@@ -981,7 +981,12 @@ async function warmMonaco() {
   const results = await Promise.all(MONACO_CORE.map(async (rel) => {
     const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel;
     try {
-      if (await cache.match(localUrl)) return true;
+      const existing = await cache.match(localUrl);
+      if (existing) {
+        if (rel !== "min/vs/loader.js" || /requirejs|require\s*=|define\s*=/.test(await existing.clone().text())) return true;
+        await cache.delete(localUrl);
+        console.warn("[n3xn Monaco] Discarded invalid cached AMD loader; fetching the pinned package copy.");
+      }
       if (rel === "languages.json") {
         const local = await fetch(localUrl, { cache: "no-cache" });
         if (local.ok && !(local.headers.get("content-type") || "").includes("text/html")) {
@@ -2481,7 +2486,7 @@ async function monacoAssetProxy(req, url, rel) {
   }
   if (hit && rel === "min/vs/loader.js") {
     const source = await hit.clone().text();
-    if (!/requirejs|require\\s*=|define\\s*=/.test(source)) {
+    if (!/requirejs|require\s*=|define\\s*=/.test(source)) {
       await cache.delete(localUrl);
       hit = null;
     }
@@ -2495,7 +2500,7 @@ async function monacoAssetProxy(req, url, rel) {
     const local = await fetch(req, { cache: "no-cache" });
     const type = (local.headers.get("content-type") || "").toLowerCase();
     if (local.ok && !type.includes("text/html")) {
-      if (rel !== "min/vs/loader.js" || /requirejs|require\\s*=|define\\s*=/.test(await local.clone().text())) {
+      if (rel !== "min/vs/loader.js" || /requirejs|require\s*=|define\\s*=/.test(await local.clone().text())) {
         await cache.put(localUrl, local.clone());
         return local;
       }

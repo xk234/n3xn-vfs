@@ -4,7 +4,7 @@ const SHELL = "n3xn-shell-v4-0-101";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
-const CDN_CACHE = "n3xn-cdn-v2";
+const CDN_CACHE = "n3xn-cdn-v3";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v5";
 const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v6";
 const ERUDA_PREFIX = "/eruda/";
@@ -821,8 +821,6 @@ const PYODIDE_CORE = [
 /** Absolute URLs warmed into CDN_CACHE */
 const EXTERNAL_CORE = [
   "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
-  "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.9/dist/index.mjs",
-  "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs",
   "https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.5/babel.min.js",
   "https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/index.js",
   "https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/+esm",

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "system": "n3xn-intelligence",
+  "systemVersion": "0.1.0",
+  "monacoVersion": "0.52.2",
+  "execution": {
+    "networkAtRuntime": false,
+    "workersRequired": true,
+    "wasmPreferred": true,
+    "webgpu": false,
+    "runtimeCdnFallback": false
+  },
+  "storage": {
+    "indexedDB": "n3xn-intelligence",
+    "indexedDBVersion": 1,
+    "opfsDirectory": "n3xn-intelligence"
+  },
+  "tools": [
+    { "id": "biome", "version": null, "status": "planned", "runtime": "wasm-worker", "languages": ["javascript", "typescript", "jsx", "tsx", "json", "css", "html", "graphql", "yaml", "markdown"] },
+    { "id": "eslint", "version": null, "status": "planned", "runtime": "dedicated-worker", "languages": ["javascript", "javascriptreact", "typescript", "typescriptreact"] },
+    { "id": "tree-sitter", "version": null, "status": "planned", "runtime": "wasm-worker", "languages": ["javascript", "typescript", "python", "lua", "html", "css"] }
+  ]
+}

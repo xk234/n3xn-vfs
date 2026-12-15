@@ -4,7 +4,7 @@ Offline-first language tooling for the n3xn VFS editor.
 
 ## Current stage: foundation connected to Monaco
 
-The editor loads the Intelligence manifest and attaches opened Monaco models to the shared model manager. This is the foundation only: no external parser/linter engine is marked ready until its local runtime, worker and WASM assets are installed and tested.
+The editor loads the Intelligence manifest and attaches opened Monaco models to the shared model manager. Biome 2.6.11 now has an explicit SHA-512-verified installer, local Cache API asset route, dedicated WASM worker, Monaco diagnostics, formatting and safe-fix controls. It becomes ready only after the user installs its exact assets and the worker initializes successfully.
 
 ## Runtime rules
 
@@ -24,7 +24,8 @@ The editor loads the Intelligence manifest and attaches opened Monaco models to 
 - `core/editor-manager.js`: Monaco model attach/detach, change tracking and normalized diagnostics.
 - `offline/database.js`: IndexedDB stores and OPFS file helpers.
 - `offline/worker-loader.js`: same-origin dedicated worker creation and cache verification.
-- `workers/analysis.worker.js`: versioned request/cancel/response protocol shell.
+- `offline/biome-installer.js`: explicit npm tarball install, SHA-512 verification, tar extraction and same-origin Cache API storage.
+- `workers/analysis.worker.js`: Biome WASM worker with syntax/lint diagnostics, formatting and safe fixes.
 - `manifest.json`: target engines, versions, languages and runtime policy.
 
 ## Engine plan
@@ -36,7 +37,7 @@ The editor loads the Intelligence manifest and attaches opened Monaco models to 
 | Tree-sitter | Incremental syntax trees, structural parsing and symbol queries | Dedicated worker + pinned WASM runtime and grammars |
 | Monaco native JS/TS | Existing language services | Retained; no duplicate provider registration |
 
-Biome 2.6.11 is the selected first target, not an installed tool yet. The package is `@biomejs/wasm-web`; see the [package](https://www.npmjs.com/package/@biomejs/wasm-web) and [Biome documentation](https://biomejs.dev/). The package version must be pinned exactly in the installer and manifest.
+Biome 2.6.11 is the first engine target. Use the editor toolbar's **Install tools** action while online; the installer verifies the npm tarball's SHA-512 integrity and caches `biome_wasm.js` and `biome_wasm_bg.wasm` under a same-origin virtual URL. The worker imports only those local assets afterward. See the [package](https://www.npmjs.com/package/@biomejs/wasm-web) and [Biome documentation](https://biomejs.dev/).
 
 ## Diagnostic contract
 
@@ -52,7 +53,7 @@ Each engine owns its own worker adapter and diagnostics namespace so clearing on
 
 ## Offline acceptance test
 
-1. Install the exact versioned engine package and all required WASM/worker/grammar assets into same-origin VFS paths.
+1. Install the exact versioned engine package and all required WASM/worker/grammar assets into the service-worker-owned same-origin cache.
 2. Verify the installed manifest, asset hashes and service-worker cache entries.
 3. Reload the VFS and open a project with network disabled.
 4. Confirm the worker starts, WASM loads locally, diagnostics appear and formatting/code actions work.

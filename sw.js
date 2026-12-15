@@ -869,15 +869,7 @@ self.addEventListener("install", (event) => {
     (async () => {
       await saveFlags();
       const cache = await caches.open(SHELL);
-      await Promise.all(SHELL_URLS.map(async (u) => {
-        try {
-          const request = new Request(new URL(u, self.registration.scope).href, { cache: "reload" });
-          const response = await fetch(request);
-          if (response.ok && !(response.headers.get("content-type") || "").toLowerCase().includes("text/html")) {
-            await cache.put(request, response.clone());
-          }
-        } catch (_) {}
-      }));
+      await Promise.all(SHELL_URLS.map((u) => cache.add(u).catch(() => null)));
       // Keep installation lean: do not block activation on optional heavy packs.
       await Promise.all([warmMonaco(), warmEruda(), warmErudaPlugins(), warmJsZip(), warmJQuery()]);
       await self.skipWaiting();

@@ -1,21 +1,153 @@
 const jobs = new Map();
+const BIOME_VERSION = "2.6.11";
+const BIOME_ROOT = "/__n3xn_intelligence__/biome/" + BIOME_VERSION + "/";
+let biomePromise = null;
+let biomeWorkspace = null;
+let biomeProjectKey = null;
+
+function reply(type, requestId, data = {}) {
+  self.postMessage({ type, requestId: requestId || null, ...data });
+}
+function normalizePath(path) {
+  let value = String(path || "untitled.js").replace(/\\/g, "/");
+  if (!value.startsWith("/")) value = "/" + value;
+  if (value.split("/").some(part => part === "..")) throw new Error("Analysis path cannot traverse outside the project root");
+  return value;
+}
+async function ensureBiome() {
+  if (biomeWorkspace) return { workspace: biomeWorkspace, projectKey: biomeProjectKey };
+  if (biomePromise) return biomePromise;
+  biomePromise = (async () => {
+    const jsUrl = new URL(BIOME_ROOT + "biome_wasm.js", self.location.origin).href;
+    const wasmUrl = new URL(BIOME_ROOT + "biome_wasm_bg.wasm", self.location.origin).href;
+    for (const url of [jsUrl, wasmUrl]) {
+      const response = await fetch(url, { cache: "only-if-cached", mode: "same-origin" }).catch(() => null);
+      if (!response?.ok) throw new Error("Biome WASM " + BIOME_VERSION + " is not installed in the local service-worker cache");
+    }
+    const module = await import(jsUrl);
+    if (typeof module.default === "function") await module.default({ module_or_path: wasmUrl });
+    if (typeof module.Workspace !== "function") throw new Error("Biome WASM package does not export Workspace");
+    biomeWorkspace = new module.Workspace();
+    const project = biomeWorkspace.openProject({ path: "/", openUninitialized: true });
+    biomeProjectKey = project.projectKey;
+    return { workspace: biomeWorkspace, projectKey: biomeProjectKey };
+  })().catch(error => { biomePromise = null; throw error; });
+  return biomePromise;
+}
+function byteOffsetToPosition(text, targetByteOffset) {
+  const target = Math.max(0, Number(targetByteOffset) || 0);
+  let bytes = 0, line = 1, column = 1, index = 0;
+  while (index < text.length && bytes < target) {
+    const cp = text.codePointAt(index);
+    const units = cp > 0xffff ? 2 : 1;
+    const size = cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
+    if (bytes + size > target) break;
+    bytes += size;
+    index += units;
+    if (cp === 10) { line++; column = 1; }
+    else column += units;
+  }
+  return { line, column };
+}
+function diagnosticMessage(item) {
+  for (const value of [item?.message, item?.description, item?.verboseMessage, item?.category]) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "Biome diagnostic";
+}
+function diagnosticSeverity(item) {
+  const raw = String(item?.severity?.kind || item?.severity || "").toLowerCase();
+  if (raw.includes("fatal") || raw.includes("error")) return "error";
+  if (raw.includes("warn")) return "warning";
+  if (raw.includes("info")) return "info";
+  return "warning";
+}
+function mapDiagnostics(diagnostics, content) {
+  return (diagnostics || []).map(item => {
+    const span = item?.location?.span || item?.span || [0, 0];
+    const start = Array.isArray(span) ? span[0] : (span.start ?? span[0] ?? 0);
+    const end = Array.isArray(span) ? span[1] : (span.end ?? span[1] ?? start + 1);
+    const from = byteOffsetToPosition(content, start);
+    const to = byteOffsetToPosition(content, Math.max(start + 1, end));
+    return {
+      source: "biome",
+      code: String(item?.category || item?.code || "biome"),
+      message: diagnosticMessage(item),
+      severity: diagnosticSeverity(item),
+      line: from.line,
+      column: from.column,
+      endLine: to.line,
+      endColumn: Math.max(from.column + 1, to.column)
+    };
+  });
+}
+function openSourceFile(workspace, projectKey, path, content, version) {
+  try { workspace.closeFile({ projectKey, path }); } catch (_) {}
+  workspace.openFile({
+    projectKey,
+    path,
+    content: { type: "fromClient", content: String(content ?? ""), version: Number(version) || 0 }
+  });
+}
+async function analyze(message) {
+  const { workspace, projectKey } = await ensureBiome();
+  const path = normalizePath(message.path);
+  const content = String(message.content ?? "");
+  openSourceFile(workspace, projectKey, path, content, message.version);
+  const result = workspace.pullDiagnostics({
+    projectKey,
+    path,
+    categories: ["syntax", "lint", "action"],
+    pullCodeActions: false
+  });
+  return { diagnostics: mapDiagnostics(result.diagnostics, content), errorCount: Number(result.errors) || 0 };
+}
+async function format(message, safeFixes = false) {
+  const { workspace, projectKey } = await ensureBiome();
+  const path = normalizePath(message.path);
+  const content = String(message.content ?? "");
+  openSourceFile(workspace, projectKey, path, content, message.version);
+  if (safeFixes) {
+    const result = workspace.fixFile({
+      projectKey,
+      path,
+      fixFileMode: "safeFixes",
+      shouldFormat: false,
+      ruleCategories: ["syntax", "lint", "action"]
+    });
+    return { content: result.code, diagnostics: [] };
+  }
+  const result = workspace.formatFile({ projectKey, path });
+  return { content: result.code, diagnostics: mapDiagnostics(result.diagnostics, content) };
+}
 self.addEventListener("message", async event => {
   const message = event.data || {};
   if (message.type === "ping") {
-    self.postMessage({ type: "pong", requestId: message.requestId || null, runtime: "n3xn-intelligence-worker", wasmAvailable: typeof WebAssembly === "object" });
+    reply("pong", message.requestId, { runtime: "n3xn-intelligence-worker", wasmAvailable: typeof WebAssembly === "object", biomeVersion: BIOME_VERSION });
     return;
   }
   if (message.type === "cancel") {
-    jobs.get(message.requestId)?.abort();
     jobs.delete(message.requestId);
     return;
   }
-  if (message.type === "analyze" || message.type === "format") {
-    self.postMessage({
-      type: "unavailable",
-      requestId: message.requestId || null,
-      tool: message.tool || null,
-      error: "No analysis tool is installed yet. This foundation worker does not run heuristic checks."
+  if (message.type === "initialize") {
+    try {
+      await ensureBiome();
+      reply("ready", message.requestId, { tool: "biome", version: BIOME_VERSION });
+    } catch (error) {
+      reply("tool-missing", message.requestId, { tool: "biome", version: BIOME_VERSION, error: error.message || String(error) });
+    }
+    return;
+  }
+  if (!["analyze", "format", "fix"].includes(message.type)) return;
+  try {
+    const result = message.type === "analyze"
+      ? await analyze(message)
+      : await format(message, message.type === "fix");
+    reply(message.type === "analyze" ? "analysis-result" : "format-result", message.requestId, {
+      tool: "biome", version: BIOME_VERSION, path: message.path, modelVersion: message.version, ...result
     });
+  } catch (error) {
+    reply("tool-error", message.requestId, { tool: "biome", version: BIOME_VERSION, error: error.message || String(error) });
   }
 });

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.113-beta — verify complete Monaco package cache before reuse */
-const SHELL = "n3xn-shell-v4-0-113";
+/* n3xn VFS SW v4.0.114-beta — local-first Monaco and Eruda integration assets */
+const SHELL = "n3xn-shell-v4-0-114";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -886,7 +886,7 @@ self.addEventListener("install", (event) => {
       const cache = await caches.open(SHELL);
       await Promise.all(SHELL_URLS.map((u) => cache.add(u).catch(() => null)));
       // Keep installation lean: do not block activation on optional heavy packs.
-      await Promise.all([warmMonaco(), warmEruda(), warmErudaPlugins(), warmJsZip(), warmJQuery()]);
+      await Promise.all([warmMonaco(), warmEruda(), warmErudaPlugins(), warmErudaIntegration(), warmJsZip(), warmJQuery()]);
       await self.skipWaiting();
     })()
   );
@@ -1354,6 +1354,52 @@ async function erudaPluginProxy(req, url) {
       status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" }
     });
   }
+}
+
+const ERUDA_INTEGRATION_ASSETS = [
+  "/js/penguin-eruda.js",
+  "/js/eruda-controls.js",
+  "/js/eruda.js",
+  "/xk/runtime/dexx-eruda-appearance.js?v=4.9.39",
+  "/xk/runtime/dexx-edit-page.js?v=4.9.41",
+  "/xk/runtime/dexx-edit-storage.js?v=4.9.17",
+  "/xk/runtime/dexx-edit-visual.js?v=4.9.41"
+];
+
+async function warmErudaIntegration() {
+  const cache = await caches.open(SHELL);
+  const results = await Promise.all(ERUDA_INTEGRATION_ASSETS.map(async path => {
+    const url = new URL(path, self.location.origin).href;
+    try {
+      const cached = await cache.match(url);
+      if (cached) {
+        const type = (cached.headers.get("content-type") || "").toLowerCase();
+        const bytes = await cached.clone().arrayBuffer();
+        if (cached.ok && !type.includes("text/html") && bytes.byteLength > 100) return true;
+        await cache.delete(url);
+      }
+      const response = await fetch(url, { cache: "reload", credentials: "same-origin" });
+      const type = (response.headers.get("content-type") || "").toLowerCase();
+      if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength <= 100) throw new Error("Asset is empty or truncated");
+      await cache.put(url, new Response(bytes, {
+        status: 200,
+        headers: {
+          "Content-Type": type || mimeFor(path),
+          "Cache-Control": "public, max-age=31536000, immutable",
+          "X-N3XN-Eruda-Integration": "1"
+        }
+      }));
+      return true;
+    } catch (error) {
+      console.warn("[n3xn Eruda] Integration asset not warmed:", path, error);
+      return false;
+    }
+  }));
+  const ready = results.filter(Boolean).length;
+  console.info("[n3xn Eruda] Modified integration assets warmed:", ready + "/" + results.length);
+  return ready;
 }
 
 async function warmErudaPlugins() {
@@ -2305,6 +2351,40 @@ self.addEventListener("fetch", (event) => {
       );
       return;
     }
+
+  // n3xn's modified Eruda integration modules are cache-first even online.
+  // Their import() URLs stay same-origin and are never routed through a CDN.
+  if (url.origin === self.location.origin && (
+    url.pathname === "/js/penguin-eruda.js" ||
+    url.pathname === "/js/eruda-controls.js" ||
+    url.pathname === "/js/eruda.js" ||
+    url.pathname.startsWith("/xk/runtime/dexx-eruda-")
+  )) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      const cached = await cache.match(req);
+      if (cached) {
+        const type = (cached.headers.get("content-type") || "").toLowerCase();
+        if (cached.ok && !type.includes("text/html")) return cached;
+        await cache.delete(req);
+      }
+      try {
+        const response = await fetch(req, { cache: "reload" });
+        const type = (response.headers.get("content-type") || "").toLowerCase();
+        if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status);
+        const bytes = await response.arrayBuffer();
+        if (bytes.byteLength <= 100) throw new Error("Empty integration module");
+        const out = new Response(bytes, { status: 200, headers: response.headers });
+        await cache.put(req, out.clone());
+        return out;
+      } catch (error) {
+        return new Response("n3xn Eruda integration asset is not installed offline: " + url.pathname, {
+          status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Eruda-Miss": "local-install-required" }
+        });
+      }
+    })());
+    return;
+  }
 
   // Fully local vendor directories. These never contact a CDN.
   if (url.origin === self.location.origin && url.pathname.startsWith(ERUDA_PLUGIN_PREFIX)) {

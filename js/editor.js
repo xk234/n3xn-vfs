@@ -239,6 +239,55 @@ const N3XN_THEME = {
 
 
 let monacoOfflineWarmRequested = false;
+
+function setMonacoBootState(state, message) {
+  const container = document.getElementById("monaco-container");
+  if (!container) return;
+  let panel = document.getElementById("n3xn-monaco-boot-state");
+  if (state === "ready") {
+    panel?.remove();
+    return;
+  }
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "n3xn-monaco-boot-state";
+    panel.className = "monaco-boot-state";
+    panel.setAttribute("role", "status");
+    panel.setAttribute("aria-live", "polite");
+    const title = document.createElement("strong");
+    title.className = "monaco-boot-title";
+    title.textContent = "Preparing Monaco";
+    const detail = document.createElement("span");
+    detail.className = "monaco-boot-detail";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "btn small primary monaco-boot-retry";
+    retry.textContent = "Retry Monaco";
+    retry.hidden = true;
+    retry.addEventListener("click", () => {
+      retry.disabled = true;
+      retry.textContent = "Retrying…";
+      initEditor().catch(error => {
+        console.warn("[n3xn Monaco] Retry failed:", error);
+      }).finally(() => {
+        if (retry.isConnected) {
+          retry.disabled = false;
+          retry.textContent = "Retry Monaco";
+        }
+      });
+    });
+    panel.append(title, detail, retry);
+    container.appendChild(panel);
+  }
+  const title = panel.querySelector(".monaco-boot-title");
+  const detail = panel.querySelector(".monaco-boot-detail");
+  const retry = panel.querySelector(".monaco-boot-retry");
+  title.textContent = state === "error" ? "Monaco needs attention" : "Preparing Monaco";
+  detail.textContent = message || (state === "error" ? "The editor could not start." : "Loading the offline editor runtime…");
+  retry.hidden = state !== "error";
+  panel.dataset.state = state;
+}
+
 let monacoCoreWarmPromise = null;
 async function ensureMonacoCoreOffline() {
   if (monacoCoreWarmPromise) return monacoCoreWarmPromise;
@@ -340,7 +389,7 @@ async function loadMonacoBasicLanguage(meta) {
     if (status.phase !== "complete" && navigator.onLine !== false) {
       // A transient CDN/quota/network failure must not permanently poison the
       // language loader. A later language activation gets one fresh warm attempt.
-      window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
+      setMonacoBootState("loading", "Loading the complete offline Monaco package. The workspace remains usable while this runs…");\n    window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
       status = await window.__n3xnMonacoPackageReady;
     }
     if (status.phase !== "complete") {
@@ -439,7 +488,7 @@ export function initEditor() {
     if (window.__n3xnSwReady) await window.__n3xnSwReady;
     // Explicitly install/verify the core package before loading its AMD entry.
     // After this step, Monaco requests are local-only and cache misses fail closed.
-    await ensureMonacoCoreOffline();
+    setMonacoBootState("loading", "Verifying Monaco core files…");\n    await ensureMonacoCoreOffline();
     // Wait for the complete pinned npm package before evaluating AMD modules.
     // This prevents editor.main and its transitive dependencies/workers from
     // racing the package installer and accidentally requesting uncached files.

@@ -653,17 +653,6 @@ export function applySizeAwareEditorOptions(sizeBytes, force) {
 }
 
 export async function openFile(path) {
-  if (!monacoReady) {
-    try {
-      await initEditor();
-    } catch (error) {
-      throw new Error("The editor is not ready yet: " + (error?.message || error));
-    }
-  }
-  if (!monacoReady || !editor || !window.monaco?.editor) {
-    throw new Error("The local editor runtime did not finish initializing. Check the n3xn Monaco offline cache and retry.");
-  }
-
   // Already open?
   let tab = openTabs.find((t) => t.path === path);
   if (tab) {
@@ -703,7 +692,18 @@ export async function openFile(path) {
     return;
   }
 
-  // Text files → Monaco
+  // Text files → Monaco. Media previews do not depend on Monaco and remain
+  // available even while the offline editor package is being installed.
+  if (!monacoReady) {
+    try {
+      await initEditor();
+    } catch (error) {
+      throw new Error("The editor is not ready yet: " + (error?.message || error));
+    }
+  }
+  if (!monacoReady || !editor || !window.monaco?.editor) {
+    throw new Error("The local editor runtime did not finish initializing. Check the n3xn Monaco offline cache and retry.");
+  }
   const text = decodeText(bytes, detectedEncoding.encoding);
   const lang = detectLanguage(path);
   const model = monaco.editor.createModel(text, lang);

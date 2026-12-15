@@ -45,6 +45,19 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <!-- The cloak module below activates only in an installed/app display mode. -->
   <script type="module" src="./n3xn-cloak-privacy-tools/cloak-shell.js"></script>
+  <script>
+    // Prevent an early click from navigating/reloading before the independent
+    // authentication module has attached its submit handler.
+    document.addEventListener("submit", function (event) {
+      const form = event.target;
+      if (!form || (form.id !== "login-form" && form.id !== "create-form")) return;
+      event.preventDefault();
+      if (!window.__n3xnAuthHandlersReady) {
+        const message = document.getElementById("auth-error");
+        if (message) message.textContent = "Authentication is still initializing. Please try again in a moment.";
+      }
+    }, true);
+  </script>
 </head>
 <body>
   <div id="auth-screen" class="screen">

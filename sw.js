@@ -1,5 +1,5 @@
 
-/* n3xn VFS SW v4.0.100-beta — Scramjet route canonicalization fix */
+/* n3xn VFS SW v4.0.102-beta — local-only Monaco, Biome and DexX runtime assets */
 const SHELL = "n3xn-shell-v4-0-102";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
@@ -51,7 +51,6 @@ function dexxNetworkLog(event, phase, extra = {}) {
 }
 const DEXX_ROUTE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const DEXX_WASM_LOCAL = new URL("./scramjet.wasm.wasm", self.location.href).href;
-const DEXX_WASM_REMOTE = "https://cdn.jsdelivr.net/gh/xk234/n3xn-vfs@beta/scramjet.wasm.wasm";
 const DEXX_DB_STORES = ["config", "cookies", "redirectTrackers", "referrerPolicies", "publicSuffixList"];
 let dexxActiveWisp = null;
 // Per-document preferences are keyed by the actual service-worker client ID.
@@ -1410,9 +1409,8 @@ async function warmDexxWasm() {
   const cache = await caches.open(SHELL);
   if (await cache.match(DEXX_WASM_LOCAL)) return true;
   try {
-    let response = await fetch(DEXX_WASM_LOCAL, { cache: "no-store" });
-    if (!response.ok) response = await fetch(DEXX_WASM_REMOTE, { mode: "cors", credentials: "omit", cache: "reload" });
-    if (!response.ok) throw new Error("Dexx Proxy WASM HTTP " + response.status);
+    const response = await fetch(DEXX_WASM_LOCAL, { cache: "no-store" });
+    if (!response.ok) throw new Error("Local Dexx Proxy WASM HTTP " + response.status);
     const bytes = await response.arrayBuffer();
     if (bytes.byteLength < 100000) throw new Error("Dexx Proxy WASM was incomplete");
     await cache.put(DEXX_WASM_LOCAL, new Response(bytes, {
@@ -2239,8 +2237,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Compatibility route for old cached /__monaco__/ URLs; it now resolves through
-  // the same cache-first, pinned-CDN fallback as the canonical /monaco/ path.
+  // Compatibility route for old cached /__monaco__/ URLs; it resolves through
+  // the same local-only cache contract as the canonical /monaco/ path.
   if (url.origin === self.location.origin && url.pathname.startsWith(PREFIX)) {
     event.respondWith(monacoProxy(req, url));
     return;

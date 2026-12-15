@@ -1,47 +1,78 @@
-# n3xn Dexx Proxy backend
+# DexX Browser integration in n3xn VFS
 
-The Dexx browser UI and all static engine files live at **/dexx/**. The root service worker reserves **/scramjet/** for proxy traffic only; it is not a browser-shell or static-asset directory.
+The browser UI and the proxy engine are separate layers:
 
-Proxy URLs can use either /dexx/ or /scramjet/ as their visible route prefix. The root n3xn service worker owns the origin-wide fetch scope and normalizes proxy requests to the currently initialized engine config at the final routing boundary. **Do not register a second service worker under either path.**
+- The UI under `/dexx/` is the YukiOS-derived browser interface, adapted to the n3xn VFS application and retaining its attribution in [YUKIOS-LICENSE.txt](YUKIOS-LICENSE.txt).
+- The proxy engine is adapted from the newer [`xk234/dexx` main branch](https://github.com/xk234/dexx/tree/main).
+- The root `/sw.js` is the **only service worker** for this origin. It owns VFS, WorkSpaces, DexX and Scramjet routing. Do not register another worker under `/dexx/` or `/scramjet/`.
 
-## Modular browser layout
+## Layout
 
-- index.html, app.css: browser shell and styling, served directly from /dexx/.
-- app.js: browser orchestration and tab lifecycle.
-- modules/settings.js: transport selection and Security Shuffling controls.
-- ../js/offline-proxy.js: controller, Wisp/Bare-Mux transport, route codec, and frame API.
-- api.js: public n3xn application facade.
-- bareworker.js: Bare-Mux SharedWorker.
-- scramjet.all.js, scramjet.sync.js: pinned Dexx engine bundles.
-- ../scramjet.wasm.wasm: root WASM asset used by the engine.
-- ../sw.js: single origin-wide service worker for both route prefixes, response rewriting, caching, and VFS/WorkSpaces routing.
+| Path | Responsibility |
+|---|---|
+| `index.html`, `app.css` | Browser shell and styling |
+| `app.js` | Browser orchestration, tab lifecycle, navigation and YukiOS store adapter |
+| `browser-view.js`, `browser-native.css` | YukiOS-derived native browser UI |
+| `browser-compat.js`, `browser-dom.js`, `browser-tab-menu.js` | Compatibility and DOM helpers |
+| `window-controls.js`, `modules/settings.js`, `settings-page.js` | Per-site settings, window controls, transport and route settings |
+| `../js/offline-proxy.js` | Updated DexX controller bridge, route codec, Bare-Mux and WISP lifecycle |
+| `../js/proxy-page-shell-controller.js` | Title/favicon bridge, Cloaked window controls and page integration |
+| `bareworker.js` | DexX Bare-Mux SharedWorker entry point |
+| `scramjet.all.js`, `scramjet.sync.js` | Scramjet browser/controller bundles |
+| `../scramjet.wasm.wasm` | Local Scramjet WASM runtime |
+| `../bare-mux/` | Locally vendored Bare-Mux browser bundle and worker |
+| `../transport/libcurl.mjs` | Locally vendored libcurl/WISP transport |
+| `../sw.js` | Single origin-wide worker: proxy routing, database setup, failover and offline shell cache |
 
-## Eruda integration
+## Updated engine integration
 
-Both the Dexx browser shell and proxied HTML responses use the same /js/penguin-eruda.js integration as ordinary n3xn HTML previews. In proxied documents, the root service worker injects that script and the integration fetches the Eruda bundle through the trusted shell, creates a persistent blob: URL, and executes the bundle inside the page frame. This keeps Eruda's modules out of the proxy URL rewriter while retaining the full n3xn tool set and enhancements.
+The VFS branch adapts the newer standalone DexX engine rather than copying its standalone application architecture wholesale.
 
-The root worker pins the official Eruda 3.4.3 bundle and caches it at /eruda/eruda.js; see /eruda/README.md.
+Ported engine updates include:
 
-## Security Shuffling
+- Local Bare-Mux bundle loading instead of the previous CDN module import.
+- Local libcurl transport asset path.
+- Updated WISP pool selection and transport lifecycle.
+- Stable `name` and `id` values for each managed proxy iframe.
+- A bounded one-time retry when a restored proxy tab remains on `about:blank` / `about:srcdoc`.
+- Updated Cloaked proxied-page controller and per-site controls.
+- Route-mode settings aligned with the newer engine.
 
-The Dexx settings panel has a dedicated **Disable Security Shuffling** / **Enable Security Shuffling** control. This toggles the reversible route codec. Shuffling is URL obfuscation, not encryption, access control, or a browser-security feature. Existing shuffled URLs remain decodable after the setting is disabled.
+The browser adapter retains n3xn-specific behavior: `vfs:///`, `n3xn:///` and `file:///` routes; VFS file access; the shared YukiOS UI; root-worker DexX database/config initialization; WorkSpaces integration; and n3xn Eruda hooks. Do not replace `sw.js` with the standalone repository's worker.
 
-## Monaco
+## Frame and navigation lifecycle
 
-The Eruda Console and Sources tools use the same pinned Monaco 0.52.0 runtime. They prefer the same-origin /monaco/min/ package tree and its worker bootstrap, then fall back to the exact CDN version. The root worker caches core files on install. The full 1,467-file distribution is warmed only on explicit request and a completion marker prevents repeated package downloads. The complete package is not yet committed to this branch; see /monaco/README.md and /monaco/upload.html.
+- Each tab owns one persistent Scramjet iframe in the shared YukiOS viewport.
+- The iframe has a stable browsing-context name and DOM id.
+- Tab switching changes visibility; it does not recreate the proxy iframe.
+- If a restored navigation is still blank after the recovery delay, DexX retries it once.
+- Local VFS routes bypass remote proxy navigation and continue through the root worker's VFS bridge.
 
-Monaco uses its supported JavaScript worker runtime; there is no official Monaco WASM worker in this package version.
+## Eruda and Cloaked windows
 
-## Local VFS URLs and API
+The VFS Eruda integration remains owned by `/js/penguin-eruda.js`, `/js/eruda-controls.js` and `/eruda/`. Proxied documents receive the same n3xn bridge through the root worker and proxy shell integration.
 
-The browser accepts vfs:/// and n3xn:/// paths. These map to /__n3xn__/vfs/ and ask the signed-in n3xn root page to read/write files through the existing VFS module.
+Cloaked windows use the shared DexX route and proxied-page shell controller. The VFS integration keeps its own popup writing/bootstrapping flow and VFS-aware route handling; standalone-only assumptions must not be copied over it.
 
-The module /js/offline-proxy.js exposes window.n3xn.proxy and window["$n3xn-proxy"]:
+## Offline and network boundaries
 
-- initialize({ wisp }), setWisp(url)
-- createFrame(container, url, options) / openUrl(...)
-- injectScript(frame, source, options), injectStyle(frame, css, options)
-- evaluate(frame, source), registerInitScript(source, id), onFrameLoad(callback)
-- getStatus(), getController(), getBareMuxConnection(), vfsUrl(path)
+The browser shell, Scramjet bundle, WASM, Bare-Mux bundle, libcurl transport and UI assets are same-origin assets and are included in the root worker's shell cache list.
 
-The root worker remains the sole service-worker owner. Static UI assets are ordinary same-origin files; proxy traffic is isolated under the matching visible prefix.
+That does **not** make web browsing itself offline. A WISP relay must be reachable, and destination websites require network access. Cloudflare Pages serves static app files; it does not provide the WISP relay or arbitrary outbound TCP.
+
+No runtime CDN fallback is intended for the vendored DexX engine dependencies. If a local asset is missing, the engine should fail clearly rather than silently changing its runtime source.
+
+## Updating from standalone DexX
+
+When syncing `xk234/dexx`:
+
+1. Compare `js/offline-proxy.js`, `js/proxy-page-shell-controller.js`, `dexx/window-controls.js`, and relevant browser navigation changes.
+2. Port engine fixes while preserving the VFS-specific URL schemes and root-worker contract.
+3. Update local Bare-Mux/transport/Scramjet assets and their licenses as needed.
+4. Add every new executable asset to the root `SHELL_URLS` cache list and bump the service-worker shell/cache versions.
+5. Bump module query versions in `dexx/index.html`, `dexx/popout.html` and imports.
+6. Run syntax, path and offline-cache checks. Then test the deployed browser with two tabs, restored tabs, VFS routes, Cloaked windows and Eruda.
+
+## Licensing
+
+The top-level n3xn VFS license remains MIT. The standalone DexX source repository is GPL-3.0; its code and vendored dependencies retain their upstream notices and licenses. YukiOS-derived browser UI attribution remains in [YUKIOS-LICENSE.txt](YUKIOS-LICENSE.txt). Keep the applicable license and attribution files with copied or adapted code.

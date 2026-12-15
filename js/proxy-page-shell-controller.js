@@ -35,7 +35,7 @@
         if (found) {
           window.__n3xnProxyControllerRetrying = false;
           const script = document.createElement("script");
-          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-24", location.origin).href;
+          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-28", location.origin).href;
           script.dataset.n3xnProxyControllerRetry = "1";
           (document.head || document.documentElement).appendChild(script);
         } else if (++attempts < 60) {
@@ -114,7 +114,11 @@
       windowControls?.refresh();
     }
   };
-  import("/dexx/window-controls.js?v=dexx-window-controls-14").then(({ initWindowControls }) => {
+  import("/dexx/window-controls.js?v=dexx-window-controls-17").then(({ initWindowControls }) => {
+    if (window.__N3XN_DEXX_WINDOW_CONTROLS && window.__N3XN_DEXX_SHELL_TAB) {
+      windowControls = window.__N3XN_DEXX_WINDOW_CONTROLS;
+      shellTab = window.__N3XN_DEXX_SHELL_TAB;
+    } else {
     shellTab = {
       url: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
       realUrl: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
@@ -126,6 +130,12 @@
     };
     windowControls = initWindowControls({ getActiveTab: () => shellTab, onChange: () => applyIdentity(page.contentDocument?.title || shellTab?.title, icon.href), actions: { toggleSettings: () => (settingsButton && !settingsButton.hidden ? settingsButton : document.getElementById("site-settings-toggle"))?.click(), toggleF5: () => windowControls?.setSetting("extraInfo", !windowControls.getSettings(shellTab).extraInfo, "window"), reload: () => { try { page.contentWindow.location.reload(); } catch (_) {} } } });
     window.__N3XN_DEXX_CONTROLS_READY = true;
+    window.__N3XN_DEXX_WINDOW_CONTROLS = windowControls;
+    window.__N3XN_DEXX_SHELL_TAB = shellTab;
+    }
+    // Once the proxied page is available, apply per-window policies to that
+    // frame rather than only to the outer pop-out iframe.
+    if (shellTab?.frame) shellTab.frame.frame = page;
     shellTab.windowSettings = windowControls.forUrl(shellTab.url);
     windowControls.apply(shellTab);
     settingsButton?.setAttribute("aria-label", "Open Site Settings");
@@ -194,14 +204,14 @@
         try { realIcon = new URL("/favicon.ico", currentTargetUrl).href; } catch (_) {}
         icon.onerror = () => {
           if (readIdentityOverrides().favicon || !currentTargetUrl) return;
-          try { const host = new URL(currentTargetUrl).hostname; icon.href = "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=64"; } catch (_) {}
+          try { const host = new URL(currentTargetUrl).hostname; icon.href = "/dexx/icons/dexx-icon.svg?site=" + encodeURIComponent(host) + "&sz=64"; } catch (_) {}
         };
       }
       applyIdentity(title, realIcon || icon.href);
       applyPinUserScript();
       icon.onerror = () => {
-        if (readIdentityOverrides().favicon || !currentTargetUrl || icon.href.includes("google.com/s2/favicons")) return;
-        try { const host = new URL(currentTargetUrl).hostname; icon.href = "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=64"; } catch (_) {}
+        if (readIdentityOverrides().favicon) return;
+        icon.href = "/dexx/icons/dexx-icon.svg";
       };
 
       if (observer) observer.disconnect();

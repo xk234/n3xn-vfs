@@ -1,7 +1,7 @@
 /**
- * n3xn VFS v4.0.107-beta
+ * n3xn VFS v4.0.108-beta
  */
-export const VERSION = "4.0.107-beta";
+export const VERSION = "4.0.108-beta";
 export const VERSION_LABEL = "v" + VERSION;
 export const CODENAME =
   "CRT phosphor · account themes · modular Theme Studio · OPFS-first encrypted VFS · Monaco 0.52.2 · n3xn Intelligence offline language tooling foundation · Hacked Eruda visual editor · DexX Visual Editor v4.9.41 · DexX Scramjet engine with local Bare-Mux/libcurl transport · YukiOS-derived browser UI · WISP relay failover · N3XN WorkSpaces · HTML+ Studio · JSPaint integration";

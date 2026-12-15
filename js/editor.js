@@ -239,6 +239,43 @@ const N3XN_THEME = {
 
 
 let monacoOfflineWarmRequested = false;
+let monacoCoreWarmPromise = null;
+async function ensureMonacoCoreOffline() {
+  if (monacoCoreWarmPromise) return monacoCoreWarmPromise;
+  monacoCoreWarmPromise = (async () => {
+    if (!("serviceWorker" in navigator)) throw new Error("Offline Monaco requires the n3xn service worker");
+    if (!navigator.serviceWorker.controller) {
+      await Promise.race([
+        new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true })),
+        new Promise(resolve => setTimeout(resolve, 12000))
+      ]);
+    }
+    const controller = navigator.serviceWorker.controller;
+    if (!controller) throw new Error("The n3xn service worker is not controlling this page yet. Reload the VFS once and reopen the editor.");
+    const result = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        navigator.serviceWorker.removeEventListener("message", onMessage);
+        reject(new Error("Timed out while preparing the local Monaco 0.52.2 runtime"));
+      }, 90000);
+      const onMessage = event => {
+        const data = event.data;
+        if (data?.type !== "N3XN_MONACO_CORE_READY" || data.version !== "0.52.2") return;
+        clearTimeout(timeout);
+        navigator.serviceWorker.removeEventListener("message", onMessage);
+        resolve(data);
+      };
+      navigator.serviceWorker.addEventListener("message", onMessage);
+      controller.postMessage({ type: "WARM_MONACO" });
+    });
+    if (!result.complete) throw new Error("Monaco offline core is incomplete (" + result.ready + "/" + result.total + "). Connect once, retry the editor install, then reload.");
+    console.info("[n3xn Monaco] Local runtime verified:", result.ready + "/" + result.total);
+    return result;
+  })().catch(error => {
+    monacoCoreWarmPromise = null;
+    throw error;
+  });
+  return monacoCoreWarmPromise;
+}
 function requestMonacoOfflineWarm() {
   if (monacoOfflineWarmRequested || !("serviceWorker" in navigator)) return;
   monacoOfflineWarmRequested = true;
@@ -365,8 +402,10 @@ export function initEditor() {
 
   monacoLoading = (async () => {
     if (window.__n3xnSwReady) await window.__n3xnSwReady;
+    // Explicitly install/verify the core package before loading its AMD entry.
+    // After this step, Monaco requests are local-only and cache misses fail closed.
+    await ensureMonacoCoreOffline();
     // Every AMD module and worker now resolves through the same-origin SW route.
-    // The SW serves cache-first and fills the 0.52.2 package cache on first use.
     const MONACO_MIN = new URL("/monaco/min/", window.location.origin).href;
     const MONACO_VS = MONACO_MIN + "vs";
 

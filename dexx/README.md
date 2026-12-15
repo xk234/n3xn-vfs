@@ -50,7 +50,7 @@ The browser adapter retains n3xn-specific behavior: `vfs:///`, `n3xn:///` and `f
 
 ## Eruda and Cloaked windows
 
-The VFS Eruda integration remains owned by `/js/penguin-eruda.js`, `/js/eruda-controls.js` and `/eruda/`. Proxied documents receive the same n3xn bridge through the root worker and proxy shell integration.
+The VFS Eruda integration uses the exact Hacked Eruda bundle and stylesheet from `xk234/fetch-proxy` branch `s` (`/eruda/eruda.js`, `/eruda/n3xn-eruda.css`, `/js/penguin-eruda.js`, and `/js/eruda-controls.js`). The VFS root page, HTML+ Studio, JSPaint, and DexX proxied-page frames share this bootstrap. Its DexX visual editor dependencies are vendored under `/xk/runtime/` and precached by the single root worker. The Monaco loader is adapted to VFS's local-only Monaco 0.52.2 path; no CDN fallback is used.
 
 Cloaked windows use the shared DexX route and proxied-page shell controller. The VFS integration keeps its own popup writing/bootstrapping flow and VFS-aware route handling; standalone-only assumptions must not be copied over it.
 

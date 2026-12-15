@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.102-beta — local-only Monaco, Biome and DexX runtime assets */
-const SHELL = "n3xn-shell-v4-0-102";
+/* n3xn VFS SW v4.0.103-beta — Hacked Eruda + DexX Visual Editor v4.9.41 */
+const SHELL = "n3xn-shell-v4-0-103";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -8,7 +8,7 @@ const CDN_CACHE = "n3xn-cdn-v3";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v5";
 const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v7";
 const ERUDA_PREFIX = "/eruda/";
-const ERUDA_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js";
+const ERUDA_CACHE = "n3xn-eruda-assets-v2";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
 const MONACO_VERSION = "0.52.2";
@@ -708,6 +708,10 @@ const SHELL_URLS = [
   "./js/proxy-page-shell.js",
   "./js/proxy-page-shell-controller.js",
   "./js/runtime-agent.js",
+  "./xk/runtime/dexx-eruda-appearance.js?v=4.9.39",
+  "./xk/runtime/dexx-edit-page.js?v=4.9.41",
+  "./xk/runtime/dexx-edit-storage.js?v=4.9.17",
+  "./xk/runtime/dexx-edit-visual.js?v=4.9.41",
   "./dexx/index.html",
   "./dexx/popout.html",
   "./dexx/popout.css",
@@ -1296,13 +1300,12 @@ async function warmErudaPlugins() {
 }
 
 async function erudaAssetProxy(req, url) {
-  const cache = await caches.open(LOCAL_VENDOR_CACHE);
+  const cache = await caches.open(ERUDA_CACHE);
   const localUrl = self.location.origin + ERUDA_PREFIX + "eruda.js";
   const hit = await cache.match(localUrl);
   if (hit) return hit;
   const candidates = [
-    async () => fetch(localUrl, { cache: "reload" }),
-    async () => fetch(ERUDA_BUNDLE_URL, { mode: "cors", credentials: "omit", cache: "force-cache", redirect: "follow" })
+    async () => fetch(localUrl, { cache: "reload" })
   ];
   let lastError = null;
   for (const load of candidates) {

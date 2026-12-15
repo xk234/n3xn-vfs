@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "system": "n3xn-intelligence",
-  "systemVersion": "0.1.0",
+  "systemVersion": "0.2.0",
   "monacoVersion": "0.52.2",
   "execution": {
     "networkAtRuntime": false,
@@ -16,8 +16,52 @@
     "opfsDirectory": "n3xn-intelligence"
   },
   "tools": [
-    { "id": "biome", "version": null, "status": "planned", "runtime": "wasm-worker", "languages": ["javascript", "typescript", "jsx", "tsx", "json", "css", "html", "graphql", "yaml", "markdown"] },
-    { "id": "eslint", "version": null, "status": "planned", "runtime": "dedicated-worker", "languages": ["javascript", "javascriptreact", "typescript", "typescriptreact"] },
-    { "id": "tree-sitter", "version": null, "status": "planned", "runtime": "wasm-worker", "languages": ["javascript", "typescript", "python", "lua", "html", "css"] }
+    {
+      "id": "biome",
+      "version": null,
+      "status": "planned",
+      "runtime": "wasm-worker",
+      "languages": [
+        "javascript",
+        "typescript",
+        "jsx",
+        "tsx",
+        "json",
+        "css",
+        "html",
+        "graphql",
+        "yaml",
+        "markdown"
+      ],
+      "targetVersion": "2.6.11"
+    },
+    {
+      "id": "eslint",
+      "version": null,
+      "status": "planned",
+      "runtime": "dedicated-worker",
+      "languages": [
+        "javascript",
+        "javascriptreact",
+        "typescript",
+        "typescriptreact"
+      ],
+      "targetVersion": "9.x"
+    },
+    {
+      "id": "tree-sitter",
+      "version": null,
+      "status": "planned",
+      "runtime": "wasm-worker",
+      "languages": [
+        "javascript",
+        "typescript",
+        "python",
+        "lua",
+        "html",
+        "css"
+      ],
+      "targetVersion": "0.26.x"
+    }
   ]
 }

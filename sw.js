@@ -1,17 +1,17 @@
 
-/* n3xn VFS SW v4.0.111-beta — Monaco loader cache validation and modularization groundwork */
-const SHELL = "n3xn-shell-v4-0-111";
+/* n3xn VFS SW v4.0.112-beta — fix service worker startup initialization order */
+const SHELL = "n3xn-shell-v4-0-112";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v3";
 const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v5";
-const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v8-" + MONACO_VERSION;
 const ERUDA_PREFIX = "/eruda/";
 const ERUDA_CACHE = "n3xn-eruda-assets-v2";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
 const MONACO_VERSION = "0.52.0";
+const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v8-" + MONACO_VERSION;
 const JSPAINT_CACHE = "xkpaint-shell-v3";
 const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONACO_VERSION + "/";
 const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco-editor@" + MONACO_VERSION + "/flat";

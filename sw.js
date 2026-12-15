@@ -1,17 +1,17 @@
 
-/* n3xn VFS SW v4.0.112-beta — fix service worker startup initialization order */
-const SHELL = "n3xn-shell-v4-0-112";
+/* n3xn VFS SW v4.0.113-beta — verify complete Monaco package cache before reuse */
+const SHELL = "n3xn-shell-v4-0-113";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
 const CDN_CACHE = "n3xn-cdn-v3";
-const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v5";
+const LOCAL_VENDOR_CACHE = "n3xn-local-vendor-v6";
 const ERUDA_PREFIX = "/eruda/";
-const ERUDA_CACHE = "n3xn-eruda-assets-v2";
+const ERUDA_CACHE = "n3xn-eruda-assets-v3";
 const ERUDA_PLUGIN_PREFIX = "/eruda-plugins/";
 const MONACO_LOCAL_PREFIX = "/monaco/";
 const MONACO_VERSION = "0.52.0";
-const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v8-" + MONACO_VERSION;
+const MONACO_CDN_CACHE = "n3xn-monaco-cdn-v9-" + MONACO_VERSION;
 const JSPAINT_CACHE = "xkpaint-shell-v3";
 const MONACO_PACKAGE_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@" + MONACO_VERSION + "/";
 const MONACO_PACKAGE_LIST_URL = "https://data.jsdelivr.com/v1/package/npm/monaco-editor@" + MONACO_VERSION + "/flat";
@@ -1024,17 +1024,6 @@ async function warmMonacoPackage() {
   if (monacoPackageWarmPromise) return monacoPackageWarmPromise;
   monacoPackageWarmPromise = (async () => {
     const cache = await caches.open(MONACO_CDN_CACHE);
-    const savedComplete = await cache.match(MONACO_PACKAGE_COMPLETE_KEY);
-    if (savedComplete) {
-      try {
-        const marker = await savedComplete.json();
-        if (marker.complete === true && marker.version === MONACO_VERSION && marker.total > 0) {
-          const result = { ...marker, phase: "complete", skipped: true };
-          console.info("[n3xn Monaco] Full package already cached; skipping repeat warm:", result);
-          return result;
-        }
-      } catch (_) {}
-    }
     const send = async (detail) => {
       try {
         const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -1059,6 +1048,39 @@ async function warmMonacoPackage() {
       .map(file => String(file.name || "").replace(/^\/+/, ""))
       .filter((path, index, all) => path && all.indexOf(path) === index);
     if (!paths.length) throw new Error("Monaco package manifest is empty");
+    // Completion markers are only hints: Cache Storage may evict individual
+    // entries while leaving the marker. Verify every package path before skip.
+    const savedComplete = await cache.match(MONACO_PACKAGE_COMPLETE_KEY);
+    if (savedComplete) {
+      try {
+        const marker = await savedComplete.json();
+        if (marker.complete === true && marker.version === MONACO_VERSION && marker.total === paths.length) {
+          let intact = true;
+          for (const path of paths) {
+            const entry = await cache.match(self.location.origin + MONACO_LOCAL_PREFIX + path);
+            if (!entry || !entry.ok || entry.type === "opaque") { intact = false; break; }
+            const type = (entry.headers.get("content-type") || "").toLowerCase();
+            if (type.includes("text/html")) { intact = false; break; }
+            const body = await entry.clone().arrayBuffer();
+            if (!body.byteLength) { intact = false; break; }
+            if (path === "min/vs/loader.js") {
+              const source = new TextDecoder().decode(body);
+              if (!/requirejs|require\\s*=|define\\s*=/.test(source)) { intact = false; break; }
+            }
+          }
+          if (intact) {
+            const result = { ...marker, phase: "complete", skipped: true, verified: paths.length };
+            console.info("[n3xn Monaco] Full package verified intact; skipping repeat warm:", result);
+            return result;
+          }
+          console.warn("[n3xn Monaco] Completion marker was stale; repairing missing or invalid package entries.");
+          await cache.delete(MONACO_PACKAGE_COMPLETE_KEY);
+        }
+      } catch (error) {
+        console.warn("[n3xn Monaco] Could not verify prior completion marker; rebuilding:", error);
+        await cache.delete(MONACO_PACKAGE_COMPLETE_KEY);
+      }
+    }
     let completed = 0, cached = 0, failed = 0, cursor = 0, quotaFailure = null;
     await send({ phase: "start", total: paths.length, completed, cached, failed });
     const worker = async () => {
@@ -1066,14 +1088,30 @@ async function warmMonacoPackage() {
         const path = paths[cursor++];
         const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + path;
         try {
-          if (await cache.match(localUrl)) {
-            cached++;
-          } else {
+          const existing = await cache.match(localUrl);
+          if (existing) {
+            const type = (existing.headers.get("content-type") || "").toLowerCase();
+            const body = await existing.clone().arrayBuffer();
+            let valid = existing.ok && existing.type !== "opaque" && body.byteLength > 0 && !type.includes("text/html");
+            if (valid && path === "min/vs/loader.js") {
+              const source = new TextDecoder().decode(body);
+              valid = /requirejs|require\\s*=|define\\s*=/.test(source);
+            }
+            if (valid) cached++;
+            else await cache.delete(localUrl);
+          }
+          if (!await cache.match(localUrl)) {
             const response = await fetch(MONACO_PACKAGE_BASE + path, {
               mode: "cors", credentials: "omit", redirect: "follow"
             });
             const type = (response.headers.get("content-type") || "").toLowerCase();
-            if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
+            if (!response.ok || response.type === "opaque" || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
+            const body = await response.clone().arrayBuffer();
+            if (!body.byteLength) throw new Error("Empty Monaco package asset");
+            if (path === "min/vs/loader.js") {
+              const source = new TextDecoder().decode(body);
+              if (!/requirejs|require\\s*=|define\\s*=/.test(source)) throw new Error("Invalid AMD loader in package response");
+            }
             await cache.put(localUrl, response.clone());
             cached++;
           }

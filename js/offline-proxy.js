@@ -4,8 +4,8 @@
  * controller assets, Bare-Mux worker, browser UI, and app-facing APIs.
  */
 export const DEFAULT_WISP = "wss://hurt-agata-liventcord-api-7072e9a6.koyeb.app/";
-const BARE_MUX_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.9/dist/index.mjs";
-const EPOXY_URL = "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-transport@2.1.28/dist/index.mjs";
+const BARE_MUX_SCRIPT = new URL("../bare-mux/bare-mux.js", import.meta.url).href;
+const EPOXY_URL = new URL("../transport/libcurl.mjs", import.meta.url).href;
 const BASE = new URL("../dexx/", import.meta.url);
 // Each browser UI owns a matching visible proxy route. The shared root SW
 // normalizes both prefixes only at the engine boundary.
@@ -151,7 +151,7 @@ function dexxCodecEncode(value, forcedMode) {
 }
 // Pop-out shell query values always use Scramjet's shuffle codec. This is
 // deliberately independent of the active proxy-route codec configured in Dexx.
-export function encodePopoutTarget(value) { return dexxCodecEncode(value, "shuffle"); }
+export function encodePopoutTarget(value, mode = "shuffle") { return dexxCodecEncode(value, mode); }
 export function decodePopoutTarget(value) { return dexxCodecDecode(value); }
 
 function dexxCodecDecode(value) {
@@ -427,6 +427,23 @@ function reportInit(phase, detail = null, level = "info") {
   try { (console[level] || console.info).call(console, "[Dexx Proxy]", phase, detail || ""); } catch (_) {}
 }
 
+async function loadLocalBareMux() {
+  if (typeof window !== "undefined" && typeof window._0zzl94?._ak44v7 === "function") return window._0zzl94;
+  await new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-dexx-baremux="1"]');
+    if (existing) { existing.addEventListener("load", resolve, { once: true }); existing.addEventListener("error", reject, { once: true }); return; }
+    const script = document.createElement("script");
+    script.src = BARE_MUX_SCRIPT;
+    script.async = true;
+    script.dataset.dexxBaremux = "1";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Could not load local Bare-Mux bundle: " + script.src));
+    document.head.appendChild(script);
+  });
+  if (typeof window._0zzl94?._ak44v7 !== "function") throw new Error("Local Bare-Mux bundle did not expose its connection class");
+  return window._0zzl94;
+}
+
 function timeout(promise, label, ms = 15000) {
   let timer;
   return Promise.race([
@@ -437,7 +454,7 @@ function timeout(promise, label, ms = 15000) {
 
 async function waitForServiceWorkerControl() {
   if (!("serviceWorker" in navigator)) throw new Error("Service workers are unavailable");
-  const registration = await timeout(navigator.serviceWorker.ready, "n3xn service worker activation", 15000);
+  const registration = await timeout(navigator.serviceWorker.ready, "DexX service worker activation", 15000);
   const currentController = navigator.serviceWorker.controller;
 
   // Do not call registration.update() on every proxy startup. It can start a
@@ -475,7 +492,7 @@ async function waitForServiceWorkerControl() {
       resolve();
     };
     navigator.serviceWorker.addEventListener("controllerchange", changed);
-  }), "n3xn service worker control", 12000);
+  }), "DexX service worker control", 12000);
   return navigator.serviceWorker.controller;
 }
 
@@ -484,7 +501,7 @@ async function waitForProxyWorkerBootstrap(serviceWorker) {
     const channel = new MessageChannel();
     const timer = setTimeout(() => {
       channel.port1.close();
-      reject(new Error("The root worker did not answer the Dexx bootstrap message."));
+      reject(new Error("The DexX service worker did not answer its bootstrap message."));
     }, 10000);
     channel.port1.onmessage = (event) => {
       clearTimeout(timer);
@@ -536,7 +553,7 @@ export async function initialize({ wisp, autoWisp = false } = {}) {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    let stage = "waiting-for-root-service-worker";
+    let stage = "waiting-for-dexx-service-worker";
     try {
       reportInit(stage);
       const serviceWorker = await waitForServiceWorkerControl();
@@ -556,7 +573,7 @@ export async function initialize({ wisp, autoWisp = false } = {}) {
       const { DexxController } = window.$dexx_01();
       if (typeof DexxController !== "function") throw new Error("Dexx Proxy controller is unavailable");
       stage = "initializing-controller";
-      reportInit(stage, "Using the n3xn root service worker and " + PREFIX + " route");
+      reportInit(stage, "Using the standalone DexX service worker and " + PREFIX + " route");
       controller = new DexxController({
         prefix: PREFIX,
         codec: { encode: dexxCodecEncode, decode: dexxCodecDecode },
@@ -579,11 +596,11 @@ export async function initialize({ wisp, autoWisp = false } = {}) {
 
       stage = "loading-bare-mux";
       reportInit(stage);
-      const BareMux = await timeout(import(BARE_MUX_URL), "Bare-Mux module load", 20000);
-      if (typeof BareMux.BareMuxConnection !== "function") throw new Error("BareMuxConnection export is missing");
+      const BareMux = await timeout(loadLocalBareMux(), "Local Bare-Mux module load", 20000);
+      if (typeof BareMux?._ak44v7 !== "function") throw new Error("Local Bare-Mux connection export is missing");
       stage = "connecting-bare-mux-shared-worker";
       reportInit(stage);
-      bareMuxConnection = new BareMux.BareMuxConnection(new URL("bareworker.js", BASE).href);
+      bareMuxConnection = new BareMux._ak44v7(new URL("bareworker.js", BASE).href);
       stage = "selecting-end-to-end-tested-wisp";
       reportInit(stage, desiredWisp || "automatic pool selection");
       await selectWorkingWisp(desiredWisp);
@@ -670,6 +687,8 @@ export async function createFrame(container, url = "", options = {}) {
   const iframe = getFrameElement(frame);
   if (!iframe) throw new Error("Dexx Proxy could not create an iframe");
   iframe.title = options.title || "n3xn proxied application";
+  if (options.name) iframe.name = String(options.name);
+  if (options.id) iframe.id = String(options.id);
   iframe.referrerPolicy = "no-referrer";
   iframe.style.width = "100%";
   iframe.style.height = "100%";

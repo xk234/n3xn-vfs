@@ -75,4 +75,4 @@ When syncing `xk234/dexx`:
 
 ## Licensing
 
-The top-level n3xn VFS license remains MIT. The standalone DexX source repository is GPL-3.0; its code and vendored dependencies retain their upstream notices and licenses. YukiOS-derived browser UI attribution remains in [YUKIOS-LICENSE.txt](YUKIOS-LICENSE.txt). Keep the applicable license and attribution files with copied or adapted code.
+The n3xn VFS core license remains MIT. The adapted DexX source is GPL-3.0; see [DEXX-LICENSE.txt](DEXX-LICENSE.txt). The copied dependency inventory is [DEPENDENCIES.md](DEPENDENCIES.md), and Bare-Mux's local notice is [../bare-mux/LICENSE.txt](../bare-mux/LICENSE.txt). YukiOS-derived browser UI attribution remains in [YUKIOS-LICENSE.txt](YUKIOS-LICENSE.txt). Keep every applicable license and attribution file with copied or adapted code.

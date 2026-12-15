@@ -710,7 +710,6 @@ const SHELL_URLS = [
   "./js/eruda.js",
   "./eruda/eruda.js",
   "./eruda/n3xn-eruda.css",
-  ...ERUDA_PLUGIN_PACKAGES.map((packagePath) => "./eruda-plugins/" + packagePath),
   "./js/proxy-page-shell.js",
   "./js/proxy-page-shell-controller.js",
   "./js/runtime-agent.js",

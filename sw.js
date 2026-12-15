@@ -806,6 +806,7 @@ const SHELL_URLS = [
   "./js/python.js",
   "./js/react-runner.js",
   "./js/runner.js",
+  "./js/runtime-window.js",
   "./js/workspaces.js",
   "./js/security-review.js",
   "./js/runtime-monitor.js",

@@ -6,7 +6,9 @@ const DEFAULTS = Object.freeze({
   cloak:true, brightness:100, contrast:100, saturation:100, zoom:100,
   graphics:"auto", extraInfo:true, fps:true,
   f5Location:true, f5Title:true, f5Network:true, f5Viewport:true,
-  f5Mode:"hover-eruda", f5ShowCloak:false
+  f5Mode:"hover-eruda", f5ShowCloak:false, f5ShowLanguage:true, f5ShowWebRTC:true,
+  f5ShowHeading:true, f5TextColor:"#39ff14", f5TextOpacity:70, f5FontSize:24,
+  f5Opacity:5, f5MaxHeight:70, f5DestinationLimit:32, deviceProfile:"auto"
 });
 
 function storageFor(win) {
@@ -87,6 +89,19 @@ export function installDexXErudaTab(win=window,doc=win.document){
           <div class="card"><div class="muted">INSPECTED DOCUMENT</div><div data-url></div><div class="muted" data-origin></div></div>
           <div class="card"><label>Settings scope<select data-scope><option value="global">Global defaults</option><option value="window">This site / window</option></select></label>
           <label>Graphics profile<select data-setting="graphics"><option value="auto">Auto (recommended)</option><option value="performance">Performance</option><option value="quality">Quality</option><option value="pixelated">Low-power / pixelated</option></select></label>
+          <label>Language<select data-setting="language"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="ja-JP">Japanese</option><option value="ko-KR">Korean</option><option value="zh-CN">Chinese (Simplified)</option><option value="auto">Browser default</option></select></label>
+          <label>Region<select data-setting="region"><option>US</option><option>GB</option><option>CA</option><option>AU</option><option>NZ</option><option>MX</option><option>BR</option><option>FR</option><option>DE</option><option>ES</option><option>JP</option><option>KR</option><option>CN</option></select></label>
+          <label>Device profile<select data-setting="deviceProfile"><option value="auto">Auto-detect</option><option value="chromebook">Chromebook</option><option value="laptop">Laptop</option><option value="pc">PC / desktop</option><option value="phone">Phone</option><option value="tablet">Tablet</option><option value="ipod">iPod</option><option value="windows">Windows</option></select></label>
+          <label>F5 behavior<select data-setting="f5Mode"><option value="hover-eruda">Show on Eruda hover</option><option value="always">Always show</option><option value="off">Off</option></select></label>
+          <label>F5 text color <input type="text" data-setting="f5TextColor" maxlength="24"></label>
+          <label>F5 text opacity <input type="range" min="10" max="100" step="5" data-setting="f5TextOpacity"></label>
+          <label>F5 font size <input type="range" min="10" max="48" step="1" data-setting="f5FontSize"></label>
+          <label>F5 background opacity <input type="range" min="0" max="30" step="1" data-setting="f5Opacity"></label>
+          <label>F5 maximum height <input type="range" min="20" max="90" step="5" data-setting="f5MaxHeight"></label>
+          <label>Show F5 language <input type="checkbox" data-setting="f5ShowLanguage"></label>
+          <label>Show F5 WebRTC <input type="checkbox" data-setting="f5ShowWebRTC"></label>
+          <label>Show F5 cloak status <input type="checkbox" data-setting="f5ShowCloak"></label>
+          <label>Prefer English content <input type="checkbox" data-setting="englishFirst"></label>
           <label>WebRTC / media<select data-setting="webrtc"><option value="ask">Ask / browser default</option><option value="block">Block media capture</option><option value="allow">Allow media capture</option></select></label>
           <label>Page zoom<select data-setting="zoom"><option>75</option><option>90</option><option>100</option><option>110</option><option>125</option></select></label>
           <label>Brightness <input type="range" min="50" max="150" step="5" data-setting="brightness"></label>

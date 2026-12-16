@@ -68,7 +68,7 @@ function make(tag,attrs={},label=""){
 export function installDexXErudaTab(win=window,doc=win.document){
   if(!win||!doc||!win.eruda||win.eruda._isInit!==true)return false;
   const instance=win.eruda;
-  if(instance.get?.("dexx")){win.__n3xnDexXErudaToolInstalled=true;return true;}
+  if(instance.get?.("dexx")||instance.get?.("DexX")){win.__n3xnDexXErudaToolInstalled=true;return true;}
   // A previous registration can survive a failed Eruda panel mount. Retry if
   // the actual tool is absent instead of trusting the old boolean flag.
   win.__n3xnDexXErudaToolInstalled=false;
@@ -85,7 +85,7 @@ export function installDexXErudaTab(win=window,doc=win.document){
       init($el){
         const root=$el?.get?.(0)||$el?.[0]||$el?.el||$el;
         if(!root?.appendChild)throw new Error("Eruda did not provide a DexX tool root.");
-        root.style.cssText="width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:auto!important;box-sizing:border-box!important;padding:0!important;margin:0!important;display:block!important;";
+        root.style.cssText="width:100%;height:auto;min-height:100%;max-height:none;overflow:auto;box-sizing:border-box;padding:0;margin:0;position:relative;";
         const style=doc.createElement("style");
         style.textContent=`
           .n3xn-dexx-tab{min-height:100%;padding:12px;box-sizing:border-box;background:var(--n3xn-eruda-bg,#000000);color:var(--n3xn-eruda-text,#f2f4f8);font:12px/1.5 system-ui,sans-serif}

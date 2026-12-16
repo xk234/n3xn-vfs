@@ -77,7 +77,7 @@ function installDrag(node,key,onTap) {
   const finish=event=>{if(!drag||drag.id!==event.pointerId)return;const moved=drag.moved;drag=null;try{node.releasePointerCapture(event.pointerId);}catch(_){}if(moved){event.preventDefault();event.stopPropagation();}};
   node.addEventListener("pointerup",finish);node.addEventListener("pointercancel",finish);if(onTap)node.addEventListener("click",onTap);
 }
-function saveGlobalDefaults(){writeJson(GLOBAL_PREFS_KEY,DEFAULTS);}
+function saveGlobalDefaults(){writeJson(GLOBAL_PREFS_KEY,{...DEFAULTS,graphicsProfileExplicit:true});}
 function getKeybinds(){return readJson(KEYBINDS_KEY,{});}
 function keybindLabel(binding){return binding?[binding.ctrl&&"Ctrl",binding.alt&&"Alt",binding.shift&&"Shift",binding.meta&&"Meta",binding.code].filter(Boolean).join("+"):"Not set";}
 function isTypingTarget(target){return !!target?.closest?.("input,textarea,select,[contenteditable=true]");}
@@ -280,7 +280,7 @@ function buildControls() {
 }
 export function initWindowControls(options={}) {
   getActiveTab=options.getActiveTab||getActiveTab;onChange=options.onChange||onChange;actionHandlers=options.actions||actionHandlers;
-  try{Object.assign(DEFAULTS,readJson(GLOBAL_PREFS_KEY,{}));}catch(_){}
+  try{const saved=readJson(GLOBAL_PREFS_KEY,{});if(saved.graphics==="performance"&&saved.graphicsProfileExplicit!==true){saved.graphics="auto";writeJson(GLOBAL_PREFS_KEY,saved);}Object.assign(DEFAULTS,saved);}catch(_){}
   buildControls();
   const globalSave=$("global-window-defaults-save");
   if(globalSave){const lang=$("global-page-language"),region=$("global-page-region"),english=$("global-english-first");if(lang)lang.value=DEFAULTS.language;if(region)region.value=DEFAULTS.region;if(english)english.checked=DEFAULTS.englishFirst!==false;globalSave.addEventListener("click",()=>{DEFAULTS.language=lang?.value||"en-US";DEFAULTS.region=region?.value||"US";DEFAULTS.englishFirst=!!english?.checked;saveGlobalDefaults();const tab=getActiveTab();if(tab)applyToTab(tab);globalSave.textContent="Saved";setTimeout(()=>globalSave.textContent="Save language defaults",1400);});}

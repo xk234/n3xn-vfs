@@ -3,3 +3,16 @@
 #algorithm option[value="d3xx-cipher"]{color:#45ff9a;font-weight:700}.file-vault{border-color:#286c4c;box-shadow:inset 0 0 24px #20e8790b}.file-title{color:#70ffad}
 
 .cover-length-label{display:block;margin:0 16px 12px;max-width:360px}.cover-length-label select{display:block}.cover-length-label small{display:block;margin-top:6px;color:#648a79;font:10px/1.5 system-ui,sans-serif;letter-spacing:0}
+
+/* D3XX sequential multi-file mode */
+.batch-vault{margin-top:14px;border-color:#287a50;box-shadow:inset 0 0 30px #22e9850c,0 0 18px #22e98508}
+.batch-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.batch-selection{margin:11px 0 8px;padding:10px;border:1px solid #1b3931;background:#050b0b;color:#a9d9bd;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.batch-progress{height:7px;background:#020706;border:1px solid #1e4936;overflow:hidden}
+.batch-progress>div{height:100%;width:0;background:linear-gradient(90deg,#1b8e56,#45ff9a,#398cff);box-shadow:0 0 12px #45ff9a88;transition:width .16s ease}
+.batch-progress-text{min-height:27px;padding:8px 0;color:#75d69e;font-size:9px;letter-spacing:.06em;overflow-wrap:anywhere}
+.batch-encrypt{width:100%;min-height:40px;margin-top:5px;border:1px solid #45ff9a;border-radius:3px;background:linear-gradient(100deg,#0c4a30,#102d25 65%,#102746);color:#eafff2;font:700 11px ui-monospace,monospace;letter-spacing:.1em;cursor:pointer;box-shadow:0 0 15px #2de98719}
+.batch-encrypt:hover:not(:disabled){box-shadow:0 0 20px #2de98744}
+.batch-encrypt:disabled{opacity:.42;cursor:not-allowed}
+.batch-vault p{margin-top:10px}
+@media(max-width:700px){.batch-actions>*{flex:1 1 100%}}

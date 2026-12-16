@@ -102,7 +102,7 @@ function termPrintLink(label, url) {
   el.scrollTop = el.scrollHeight;
 }
 
-function openRuntimeWindow(url, label, features) {
+export function openBlobWindow(url, label, features) {
   const target = openN3xnRuntimeWindow(url, label || "n3xn-window", features);
   if (target) window.__n3xnRuntimeMonitor?.registerStandaloneTarget(label || "n3xn-window", target);
   return target;
@@ -280,7 +280,7 @@ export async function runHtmlWindow(path) {
       const rewritten = gr.rewriteCdnImports(f.text(), runSettings);
       if (rewritten !== f.text()) {
         const { url } = createBlobFromText(rewritten, "text/html", "html-offline:" + path);
-        const opened = openRuntimeWindow(url, "html-offline:" + path);
+        const opened = openBlobWindow(url, "html-offline:" + path);
         termPrint(`Opened HTML window (CDN→offline rewrite): ${path}`, "ok");
         return url;
       }

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.149-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
-const SHELL = "n3xn-shell-v4-0-149";
+/* n3xn VFS SW v4.0.150-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
+const SHELL = "n3xn-shell-v4-0-150";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -669,6 +669,9 @@ const SHELL_URLS = [
   "./js/performance-hud.js",
   "./js/performance-matrix-eruda.js",
   "./assets/boot/n3xn-sigil.svg",
+  "./mc/index.html",
+  "./mc/launch.js",
+  "./mc/launch.css",
   "./",
   "./index.html",
   "./preinstalled.json",

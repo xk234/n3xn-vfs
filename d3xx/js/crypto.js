@@ -26,3 +26,41 @@ export async function d3xxEncryptBytes(input,password="",metadata={},options={})
 export async function d3xxDecryptBytes(cover,password=""){const s=String(cover).trim();if(!s.startsWith("{{#")||!s.endsWith("#}}"))throw Error("Expected D3XX {{# ... #}} framing.");const p=d3xxFromQ(s.slice(3,-3));if(p.length<66||p[0]!==68||p[1]!==51||p[2]!==88||p[3]!==51||p[4]!==1)throw Error("Unknown or damaged D3XX packet.");const flags=p[5];if(flags&~1)throw Error("Unsupported D3XX flags.");const header=p.slice(0,50),v=new DataView(p.buffer,p.byteOffset,p.byteLength),size=v.getUint32(6,false);if(size>D3XX_MAX_RESTORE)throw Error("Restore blocked: output exceeds the 512 MiB safety limit.");const salt=p.slice(22,38),iv=p.slice(38,50),key=await derive(d3xxPass(password),salt,["decrypt"]),plain=new Uint8Array(await subtle().decrypt({name:"AES-GCM",iv,additionalData:header,tagLength:128},key,p.slice(50)));if(plain.length<4)throw Error("D3XX metadata is missing.");const m=new DataView(plain.buffer,plain.byteOffset,plain.byteLength).getUint32(0,false);if(m>plain.length-4)throw Error("D3XX metadata length is invalid.");let metadata={};try{metadata=JSON.parse(fromBytes(plain.slice(4,4+m)));}catch(_){throw Error("D3XX metadata is invalid.");}let bytes=plain.slice(4+m);if(flags&1)bytes=await d3xxStream(bytes,"gunzip");if(bytes.length!==size)throw Error("D3XX decompressed size check failed.");return{bytes,metadata,compressed:!!(flags&1)};}
 export async function d3xxEncryptText(s,password="",options={}){return d3xxEncryptBytes(toBytes(s),password,{kind:"text",encoding:"utf-8"},options);}
 export async function d3xxDecryptText(s,password=""){const r=await d3xxDecryptBytes(s,password);return{...r,text:fromBytes(r.bytes)};}
+
+const D3XX_BUNDLE_CHUNK_SIZE=2*1024*1024;
+const d3xxYield=()=>new Promise(resolve=>setTimeout(resolve,0));
+/**
+ * Build one portable D3XX bundle without reading the whole selection into RAM.
+ * Every file is read sequentially in 2 MiB slices; each slice is independently
+ * compressed (only retained when smaller) and authenticated/encrypted.
+ */
+export async function d3xxEncryptFileBundle(fileList,password="",options={},onProgress=()=>{}){
+ const files=Array.from(fileList||[]).filter(file=>file&&typeof file.slice==="function");
+ if(!files.length)throw Error("Choose at least one file or folder first.");
+ const totalBytes=files.reduce((sum,file)=>sum+(Number(file.size)||0),0);
+ const parts=["D3XX-BUNDLE/1\n",'{"format":"D3XX-BUNDLE","version":1,"entries": ['];
+ let completedBytes=0;
+ for(let fileIndex=0;fileIndex<files.length;fileIndex++){
+  const file=files[fileIndex],relativePath=String(file.webkitRelativePath||file.name||("file-"+fileIndex)).replace(/\\/g,"/").replace(/^\/+/, "");
+  const pathPacket=await d3xxEncryptText(JSON.stringify({path:relativePath,name:file.name||relativePath.split("/").pop(),size:file.size,lastModified:file.lastModified||0,mime:file.type||"application/octet-stream"}),password,options);
+  if(fileIndex)parts.push(",");
+  parts.push("{\"path\":",JSON.stringify(pathPacket),",\"chunks\":[");
+  const chunkCount=Math.max(1,Math.ceil(file.size/D3XX_BUNDLE_CHUNK_SIZE));
+  for(let chunkIndex=0;chunkIndex<chunkCount;chunkIndex++){
+   const start=chunkIndex*D3XX_BUNDLE_CHUNK_SIZE,end=Math.min(file.size,start+D3XX_BUNDLE_CHUNK_SIZE);
+   const bytes=new Uint8Array(await file.slice(start,end).arrayBuffer());
+   const packet=await d3xxEncryptBytes(bytes,password,{kind:"bundle-chunk",fileIndex,chunkIndex,chunkCount},{coverLength:options.coverLength});
+   if(chunkIndex)parts.push(",");
+   parts.push(JSON.stringify(packet));
+   completedBytes+=bytes.length;
+   onProgress({phase:"encrypting",fileIndex,fileCount:files.length,fileName:relativePath,chunkIndex:chunkIndex+1,chunkCount,bytesDone:completedBytes,totalBytes,percent:totalBytes?Math.min(100,completedBytes/totalBytes*100):((fileIndex+1)/files.length*100)});
+   await d3xxYield();
+  }
+  parts.push("]}");
+  onProgress({phase:"file-complete",fileIndex,fileCount:files.length,fileName:relativePath,bytesDone:completedBytes,totalBytes,percent:totalBytes?Math.min(100,completedBytes/totalBytes*100):((fileIndex+1)/files.length*100)});
+  await d3xxYield();
+ }
+ parts.push("]}");
+ const blob=new Blob(parts,{type:"application/vnd.n3xn.d3xx"});
+ return{blob,fileCount:files.length,totalBytes};
+}

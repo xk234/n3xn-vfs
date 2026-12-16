@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>n3xn Virtual FileSystem v4.0.153-beta</title>
+  <title>n3xn Virtual FileSystem v4.0.154-beta</title>
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="n3xn VFS" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="assets/boot/n3xn-sigil.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/boot/n3xn-sigil.svg" />
   <script src="js/boot-loader.js"></script>
   <script src="js/console-capture.js" data-n3xn="safe"></script>
   <script src="js/runtime-monitor.js" data-n3xn-runtime-host="1"></script>
@@ -63,7 +63,7 @@
 <body>
   <div id="auth-screen" class="screen">
     <div class="auth-container glow-box">
-      <h1 class="logo">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.153-beta</small></h1>
+      <h1 class="logo">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.154-beta</small></h1>
       <p class="subtitle" style="font-size:12px;opacity:.8">Optional: <strong>install n3xn as an app</strong> for a dedicated window where your browser supports it. Installation does not change device-management or browser security controls.</p>
       <p class="subtitle">Encrypted Virtual Filesystem — Local Only</p>
       <button type="button" id="btn-install-pwa" class="btn ghost small hidden" style="margin:8px auto;display:none">Install / Add to ChromeOS</button>
@@ -116,7 +116,7 @@
 
   <div id="app-screen" class="screen hidden">
     <header class="topbar">
-      <div class="brand">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.153-beta</small></div>
+      <div class="brand">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.154-beta</small></div>
       <div class="path-bar">
         <span id="current-path">/</span>
       </div>
@@ -131,6 +131,7 @@
         <a href="/mc/index.html" class="btn small primary" id="btn-mc-open" title="Minecraft 1.8 EaglerCraft">Minecraft</a>
         <button type="button" class="btn small primary" id="btn-workspaces" title="Create or launch a N3XN application workspace">WorkSpaces</button>
         <a href="/dexx/" class="btn small ghost" id="btn-dexx-proxy-open" title="Dexx is a newer, very beta Scramjet-powered browser">Dexx · VERY BETA</a>
+        <a href="/d3xx/" class="btn small ghost" id="btn-d3xx-open" title="Offline encryption, XOR, cipher and byte playground">D3xX Lab</a>
         <button type="button" class="btn small primary" id="btn-gust-open" title="Launch GUST Browser as a top-level blob document (no iframe)">GUST Browser</button>
         <button type="button" class="btn small ghost" id="btn-gust-download" title="Download the standalone GUST.html file for Chromebook Files">↓ GUST.html</button>
         <a href="/python/" class="btn small ghost" id="btn-python-open" title="Python WebAssembly Studio">Python</a>

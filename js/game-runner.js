@@ -6,6 +6,7 @@
 import * as fs from "./fs.js";
 import * as db from "./db.js";
 import { createBlobFromText } from "./runner.js";
+import { openN3xnRuntimeWindow } from "./runtime-window.js";
 
 function offlineCdnUrl(providerPath) {
   // Always emit an absolute same-origin URL. Relative /__cdn__/ paths break
@@ -177,7 +178,7 @@ export async function runGamePack(path, packId) {
   }
 
   const { url } = createBlobFromText(html, "text/html", `${packId}:${path}`);
-  window.open(url, "_blank", "noopener");
+  openN3xnRuntimeWindow(url, `${packId}:${path}`);
   return { url, pack: packId };
 }
 

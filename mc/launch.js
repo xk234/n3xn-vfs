@@ -112,6 +112,51 @@
     document.body.style.backgroundColor = "black";
     document.body.style.overflow = "hidden";
     if (typeof window.main === "function") {
+      setStatus("Preparing N3XN_Runtime client window…", "ok");
+      // The popup must be opened synchronously in the Launch click gesture.
+      // Its controller then loads the original Minecraft page as an unrestricted
+      // Blob document, allowing the runtime Eruda injector to inspect the game.
+      var runtimeTarget = null;
+      if (window.parent === window && !window.__N3XN_RUNTIME_GAME_BOOT__) {
+        try { runtimeTarget = window.open("about:blank#N3XN_Runtime", "_blank", "popup=yes,width=1280,height=820,resizable=yes"); } catch (_) {}
+      }
+      if (runtimeTarget) {
+        try {
+          var runtimeOptions = Object.assign({}, window.eaglercraftXOpts || {});
+          var clone = document.documentElement.cloneNode(true);
+          var head = clone.querySelector("head");
+          if (head) {
+            var base = document.createElement("base");
+            base.href = new URL("./", location.href).href;
+            head.insertBefore(base, head.firstChild);
+          }
+          clone.querySelector("#launch_countdown_screen")?.remove();
+          clone.querySelector('script[src="launch.js"],script[src="./launch.js"]')?.remove();
+          var boot = document.createElement("script");
+          boot.textContent = "window.__N3XN_RUNTIME_GAME_BOOT__=true;window.eaglercraftXOpts=Object.assign(window.eaglercraftXOpts||{}," +
+            JSON.stringify(runtimeOptions).replace(/</g, "\\u003c") +
+            ");window.addEventListener('load',function(){if(typeof window.main==='function'){try{window.main();}catch(e){console.error('[n3xn-mc] Runtime client start failed',e);}}else{console.error('[n3xn-mc] Loader did not expose window.main');}});";
+          clone.body.appendChild(boot);
+          var html = "<!doctype html>\\n" + clone.outerHTML;
+          var gameBlob = new Blob([html], { type: "text/html;charset=UTF-8" });
+          var gameUrl = URL.createObjectURL(gameBlob);
+          import("../js/runtime-window.js").then(function (runtime) {
+            if (!runtime.writeN3xnRuntimeWindow(runtimeTarget, gameUrl, "Minecraft 1.8 · n3xn")) {
+              setStatus("Runtime window could not be initialized; starting in this tab.", "err");
+              if (typeof window.main === "function") window.main();
+            }
+          }).catch(function (error) {
+            console.warn("[n3xn-mc] Runtime window module unavailable:", error);
+            try { runtimeTarget.close(); } catch (_) {}
+            if (typeof window.main === "function") window.main();
+          });
+          setStatus("Minecraft client opened in N3XN_Runtime with Eruda injection enabled.", "ok");
+          return;
+        } catch (error) {
+          console.warn("[n3xn-mc] Runtime window launch failed; using current page:", error);
+          try { runtimeTarget.close(); } catch (_) {}
+        }
+      }
       setStatus("Starting EaglercraftX…", "ok");
       window.main();
     } else {

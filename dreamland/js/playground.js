@@ -60,7 +60,7 @@ if ("serviceWorker" in navigator) {
   await navigator.serviceWorker.ready;
   if (!navigator.serviceWorker.controller) {
     statusBadge.textContent = "Activating SW…";
-    if (!sessionStorage.getItem("dl_sw_booted_v30")) {
+    if (!sessionStorage.getItem("dl_sw_booted_v31")) {
       sessionStorage.setItem("dl_sw_booted_v21", "1");
       location.reload();
       await new Promise(() => {});

@@ -35,6 +35,7 @@ function controllerDocument(targetUrl, label) {
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#000}
 #n3xn-runtime-frame{display:block;width:100%;height:100%;border:0;background:#000}
 </style></head><body>
+<script src="/js/penguin-eruda.js" data-penguin-eruda-host="1"></script>
 <iframe id="n3xn-runtime-frame" allow="${allow}" allowfullscreen referrerpolicy="no-referrer"></iframe>
 <script>
 (function(){

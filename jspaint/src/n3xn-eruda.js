@@ -70,6 +70,8 @@
         styleRoot.appendChild(link);
       }
       window.__n3xnJSPaintErudaReady = true;
+      import("../../js/dexx-eruda-tab.js").then(({installDexXErudaTab})=>installDexXErudaTab(window,document)).catch(error=>console.warn("[DexX Eruda] Shared tab failed:",error));
+      import("../../js/f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(window,document)).catch(error=>console.warn("[n3xn F5] Could not initialize:",error));
       const consoleTool = window.eruda.get?.("console");
       for (const entry of pending.splice(0)) {
         try { (consoleTool?.[entry.level] || consoleTool?.log)?.apply(consoleTool, entry.args); } catch (_) {}

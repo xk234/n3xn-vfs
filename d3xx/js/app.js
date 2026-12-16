@@ -1,4 +1,4 @@
-import{encodeCodec,decodeCodec,inspectText,bytesToBase64,base64ToBytes}from"./codecs.js";import{xorEncode,xorDecode,caesar,rot47,atbash,vigenere,railFence,byteShift,byteShiftDecode,byteShuffle,byteShuffleDecode,glyphEncode,glyphDecode}from"./ciphers.js";import{aesEncrypt,aesDecrypt,aesEncryptBytes,aesDecryptBytes,sha256,hmacSha256,generateSecret,d3xxEncryptText,d3xxDecryptText,d3xxEncryptBytes,d3xxDecryptBytes}from"./crypto.js";
+import{encodeCodec,decodeCodec,inspectText,bytesToBase64,base64ToBytes}from"./codecs.js";import{xorEncode,xorDecode,caesar,rot47,atbash,vigenere,railFence,byteShift,byteShiftDecode,byteShuffle,byteShuffleDecode,glyphEncode,glyphDecode}from"./ciphers.js";import{aesEncrypt,aesDecrypt,aesEncryptBytes,aesDecryptBytes,sha256,hmacSha256,generateSecret,d3xxEncryptText,d3xxDecryptText,d3xxEncryptBytes,d3xxDecryptBytes,d3xxEncryptFileBundle}from"./crypto.js";
 const $=id=>document.getElementById(id),algorithm=$("algorithm"),direction=$("direction"),key=$("key"),parameter=$("parameter"),input=$("input"),output=$("output"),message=$("message"),coverLength=$("cover-length"),codecNames=new Set(["base64","hex","binary","url","ascii","unicode"]);
 function setMessage(text,error=false){message.textContent=text;message.classList.toggle("error",error);}
 function syncControls(){const a=algorithm.value,needsKey=["aes","hmac","xor","vigenere","d3xx-cipher"].includes(a);$("key-wrap").style.display=needsKey?"block":"none";$("param-wrap").style.display=["caesar","railfence","byte-shift","byte-shuffle"].includes(a)?"block":"none";$("key-wrap").firstChild.textContent=a==="d3xx-cipher"?"OPTIONAL PASSPHRASE · BUILT-IN DEFAULT IF EMPTY":a==="aes"?"PASSPHRASE":a==="hmac"?"HMAC SECRET KEY":"KEY / SEED";direction.disabled=a==="sha256"||a==="hmac";if(direction.disabled)direction.value="encode";parameter.value=a==="railfence"?"3":a==="byte-shuffle"?"1337":"13";}
@@ -8,3 +8,53 @@ algorithm.addEventListener("change",syncControls);input.addEventListener("input"
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name||"download.bin";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
 $("encrypt-file").addEventListener("click",async()=>{const file=$("file-input").files?.[0];if(!file){setMessage("Choose a file first.",true);return;}algorithm.value="d3xx-cipher";syncControls();setMessage("D3XX Cipher · adaptive GZIP then authenticated encryption…");$("encrypt-file").disabled=true;try{const bytes=new Uint8Array(await file.arrayBuffer()),payload=await d3xxEncryptBytes(bytes,key.value,{kind:"file",filename:file.name,mime:file.type||"application/octet-stream",lastModified:file.lastModified,size:file.size},{coverLength:coverLength?.value==="auto"?undefined:Number(coverLength?.value)});if(payload.length<1000000){output.value=payload;$("output-count").textContent=payload.length+" chars";}else{output.value="";$("output-count").textContent="Large file payload";}downloadBlob(new Blob([payload],{type:"text/plain;charset=utf-8"}),file.name+".d3xx");setMessage("D3XX encrypted "+file.name+" · "+bytes.length+" bytes · adaptive GZIP · downloaded as .d3xx.");}catch(e){setMessage(e?.message||String(e),true);}finally{$("encrypt-file").disabled=false;}});
 $("decrypt-file").addEventListener("click",async()=>{const file=$("file-input").files?.[0];if(!file){setMessage("Choose a .d3xx file first.",true);return;}algorithm.value="d3xx-cipher";syncControls();setMessage("Extracting and authenticating D3XX hidden payload…");$("decrypt-file").disabled=true;try{const payload=await file.text(),result=await d3xxDecryptBytes(payload,key.value),name=result.metadata.filename||"decrypted.bin",mime=result.metadata.mime||"application/octet-stream";downloadBlob(new Blob([result.bytes],{type:mime}),name);setMessage("D3XX authenticated · "+name+" · "+result.bytes.length+" bytes restored.");}catch(e){setMessage(e?.message||String(e),true);}finally{$("decrypt-file").disabled=false;}});
+
+const batchFiles=$("batch-files"),batchFolder=$("batch-folder"),batchEncrypt=$("batch-encrypt"),batchSelection=$("batch-selection"),batchProgress=$("batch-progress-bar"),batchProgressText=$("batch-progress-text");
+let selectedBatchFiles=[];
+function batchBytes(n){if(n<1024)return n+" B";if(n<1048576)return(n/1024).toFixed(1)+" KB";if(n<1073741824)return(n/1048576).toFixed(2)+" MB";return(n/1073741824).toFixed(2)+" GB";}
+function setBatchFiles(list){
+ selectedBatchFiles=Array.from(list||[]);
+ const count=selectedBatchFiles.length,total=selectedBatchFiles.reduce((sum,file)=>sum+file.size,0);
+ batchSelection.textContent=count?count+" FILE"+(count===1?"":"S")+" SELECTED · "+batchBytes(total)+" TOTAL · "+(selectedBatchFiles[0].webkitRelativePath?.split("/")[0]||"MULTI-FILE SELECTION"):"No files selected. Choose individual files or a folder.";
+ batchEncrypt.disabled=!count;
+ batchProgress.style.width="0%";
+ batchProgress.parentElement.setAttribute("aria-valuenow","0");
+ batchProgressText.textContent=count?"READY · "+count+" ENTRIES QUEUED":"READY · CHUNKED LOCAL PROCESSING";
+}
+$("batch-pick-files").addEventListener("click",()=>batchFiles.click());
+$("batch-pick-folder").addEventListener("click",()=>batchFolder.click());
+batchFiles.addEventListener("change",()=>setBatchFiles(batchFiles.files));
+batchFolder.addEventListener("change",()=>setBatchFiles(batchFolder.files));
+batchEncrypt.addEventListener("click",async()=>{
+ if(!selectedBatchFiles.length)return;
+ const files=selectedBatchFiles.slice(),total=files.reduce((sum,file)=>sum+file.size,0);
+ const controls=[$("batch-pick-files"),$("batch-pick-folder"),batchEncrypt,$("encrypt-file"),$("decrypt-file")];
+ controls.forEach(button=>{if(button)button.disabled=true;});
+ algorithm.value="d3xx-cipher";syncControls();
+ batchProgress.style.width="0%";batchProgress.parentElement.setAttribute("aria-valuenow","0");
+ batchProgressText.textContent="INITIALIZING · "+files.length+" FILES · "+batchBytes(total);
+ setMessage("File Mode started · processing one file in small authenticated chunks…");
+ try{
+  const result=await d3xxEncryptFileBundle(files,key.value,{coverLength:coverLength?.value==="auto"?undefined:Number(coverLength?.value)},progress=>{
+   const pct=Number(progress.percent)||0;
+   batchProgress.style.width=pct.toFixed(2)+"%";
+   batchProgress.parentElement.setAttribute("aria-valuenow",String(Math.round(pct)));
+   const label=progress.phase==="file-complete"?"FILE SEALED":"ENCRYPTING";
+   batchProgressText.textContent=label+" · "+(progress.fileIndex+1)+"/"+progress.fileCount+" · "+progress.fileName+" · "+batchBytes(progress.bytesDone)+"/"+batchBytes(progress.totalBytes)+" · "+pct.toFixed(1)+"%";
+   setMessage("D3XX File Mode · "+(progress.fileIndex+1)+"/"+progress.fileCount+" · "+progress.fileName);
+  });
+  const firstPath=files[0].webkitRelativePath||"";
+  const folderName=firstPath.includes("/")?firstPath.split("/")[0]:"D3XX-files";
+  const safeName=folderName.replace(/[^a-z0-9._-]+/gi,"-").replace(/^[-.]+|[-.]+$/g,"")||"D3XX-files";
+  downloadBlob(result.blob,safeName+".D3XX");
+  batchProgress.style.width="100%";batchProgress.parentElement.setAttribute("aria-valuenow","100");
+  batchProgressText.textContent="COMPLETE · "+result.fileCount+" FILES · "+batchBytes(result.totalBytes)+" · EXPORTED";
+  setMessage("D3XX bundle exported · "+result.fileCount+" files · "+batchBytes(result.totalBytes)+" source data · all entries encrypted locally.");
+ }catch(error){
+  batchProgressText.textContent="FAILED · "+(error?.message||String(error));
+  setMessage(error?.message||String(error),true);
+ }finally{
+  controls.forEach(button=>{if(button)button.disabled=false;});
+  batchEncrypt.disabled=!selectedBatchFiles.length;
+ }
+});

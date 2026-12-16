@@ -1,4 +1,4 @@
-const VERSION = "n3xn-python-shell-v7";
+const VERSION = "n3xn-python-shell-v8";
 const PYODIDE_CACHE = "n3xn-python-pyodide-0262";
 const MONACO_CACHE = "n3xn-python-monaco-0520";
 const BASE = new URL("./", self.location.href);
@@ -70,6 +70,9 @@ self.addEventListener("install", (event) =>
           } catch (_) {}
         })
       );
+      // Prime Pyodide and Monaco during installation; once install completes,
+      // the first online visit can be taken offline without a separate warm step.
+      await warm();
       await self.skipWaiting();
     })()
   )
@@ -200,12 +203,14 @@ self.addEventListener("fetch", (event) => {
       (async () => {
         const cache = await caches.open(VERSION);
         const asset = isAssetPath(url.pathname);
+        const cached = await cache.match(request);
+        if (cached && !(asset && looksLikeHtml(cached))) return cached;
 
         try {
           const res = await fetch(request, { cache: "no-cache" });
           // Never cache SPA HTML as a JS/CSS/WASM module — that breaks pygame-host imports
           if (res.ok && !(asset && looksLikeHtml(res))) {
-            cache.put(request, res.clone());
+            await cache.put(request, res.clone());
             return res;
           }
           if (asset && looksLikeHtml(res)) {

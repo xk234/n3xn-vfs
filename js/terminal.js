@@ -838,11 +838,24 @@ async function cmdBlobs(args) {
   }
 
   if (sub === "open" && args[1] !== undefined) {
-    const idx = parseInt(args[1], 10);
-    const b = list[idx];
-    if (!b) throw new Error("No blob at index " + args[1]);
-    runner.openBlobWindow(b.url, b.path || "Terminal blob");
-    print(`Opened blob [${idx}] ${b.path}`, "ok");
+    const target = String(args[1]);
+    let url = "";
+    let label = "Terminal blob";
+    if (/^\\d+$/.test(target)) {
+      const idx = Number(target);
+      const b = list[idx];
+      if (!b) throw new Error("No blob at index " + target);
+      url = b.url;
+      label = b.path || label;
+      print(`Opened blob [${idx}] ${label}`, "ok");
+    } else {
+      if (!/^(?:blob:|https?:|data:)/i.test(target)) throw new Error("Use blob open <index|blob:URL|https://URL|data:URL>");
+      url = target;
+      label = target.slice(0, 100);
+      print("Opening URL through n3xn runtime controller…", "out");
+    }
+    const opened = runner.openBlobWindow(url, label);
+    if (!opened) throw new Error("Popup blocked or URL could not be opened");
     return;
   }
 
@@ -868,7 +881,7 @@ async function cmdBlobs(args) {
   list.forEach((b, i) => {
     print(`[${i}] ${b.path} · ${b.mime} · ${b.size}b · ${new Date(b.created).toLocaleTimeString()}`);
     print(`    blob:  ${b.url}`, "ok");
-    print(`    tip:   blob open ${i}   |   open in about:blank via browser`);
+    print(`    tip:   blob open ${i}   |   blob open <blob:URL>`);
   });
 }
 

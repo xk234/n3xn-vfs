@@ -93,17 +93,24 @@ ${kill}${sync}${atc}
 }
 
 function openBlobCloak(opts) {
-  const html = buildBlobShell(opts);
-  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-  const w = window.open(url, "_blank");
+  // DexX pattern: keep the top-level URL at about:blank and write the shell
+  // directly. The cloaked destination remains an unrestricted inner iframe.
+  const w = window.open("about:blank", "_blank");
   if (!w) {
     log("Popup blocked — allow popups for cloaker");
     return null;
   }
   try {
-    w.opener = null;
-  } catch (e) {}
-  log("Blob cloak opened · " + (opts.title || ""));
+    w.document.open();
+    w.document.write(buildBlobShell(opts));
+    w.document.close();
+    try { w.focus(); } catch (_) {}
+  } catch (error) {
+    try { w.close(); } catch (_) {}
+    log("about:blank cloak write failed · " + (error.message || error));
+    return null;
+  }
+  log("about:blank cloak opened · " + (opts.title || ""));
   return w;
 }
 

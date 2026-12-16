@@ -1,6 +1,7 @@
 /* Shared DexX Eruda tool for the main VFS, runtime documents, and embedded app tools. */
 const GLOBAL_KEY = "n3xn_dexx_window_defaults_v1";
 const SITE_KEY = "n3xn_dexx_site_window_settings_v1";
+const MEMORY_STORAGE = new WeakMap();
 const DEFAULTS = Object.freeze({
   language:"en-US", region:"US", englishFirst:true, webrtc:"ask",
   cloak:true, brightness:100, contrast:100, saturation:100, zoom:100,
@@ -25,7 +26,21 @@ function storageFor(win) {
     }
   }
   try { if(win.opener&&win.opener!==win){const candidate=win.opener.localStorage;candidate.getItem(GLOBAL_KEY);best=candidate;} } catch(_) {}
-  return best;
+  if(best)return best;
+  // Opaque/blob documents and restrictive embedded contexts may deny storage.
+  // Still register the tool with in-memory defaults rather than silently
+  // omitting the DexX tab altogether.
+  let memory=MEMORY_STORAGE.get(win);
+  if(!memory){
+    const values=new Map();
+    memory={
+      getItem(key){return values.has(String(key))?values.get(String(key)):null;},
+      setItem(key,value){values.set(String(key),String(value));},
+      removeItem(key){values.delete(String(key));}
+    };
+    MEMORY_STORAGE.set(win,memory);
+  }
+  return memory;
 }
 function readJson(storage,key,fallback) {
   try { const value=JSON.parse(storage.getItem(key)||"null");return value&&typeof value==="object"?value:fallback; }
@@ -55,7 +70,6 @@ export function installDexXErudaTab(win=window,doc=win.document){
   const instance=win.eruda;
   if(instance.get?.("dexx")){win.__n3xnDexXErudaToolInstalled=true;return true;}
   const storage=storageFor(win);
-  if(!storage){try{win.console.warn("[DexX Eruda] Local settings storage is unavailable in this document.");}catch(_){}return false;}
   const url=targetUrl(win);let host=url.hostname.toLowerCase();
   if(!host){try{host=new URL(url.origin).hostname.toLowerCase();}catch(_){}}
   if(!host){try{host=new URL(storageWindowLocation(win)).hostname.toLowerCase();}catch(_){}}

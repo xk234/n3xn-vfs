@@ -54,8 +54,8 @@ export function installN3xnF5(win=window,doc=win.document){
   shadow.append(style,node);
   const mount=()=>{if(!host.isConnected)(doc.body||doc.documentElement).appendChild(host)};
   if(doc.body)mount();else doc.addEventListener("DOMContentLoaded",mount,{once:true});
-  let settings=mergeSettings(win,target),overlay=null,anchor=null,hover=false,hideTimer=0,raf=0,observer=null,shadowObserver=null,observedRoot=null;
-  const roots=()=>{const outer=win.eruda?._$el?.get?.(0);return [outer?.shadowRoot,outer,doc].filter(Boolean)};
+  let settings=mergeSettings(win,target),overlay=null,anchor=null,hover=false,hideTimer=0,raf=0,observer=null,observedRoot=null;
+  const roots=()=>{const outer=win.eruda?._$el?.get?.(0);return [outer?.shadowRoot,outer].filter(Boolean)};
   const findAnchor=()=>{for(const root of roots()){const el=root.querySelector?.(".eruda-entry-btn,.eruda-launcher,[data-eruda-entry],[class*=entry-btn]");if(el&&el!==node)return el}return null};
   const place=()=>{
     if(settings.f5Mode!=="hover-eruda"||!anchor?.isConnected)return;
@@ -75,8 +75,8 @@ export function installN3xnF5(win=window,doc=win.document){
   };
   const enter=()=>setHover(true),leave=()=>setHover(false);
   const bind=()=>{
-    const erudaRoot=win.eruda?._$el?.get?.(0)?.shadowRoot;
-    if(erudaRoot&&erudaRoot!==observedRoot){observedRoot=erudaRoot;shadowObserver?.disconnect();shadowObserver=new win.MutationObserver(bind);shadowObserver.observe(erudaRoot,{childList:true,subtree:true})}
+    const outer=win.eruda?._$el?.get?.(0),root=outer?.shadowRoot||outer;
+    if(root&&root!==observedRoot){observedRoot=root;observer?.disconnect();observer=new win.MutationObserver(bind);observer.observe(root,{childList:true,subtree:true});}
     const next=findAnchor();if(next===anchor)return;
     anchor?.removeEventListener("pointerenter",enter);anchor?.removeEventListener("pointerleave",leave);
     anchor?.removeEventListener("focus",enter);anchor?.removeEventListener("blur",leave);
@@ -85,8 +85,9 @@ export function installN3xnF5(win=window,doc=win.document){
   };
   node.addEventListener("pointerenter",()=>{if(hideTimer)win.clearTimeout(hideTimer);hideTimer=0;hover=true});
   node.addEventListener("pointerleave",leave);
-  observer=new win.MutationObserver(bind);
-  if(doc.documentElement)observer.observe(doc.documentElement,{childList:true,subtree:true});
+  // Observe Eruda itself, never the inspected page subtree. This avoids
+  // running a MutationObserver on every game/animation DOM update (notably Eaglercraft).
+  bind();
   win.addEventListener("resize",place);win.addEventListener("scroll",place,true);
   const apply=value=>{
     settings={...settings,...(value||{})};
@@ -97,7 +98,7 @@ export function installN3xnF5(win=window,doc=win.document){
   import("./f5-overlay.js").then(({createF5Overlay})=>{
     if(win.__n3xnF5Bridge?.destroyed)return;
     overlay=createF5Overlay({win,doc,node,target});apply(settings);
-    win.__n3xnF5Bridge={apply,destroy(){this.destroyed=true;observer?.disconnect();shadowObserver?.disconnect();if(raf)win.cancelAnimationFrame(raf);if(hideTimer)win.clearTimeout(hideTimer);win.removeEventListener("resize",place);win.removeEventListener("scroll",place,true);anchor?.removeEventListener("pointerenter",enter);anchor?.removeEventListener("pointerleave",leave);overlay?.destroy();host.remove()}};
+    win.__n3xnF5Bridge={apply,destroy(){this.destroyed=true;observer?.disconnect();if(raf)win.cancelAnimationFrame(raf);if(hideTimer)win.clearTimeout(hideTimer);win.removeEventListener("resize",place);win.removeEventListener("scroll",place,true);anchor?.removeEventListener("pointerenter",enter);anchor?.removeEventListener("pointerleave",leave);overlay?.destroy();host.remove()}};
   }).catch(error=>{win.__n3xnF5Bridge={state:"error",error};try{win.console.warn("[n3xn F5] Overlay module failed:",error)}catch(_){}});
   win.addEventListener("N3XN_DEXX_ERUDA_UI_SETTINGS",event=>apply(event.detail||{}));
   win.addEventListener("storage",event=>{if(event.key===GLOBAL_KEY||event.key===SITE_KEY)apply(mergeSettings(win,target))});

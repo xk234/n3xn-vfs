@@ -841,7 +841,7 @@ async function cmdBlobs(args) {
     const idx = parseInt(args[1], 10);
     const b = list[idx];
     if (!b) throw new Error("No blob at index " + args[1]);
-    window.open(b.url, "_blank");
+    runner.openBlobWindow(b.url, b.path || "Terminal blob");
     print(`Opened blob [${idx}] ${b.path}`, "ok");
     return;
   }
@@ -3007,7 +3007,7 @@ const code = ${JSON.stringify(code)};
 })();
 <\/script></body></html>`;
     const blob = new Blob([html], { type: "text/html" });
-    window.open(URL.createObjectURL(blob), "_blank");
+    runner.openBlobWindow(URL.createObjectURL(blob), title || "Python canvas");
     print("Python canvas (fallback) opened", "ok");
     return;
   }

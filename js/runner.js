@@ -541,7 +541,7 @@ export async function runJs(path) {
 </html>`;
   try {
     const { url } = createBlobFromText(page, "text/html", `js-runner:${path}`);
-    window.open(url, "_blank", "noopener");
+    openRuntimeWindow(url, `js-runner:${path}`);
     termPrintLink("[blob window]", url);
     return url;
   } catch (e) {
@@ -660,7 +660,7 @@ export async function runCss(path) {
 /* ========== 8. Raw blob open (any type) ========== */
 export async function runBlobOpen(path) {
   const { url, mime } = await createBlobFromPath(path);
-  const w = /html/i.test(mime) ? openRuntimeWindow(url, path) : window.open(url, "_blank");
+  const w = openRuntimeWindow(url, path);
   if (!w) throw new Error("Popup blocked");
   termPrint(`Opened blob (${mime}): ${path}`, "ok");
   return url;

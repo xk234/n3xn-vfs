@@ -1,0 +1,61 @@
+/* N3XN Performance HUD: real browser timing signals, aggregated across open n3xn windows. */
+const CHANNEL="n3xn-performance-v2",POSITION_KEY="n3xn_performance_hud_position_v2";
+export function installN3xnPerformanceHUD(win=window,doc=win.document){
+ if(!win||!doc||win.__n3xnPerformanceHUD)return win?.__n3xnPerformanceHUD||null;
+ const id=(win.crypto?.randomUUID?.()||("n3xn-"+Date.now()+"-"+Math.random().toString(36).slice(2)));
+ const peers=new Map(),history=Array(90).fill(0),longTasks=[];
+ let eventLoopLag=0,lastTick=win.performance.now(),frames=0,fps=0,fpsStart=lastTick,raf=0,resourceBytes=0,resourceCount=0,lastResourceCount=0,anchor=null,observer=null,root=null,focused=false,dragEnabledUntil=0,fadeTimer=0,drag=null,sticky=false,position=null,channel=null,alive=true;
+ try{position=JSON.parse(win.localStorage.getItem(POSITION_KEY)||"null");sticky=!!position;}catch(_){}
+ try{channel=new win.BroadcastChannel(CHANNEL);channel.onmessage=e=>{const d=e.data||{};if(d.id===id)return;if(d.type==="metrics"){peers.set(d.id,{...d.metrics,seen:Date.now()});}};}catch(_){}
+ const emit=()=>{if(!channel)return;try{channel.postMessage({type:"metrics",id,metrics:{eventLoopLagMs:Math.round(eventLoopLag),fps,longTasks10s:longTasks.filter(t=>Date.now()-t.at<10000).length,resourceBytes,resourceCount,heap:win.performance.memory?.usedJSHeapSize||null,at:Date.now()}});}catch(_){}};
+ const prune=()=>{for(const [key,value] of peers)if(Date.now()-value.seen>7000)peers.delete(key);};
+ const longTaskObserver=()=>{try{if(!win.PerformanceObserver)return;observer=new win.PerformanceObserver(list=>{for(const entry of list.getEntries()){longTasks.push({at:Date.now(),duration:entry.duration});if(longTasks.length>80)longTasks.shift();}});observer.observe({type:"longtask",buffered:true});}catch(_){}};
+ longTaskObserver();
+ try{const obs=new win.PerformanceObserver(list=>{for(const e of list.getEntries()){const n=Number(e.transferSize||e.encodedBodySize||0);if(n>0)resourceBytes+=n;resourceCount++;}});obs.observe({type:"resource",buffered:true});}catch(_){}
+ const sample=()=>{if(!alive)return;const now=win.performance.now(),elapsed=now-lastTick;eventLoopLag=Math.max(0,elapsed-500);lastTick=now;prune();emit();};
+ const timer=win.setInterval(sample,500);
+ const frame=now=>{frames++;if(now-fpsStart>=1000){fps=Math.round(frames*1000/(now-fpsStart));frames=0;fpsStart=now;}raf=win.requestAnimationFrame(frame);};
+ raf=win.requestAnimationFrame(frame);
+ const style=doc.createElement("style");
+ style.textContent=`
+ #n3xn-performance-hud{position:fixed;z-index:2147483646;width:min(620px,calc(100vw - 24px));height:min(46vh,360px);min-height:220px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #286bff;border-top:2px solid #ff334f;border-radius:7px;background:rgba(0,0,0,.94);color:#f2f4f8;box-shadow:0 0 12px #286bff55,0 0 28px #ff334f24,0 12px 42px #000;backdrop-filter:blur(14px);font:11px/1.45 ui-monospace,Consolas,monospace;opacity:.3;transition:opacity .24s ease,box-shadow .24s ease;pointer-events:auto}
+ #n3xn-performance-hud[data-visible="0"]{display:none}#n3xn-performance-hud[data-focus="1"]{opacity:1;box-shadow:0 0 16px #286bff88,0 0 32px #ff334f44,0 12px 42px #000}
+ #n3xn-performance-hud *{box-sizing:border-box}#n3xn-performance-hud .hud-head{display:flex;align-items:center;justify-content:space-between;padding:9px 11px;background:linear-gradient(90deg,#0a1426,#16080d 65%,#07090d);border-bottom:1px solid #29364b;cursor:grab;user-select:none;touch-action:none}
+ #n3xn-performance-hud .hud-title{font-weight:900;letter-spacing:.14em;color:#fff;text-shadow:0 0 9px #fff8}#n3xn-performance-hud .hud-title b{color:#ff334f}#n3xn-performance-hud .hud-sub{color:#8da5c7;font-size:9px;letter-spacing:.1em}
+ #n3xn-performance-hud .hud-close{border:1px solid #38485f;background:#080b12;color:#fff;padding:3px 8px;border-radius:4px;cursor:pointer}
+ #n3xn-performance-hud .hud-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px}
+ #n3xn-performance-hud .hud-stat{border:1px solid #25364e;border-left:2px solid #286bff;background:linear-gradient(130deg,#080d18,#10080d);padding:6px;min-width:0}
+ #n3xn-performance-hud .hud-stat:nth-child(2){border-left-color:#ff334f}#n3xn-performance-hud .hud-stat:nth-child(3){border-left-color:#f2f4f8}#n3xn-performance-hud .hud-stat:nth-child(4){border-left-color:#32d982}
+ #n3xn-performance-hud .hud-stat small{display:block;color:#91a0b6;font-size:8px;letter-spacing:.08em;white-space:nowrap}#n3xn-performance-hud .hud-stat strong{display:block;color:#fff;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #n3xn-performance-hud .hud-chart-wrap{position:relative;flex:1;min-height:90px;margin:0 8px 7px;border:1px solid #27344a;background:linear-gradient(180deg,#050a12,#08070b);overflow:hidden}
+ #n3xn-performance-hud canvas{width:100%;height:100%;display:block}#n3xn-performance-hud .hud-chart-label{position:absolute;top:5px;left:8px;color:#9bb3d8;font-size:8px;letter-spacing:.12em;pointer-events:none}
+ #n3xn-performance-hud .hud-foot{display:flex;justify-content:space-between;gap:8px;padding:0 10px 8px;color:#7f8ca1;font-size:8px}
+ @media(max-width:520px){#n3xn-performance-hud .hud-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#n3xn-performance-hud{height:min(48vh,390px);}}
+ `;
+ (doc.head||doc.documentElement).appendChild(style);
+ root=doc.createElement("section");root.id="n3xn-performance-hud";root.dataset.visible="0";root.innerHTML='<div class="hud-head"><div><div class="hud-title">N3XN <b>//</b> PERFORMANCE MATRIX</div><div class="hud-sub">LIVE MULTI-WINDOW TELEMETRY</div></div><button class="hud-close" type="button">×</button></div><div class="hud-stats"><div class="hud-stat"><small>EVENT LOOP LAG</small><strong data-lag>— ms</strong></div><div class="hud-stat"><small>FRAME RATE</small><strong data-fps>— FPS</strong></div><div class="hud-stat"><small>LONG TASKS / 10S</small><strong data-long>0</strong></div><div class="hud-stat"><small>OPEN APPS</small><strong data-apps>1</strong></div></div><div class="hud-chart-wrap"><span class="hud-chart-label">EVENT-LOOP DELAY · MILLISECONDS</span><canvas></canvas></div><div class="hud-foot"><span data-heap>JS HEAP: NOT EXPOSED</span><span data-bytes>RESOURCE BYTES: —</span><span data-state>HOVER ERUDA TO FOCUS</span></div>';
+ (doc.body||doc.documentElement).appendChild(root);
+ const canvas=root.querySelector("canvas"),ctx=canvas.getContext("2d");
+ const setPosition=()=>{if(position&&Number.isFinite(position.x)&&Number.isFinite(position.y)){root.style.left=Math.max(8,Math.min(win.innerWidth-root.offsetWidth-8,position.x))+"px";root.style.top=Math.max(8,Math.min(win.innerHeight-root.offsetHeight-8,position.y))+"px";root.style.right="auto";root.style.bottom="auto";}else{root.style.left="12px";root.style.bottom="12px";root.style.right="auto";root.style.top="auto";}};
+ const resize=()=>{const dpr=Math.min(win.devicePixelRatio||1,1.5),w=root.clientWidth-18,h=root.querySelector(".hud-chart-wrap").clientHeight;canvas.width=Math.max(1,Math.floor(w*dpr));canvas.height=Math.max(1,Math.floor(h*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);};new win.ResizeObserver(resize).observe(root);resize();
+ const draw=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);for(let y=0;y<h;y+=24){ctx.strokeStyle="#24334a88";ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}const max=Math.max(20,...history);ctx.beginPath();history.forEach((v,i)=>{const x=i/(history.length-1)*w,y=h-7-Math.min(1,v/max)*(h-15);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.strokeStyle="#42a1ff";ctx.lineWidth=1.8;ctx.shadowColor="#286bff";ctx.shadowBlur=8;ctx.stroke();ctx.shadowBlur=0;ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();const fill=ctx.createLinearGradient(0,0,0,h);fill.addColorStop(0,"#286bff38");fill.addColorStop(.65,"#ff334f18");fill.addColorStop(1,"#00000000");ctx.fillStyle=fill;ctx.fill();};
+ const metrics=()=>{prune();const all=[{id,local:true,eventLoopLagMs:eventLoopLag,fps,longTasks10s:longTasks.filter(t=>Date.now()-t.at<10000).length,resourceBytes,resourceCount,heap:win.performance.memory?.usedJSHeapSize||null},...peers.values()];const worst=all.reduce((a,b)=>(b.eventLoopLagMs||0)>(a.eventLoopLagMs||0)?b:a,all[0]);const totalLong=all.reduce((n,x)=>n+(x.longTasks10s||0),0),sumBytes=all.reduce((n,x)=>n+(x.resourceBytes||0),0),heap=all.reduce((n,x)=>n+(x.heap||0),0);root.querySelector("[data-lag]").textContent=Math.round(worst.eventLoopLagMs||0)+" ms";root.querySelector("[data-fps]").textContent=Math.round(Math.min(...all.map(x=>x.fps||0)))+" FPS";root.querySelector("[data-long]").textContent=String(totalLong);root.querySelector("[data-apps]").textContent=String(all.length);root.querySelector("[data-heap]").textContent=heap?"JS HEAP "+(heap/1048576).toFixed(1)+" MB":"JS HEAP: NOT EXPOSED";root.querySelector("[data-bytes]").textContent="RESOURCE "+(sumBytes/1048576).toFixed(2)+" MiB";history.push(Math.max(0,worst.eventLoopLagMs||0));history.shift();draw();};
+ const sampleHud=win.setInterval(metrics,500);
+ const enter=()=>{focused=true;dragEnabledUntil=Date.now()+500;if(fadeTimer)win.clearTimeout(fadeTimer);root.dataset.visible="1";root.dataset.focus="1";root.querySelector("[data-state]").textContent="FOCUSED · DRAG ENABLED";setPosition();};
+ const leave=()=>{if(fadeTimer)win.clearTimeout(fadeTimer);fadeTimer=win.setTimeout(()=>{if(!root.matches(":hover")){focused=false;root.dataset.focus="0";root.querySelector("[data-state]").textContent=sticky?"DOCKED · LOW-OPACITY":"HOVER ERUDA TO FOCUS";}},500);};
+ const findAnchor=()=>{const eruda=win.eruda?._$el?.get?.(0);const scope=eruda?.shadowRoot||eruda;return scope?.querySelector?.(".eruda-entry-btn,.eruda-launcher,[data-eruda-entry],[class*=entry-btn]")||null;};
+ const bind=()=>{const next=findAnchor();if(next===anchor)return;anchor?.removeEventListener("pointerenter",enter);anchor?.removeEventListener("pointerleave",leave);anchor=next;if(anchor){anchor.addEventListener("pointerenter",enter);anchor.addEventListener("pointerleave",leave);}};
+ root.addEventListener("pointerenter",()=>{if(fadeTimer)win.clearTimeout(fadeTimer);root.dataset.focus="1";});root.addEventListener("pointerleave",leave);
+ root.querySelector(".hud-close").addEventListener("click",()=>{root.dataset.visible="0";});
+ const head=root.querySelector(".hud-head");head.addEventListener("pointerdown",e=>{if(Date.now()>dragEnabledUntil||e.button!==0)return;const r=root.getBoundingClientRect();drag={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top};head.setPointerCapture(e.pointerId);});
+ head.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const x=Math.max(0,Math.min(win.innerWidth-root.offsetWidth,e.clientX-drag.dx)),y=Math.max(0,Math.min(win.innerHeight-root.offsetHeight,e.clientY-drag.dy));Object.assign(root.style,{left:x+"px",top:y+"px",right:"auto",bottom:"auto"});if(anchor){const a=anchor.getBoundingClientRect(),cx=a.left+a.width/2,cy=a.top+a.height/2;if(Math.hypot((x+root.offsetWidth/2)-cx,(y+root.offsetHeight/2)-cy)>80)sticky=true;}});
+ const saveDrag=e=>{if(!drag||drag.id!==e.pointerId)return;drag=null;const r=root.getBoundingClientRect();position={x:r.left,y:r.top};try{win.localStorage.setItem(POSITION_KEY,JSON.stringify(position));}catch(_){}sticky=true;root.dataset.state="docked";root.querySelector("[data-state]").textContent="POSITION SAVED · DOCKED";};
+ head.addEventListener("pointerup",saveDrag);head.addEventListener("pointercancel",saveDrag);
+ const mo=new win.MutationObserver(bind);const erudaRoot=win.eruda?._$el?.get?.(0);if(erudaRoot)mo.observe(erudaRoot.shadowRoot||erudaRoot,{childList:true,subtree:true});bind();
+ const poll=win.setInterval(()=>{bind();if(!root.isConnected){alive=false;win.clearInterval(timer);win.clearInterval(sampleHud);win.clearInterval(poll);win.cancelAnimationFrame(raf);observer?.disconnect();channel?.close();mo.disconnect();}},1200);
+ setPosition();metrics();
+ const api={refresh:metrics,destroy(){alive=false;win.clearInterval(timer);win.clearInterval(sampleHud);win.clearInterval(poll);win.cancelAnimationFrame(raf);observer?.disconnect();channel?.close();mo.disconnect();root.remove();style.remove();}};
+ win.__n3xnPerformanceHUD=api;
+ win.addEventListener("beforeunload",api.destroy,{once:true});
+ return api;
+}

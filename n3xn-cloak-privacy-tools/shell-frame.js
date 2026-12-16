@@ -1,12 +1,17 @@
 /**
- * Reusable content-frame helper for n3xn's own VFS previews.
- * It intentionally keeps the n3xn shell identity and never impersonates the
- * embedded document's origin. Cross-origin title/favicon access is unavailable.
+ * Reusable unrestricted same-origin frame helper for n3xn VFS previews.
+ * No sandbox attribute is applied: sandbox restrictions are fully disabled.
+ * Blob URLs created by the VFS inherit the beta.xkvf.pages.dev origin and can
+ * use that origin's IDB, OPFS, localStorage and sessionStorage.
  */
 const DEFAULT_ALLOW = [
-  "accelerometer", "autoplay", "clipboard-read", "clipboard-write",
-  "encrypted-media", "fullscreen", "gamepad", "picture-in-picture"
-].join("; ");
+  "accelerometer", "ambient-light-sensor", "autoplay", "battery", "bluetooth",
+  "camera", "clipboard-read", "clipboard-write", "display-capture",
+  "encrypted-media", "fullscreen", "gamepad", "geolocation", "gyroscope",
+  "hid", "idle-detection", "magnetometer", "microphone", "midi", "payment",
+  "picture-in-picture", "publickey-credentials-get", "screen-wake-lock",
+  "serial", "usb", "web-share", "xr-spatial-tracking"
+].map((feature) => feature + " *").join("; ");
 
 export function createVfsFrame({
   src,
@@ -27,6 +32,8 @@ export function createVfsFrame({
   frame.allow = allow;
   if (allowFullscreen) frame.allowFullscreen = true;
   frame.setAttribute("allowtransparency", "true");
+  // Deliberately do not set the sandbox attribute. A sandbox, even with many
+  // allow-* tokens, can break games, storage access, popups and navigation.
   frame.addEventListener("error", () => {
     frame.dataset.n3xnFrameState = "error";
   });

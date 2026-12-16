@@ -236,6 +236,15 @@
     });
   }
 
+  window.addEventListener("message", function (event) {
+    var data = event && event.data;
+    if (!data || data.type !== "N3XN_FRAME_CONSOLE" || !data.record) return;
+    var level = METHODS.indexOf(data.record.level) >= 0 ? data.record.level : "log";
+    var args = Array.isArray(data.record.args) ? data.record.args : [String(data.record.text || "")];
+    try { console[level].apply(console, ["[iframe " + String(data.record.frame || "child") + "]"].concat(args)); }
+    catch (_) { handle(level, ["[iframe]", String(data.record.text || "")]); }
+  });
+
   window.__n3xnConsole = {
     buffer: buffer,
     getLines: function () {

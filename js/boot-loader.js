@@ -74,8 +74,11 @@
     }
     if(d.type==="N3XN_BOOT_COMPLETE")finish();
   });
-  let resolveBoot;\n  window.__n3xnBootReady=new Promise(resolve=>{resolveBoot=resolve;});\n  function finish(){
+  let resolveBoot;
+  window.__n3xnBootReady=new Promise(resolve=>{resolveBoot=resolve;});
+  function finish(){
     if(state.done)return;state.done=true;
+    try{resolveBoot(true);}catch(_){}
     setProgress(100,"SYSTEM READY","Local runtime initialized. Welcome back.");
     $(".n3xn-boot-sw").textContent="Service worker active";
     $(".n3xn-boot-vfs").textContent="Encrypted storage ready";

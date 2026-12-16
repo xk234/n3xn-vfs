@@ -1,0 +1,25 @@
+#n3xn-boot-overlay{position:fixed;inset:0;z-index:2147483647;background:#020806;color:#b9ffd0;font:12px/1.5 "Share Tech Mono","JetBrains Mono",ui-monospace,monospace;overflow:hidden;isolation:isolate;--phosphor:#46ff91;--dim:#4e9b6a}
+#n3xn-boot-overlay *{box-sizing:border-box}#n3xn-boot-overlay .n3xn-matrix{position:absolute;inset:0;width:100%;height:100%;opacity:.43;z-index:-2}#n3xn-boot-overlay:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at center,rgba(0,25,10,.28),rgba(0,0,0,.88) 78%),repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.14) 4px)}
+#n3xn-boot-overlay .n3xn-boot-scan{position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 48%,rgba(70,255,145,.035) 50%,transparent 52%);background-size:100% 8px;opacity:.4}
+#n3xn-boot-overlay .n3xn-boot-shell{min-height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,4vw,46px);max-width:1100px;margin:auto}
+#n3xn-boot-overlay header,#n3xn-boot-overlay footer{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#6bba85;letter-spacing:.16em;font-size:10px}
+#n3xn-boot-overlay .n3xn-boot-mark{font-size:20px;font-weight:900;letter-spacing:.12em;color:#e4ffed;text-shadow:0 0 14px #35ff80}#n3xn-boot-overlay .n3xn-boot-mark span{color:var(--phosphor);animation:n3xnBlink 1s steps(2) infinite}
+#n3xn-boot-overlay .n3xn-boot-center{width:min(620px,100%);margin:auto;padding:42px 0}
+#n3xn-boot-overlay .n3xn-boot-kicker{color:#6de99a;letter-spacing:.2em;font-size:10px}
+#n3xn-boot-overlay h1{font:500 clamp(27px,6vw,48px)/1.1 "Share Tech Mono",ui-monospace,monospace;color:#e4ffed;margin:12px 0 8px;text-shadow:0 0 18px rgba(55,255,130,.28)}
+#n3xn-boot-overlay h1 em{font-style:normal;color:var(--phosphor)}#n3xn-boot-overlay .n3xn-boot-detail{color:#9ac9a9;margin:0 0 22px;min-height:20px}
+#n3xn-boot-overlay .n3xn-boot-track{height:13px;border:1px solid #247947;background:rgba(0,0,0,.72);position:relative;box-shadow:0 0 15px rgba(38,255,113,.1);overflow:hidden}
+#n3xn-boot-overlay .n3xn-boot-fill{height:100%;width:0;background:linear-gradient(90deg,#126b38,#46ff91 78%,#caffd9);box-shadow:0 0 16px #46ff91;transition:width .22s ease}
+#n3xn-boot-overlay .n3xn-boot-track i{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 8px,rgba(0,0,0,.45) 9px 10px)}
+#n3xn-boot-overlay .n3xn-boot-metrics{display:flex;justify-content:space-between;margin:8px 0 18px;color:#74e89a;letter-spacing:.14em;font-size:10px}
+#n3xn-boot-overlay .n3xn-boot-percent{font-size:18px;color:#dcffe6;text-shadow:0 0 10px #35ff80}
+#n3xn-boot-overlay .n3xn-boot-terminal{border:1px solid rgba(65,255,130,.2);background:rgba(0,8,3,.72);padding:11px 14px;color:#77b98a;display:grid;gap:5px}
+#n3xn-boot-overlay .n3xn-boot-terminal b{color:#4cff91;margin-right:10px}
+#n3xn-boot-overlay .n3xn-boot-cpu{margin-top:14px;border:1px solid rgba(65,255,130,.22);background:rgba(0,8,3,.72);padding:10px 12px}
+#n3xn-boot-overlay .n3xn-boot-cpu-head{display:flex;justify-content:space-between;color:#80c998;font-size:9px;letter-spacing:.12em}
+#n3xn-boot-overlay .n3xn-boot-cpu-head strong{color:#d8ffe4;font-size:12px}
+#n3xn-boot-overlay .n3xn-cpu-chart{display:block;width:100%;height:72px;margin:4px 0}
+#n3xn-boot-overlay .n3xn-boot-cpu small{font-size:8px;color:#568d68;letter-spacing:.12em}
+#n3xn-boot-overlay.n3xn-boot-exit{opacity:0;transition:opacity .6s ease;pointer-events:none}
+@keyframes n3xnBlink{50%{opacity:.15}}
+@media(prefers-reduced-motion:reduce){#n3xn-boot-overlay .n3xn-matrix{display:none}#n3xn-boot-overlay *{animation:none!important;transition:none!important}}

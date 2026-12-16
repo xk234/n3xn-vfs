@@ -385,20 +385,9 @@ let monacoBasicLanguageManifestPromise = null;
 const monacoBasicLanguageModules = new Map();
 
 async function loadMonacoBasicLanguage(meta) {
-  // Wait for the full package so non-core tokenizers never race the offline warm.
-  if (window.__n3xnMonacoPackageReady) {
-    let status = await window.__n3xnMonacoPackageReady;
-    if (status.phase !== "complete" && navigator.onLine !== false) {
-      // A transient CDN/quota/network failure must not permanently poison the
-      // language loader. A later language activation gets one fresh warm attempt.
-      setMonacoBootState("loading", "Loading the complete offline Monaco package. The workspace remains usable while this runs…");
-    window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
-      status = await window.__n3xnMonacoPackageReady;
-    }
-    if (status.phase !== "complete") {
-      throw new Error("Full Monaco offline package is not complete (" + status.phase + "). " + (status.error || "Reconnect and retry the offline package install."));
-    }
-  }
+  // Language modules are loaded on demand. The Service Worker checks the
+  // pinned 0.52.0 local cache first and fills a missing module from that exact
+  // package version when online; a complete package warm is not a prerequisite.
   let modulePromise = monacoBasicLanguageModules.get(meta.module);
   if (!modulePromise) {
     modulePromise = new Promise((resolve, reject) => {
@@ -494,15 +483,15 @@ export function initEditor() {
     // After this step, Monaco requests are local-only and cache misses fail closed.
     setMonacoBootState("loading", "Verifying Monaco core files…");
     await ensureMonacoCoreOffline();
-    // Wait for the complete pinned npm package before evaluating AMD modules.
-    // This prevents editor.main and its transitive dependencies/workers from
-    // racing the package installer and accidentally requesting uncached files.
-    setMonacoBootState("loading", "Loading the complete offline Monaco package. The workspace remains usable while this runs…");
+    // Start the full pinned package warm in the background. Do not block the
+    // editor on optional files or a Chromebook storage-quota failure: required
+    // AMD modules are fetched on demand by the local-first Service Worker.
+    setMonacoBootState("loading", "Starting the pinned Monaco 0.52.0 runtime…");
     window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
-    const packageStatus = await window.__n3xnMonacoPackageReady;
-    if (packageStatus.phase !== "complete") {
-      throw new Error("Monaco 0.52.0 offline package is incomplete (" + packageStatus.phase + "). " + (packageStatus.error || "Connect once and retry the offline package warm."));
-    }
+    window.__n3xnMonacoPackageReady.then(status => {
+      if (status.phase === "complete") console.info("[n3xn Monaco] Full 0.52.0 package cached:", status.cached || status.total);
+      else console.warn("[n3xn Monaco] Full package warm is partial; on-demand pinned assets remain enabled:", status);
+    }).catch(error => console.warn("[n3xn Monaco] Background package warm failed:", error));
     // Every AMD module, language, theme, font and worker now resolves locally.
     const MONACO_MIN = new URL("/monaco/min/", window.location.origin).href;
     const MONACO_VS = MONACO_MIN + "vs";

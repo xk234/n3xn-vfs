@@ -484,11 +484,7 @@ export function initEditor() {
     window.__n3xnWarmMonacoOfflinePackage = requestMonacoOfflineWarm;
     window.__n3xnMonacoPackageReady = Promise.resolve({phase:"on-demand",version:"0.52.0"});
     setMonacoBootState("loading", "Starting the pinned Monaco 0.52.0 runtime…");
-    window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
-    window.__n3xnMonacoPackageReady.then(status => {
-      if (status.phase === "complete") console.info("[n3xn Monaco] Full 0.52.0 package cached:", status.cached || status.total);
-      else console.warn("[n3xn Monaco] Full package warm is partial; on-demand pinned assets remain enabled:", status);
-    }).catch(error => console.warn("[n3xn Monaco] Background package warm failed:", error));
+    // Full package caching is opt-in via window.__n3xnWarmMonacoOfflinePackage.
     // Required editor modules load locally; any missing dependency is filled from the exact pinned version by the SW.
     const MONACO_MIN = new URL("/monaco/min/", window.location.origin).href;
     const MONACO_VS = MONACO_MIN + "vs";

@@ -479,14 +479,15 @@ export function initEditor() {
   setMonacoBootState("loading", "Waiting for the service worker and local editor assets…");
   monacoLoading = (async () => {
     if (window.__n3xnSwReady) await window.__n3xnSwReady;
-    // Explicitly install/verify the core package before loading its AMD entry.
-    // After this step, Monaco requests are local-only and cache misses fail closed.
-    setMonacoBootState("loading", "Verifying Monaco core files…");
-    await ensureMonacoCoreOffline();
-    // Start the full pinned package warm in the background. Do not block the
-    // editor on optional files or a Chromebook storage-quota failure: required
-    // AMD modules are fetched on demand by the local-first Service Worker.
+    // Do not gate editor startup on a separate SW warm-up acknowledgement.
+    // A previous install may already have the required files cached while a
+    // WARM_MONACO reply is delayed/lost during service-worker activation.
+    // The pinned AMD entry below loads through the local-first SW route.
     setMonacoBootState("loading", "Starting the pinned Monaco 0.52.0 runtime…");
+    window.__n3xnMonacoCoreWarm = ensureMonacoCoreOffline().catch(error => {
+      console.warn("[n3xn Monaco] Background core verification deferred; using local on-demand assets:", error);
+      return null;
+    });
     window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
     window.__n3xnMonacoPackageReady.then(status => {
       if (status.phase === "complete") console.info("[n3xn Monaco] Full 0.52.0 package cached:", status.cached || status.total);

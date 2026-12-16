@@ -26,6 +26,10 @@ function controllerDocument(targetUrl, label) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<base href="/">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
 <title>n3xn Runtime</title>
 <style>
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#000}
@@ -99,7 +103,10 @@ export function writeN3xnRuntimeWindow(target, url, label = "Runtime") {
 /** Open about:blank synchronously, then directly write its controller shell. */
 export function openN3xnRuntimeWindow(url, label = "Runtime", features) {
   if (!url) return null;
-  const target = window.open("about:blank", "_blank", features);
+  // Match DexX's ChromeOS/Chromium popup request instead of silently asking
+  // for a normal tab. The controller remains an inherited-origin about:blank.
+  const popupFeatures = features || "popup=yes,width=1100,height=800,resizable=yes";
+  const target = window.open("about:blank#N3XN_Runtime", "_blank", popupFeatures);
   if (!target) return null;
   return writeN3xnRuntimeWindow(target, url, label);
 }

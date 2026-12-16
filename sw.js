@@ -1069,23 +1069,11 @@ async function warmMonaco() {
   let ready = 0;
   for (const rel of MONACO_CORE) {
     if (await warmMonacoAsset(cache, rel)) ready++;
-    await new Promise(resolve => setTimeout(resolve, 55));
+    await new Promise(resolve => setTimeout(resolve, 70));
   }
   console.info("[n3xn Monaco] Required core warm:", ready + "/" + MONACO_CORE.length);
-  // Optional tokenizer/worker assets are deliberately paced and never block
-  // the editor's first paint. The exact pinned file remains available on demand.
-  if (!monacoOptionalWarmPromise) {
-    monacoOptionalWarmPromise = (async () => {
-      let count = 0;
-      for (const rel of MONACO_OPTIONAL_CORE) {
-        if (await warmMonacoAsset(cache, rel)) count++;
-        await new Promise(resolve => setTimeout(resolve, 85));
-      }
-      console.info("[n3xn Monaco] Optional core warm:", count + "/" + MONACO_OPTIONAL_CORE.length);
-      return count;
-    })().catch(error => { console.warn("[n3xn Monaco] Optional warm failed:", error); return 0; })
-      .finally(() => { monacoOptionalWarmPromise = null; });
-  }
+  // Optional tokenizers/workers are strictly on-demand. Full package caching
+  // is an explicit background task, never part of initial VFS boot.
   return ready;
 }
 

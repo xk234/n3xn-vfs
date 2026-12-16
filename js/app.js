@@ -945,10 +945,13 @@ if (gustOpenButton) {
       popup.document.body.innerHTML = '<p style="font:14px system-ui;padding:24px;background:#080b12;color:#d8e8f5">Loading GUST Browser…</p>';
       setStatus("Loading GUST Browser standalone HTML…");
       const html = await loadGustStandaloneHtml();
-      const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
-      gustBlobUrls.add(blobUrl);
-      popup.location.replace(blobUrl);
-      setStatus("GUST Browser opened in a top-level blob tab.");
+      // Keep GUST in the reserved about:blank window. It is a standalone
+      // browser shell with its own popup bridge, so write it as the top-level
+      // document rather than wrapping it in the generic runtime iframe.
+      popup.document.open();
+      popup.document.write(html);
+      popup.document.close();
+      setStatus("GUST Browser opened in a directly-written about:blank window.");
     } catch (error) {
       try { popup.close(); } catch (_) {}
       console.error("[n3xn GUST] launch failed:", error);

@@ -478,7 +478,10 @@ export function initEditor() {
 
   setMonacoBootState("loading", "Waiting for the service worker and local editor assets…");
   monacoLoading = (async () => {
-    if (window.__n3xnSwReady) await window.__n3xnSwReady;
+    if (window.__n3xnSwReady) {
+      const swStatus = await Promise.race([window.__n3xnSwReady, new Promise(resolve => setTimeout(() => resolve("timeout"), 1800))]);
+      if (swStatus === "timeout") console.warn("[n3xn Monaco] Service worker startup is still in progress; continuing with the pinned local-first loader.");
+    }
     // Do not gate editor startup on a separate SW warm-up acknowledgement.
     // A previous install may already have the required files cached while a
     // WARM_MONACO reply is delayed/lost during service-worker activation.

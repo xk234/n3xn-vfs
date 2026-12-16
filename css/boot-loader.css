@@ -5,18 +5,18 @@
 #n3xn-boot-overlay .n3xn-boot-shell{position:relative;z-index:1;min-height:100%;max-width:1120px;margin:auto;padding:clamp(16px,4vw,44px);display:flex;flex-direction:column;justify-content:space-between}
 #n3xn-boot-overlay header,#n3xn-boot-overlay footer{display:flex;align-items:center;justify-content:space-between;gap:14px;color:#929ba8;font-size:9px;letter-spacing:.15em}
 #n3xn-boot-overlay header{justify-content:flex-start}#n3xn-boot-overlay header>div{display:grid;gap:2px}#n3xn-boot-overlay header b{color:#fff;font-size:14px;letter-spacing:.18em;text-shadow:0 0 12px #fff8}#n3xn-boot-overlay header small{color:#8da5c7;font-size:8px}
-#n3xn-boot-overlay .n3xn-boot-sigil{width:46px;height:46px;filter:drop-shadow(0 0 10px #286bff66)}#n3xn-boot-overlay .n3xn-boot-tag{margin-left:auto;color:#ff6478;border:1px solid #ff334f66;padding:5px 8px;border-radius:3px}
+#n3xn-boot-overlay .n3xn-boot-sigil{width:46px;height:46px;filter:drop-shadow(0 0 10px #286bff88);animation:n3xnSigilPulse 3.4s ease-in-out infinite}#n3xn-boot-overlay .n3xn-boot-tag{margin-left:auto;color:#ff6478;border:1px solid #ff334f66;padding:5px 8px;border-radius:3px}
 #n3xn-boot-overlay main{width:min(660px,100%);margin:auto;padding:clamp(24px,5vh,52px) 0}
 #n3xn-boot-overlay .n3xn-boot-kicker{color:#8da5c7;font-size:9px;letter-spacing:.23em}
 #n3xn-boot-overlay h1{margin:13px 0 8px;color:#f2f4f8;font-size:clamp(25px,5.5vw,46px);line-height:1.08;font-weight:800;letter-spacing:.045em;text-shadow:0 0 16px #fff4,0 0 32px #286bff22}
 #n3xn-boot-overlay h1 em{font-style:normal;color:#fff;text-shadow:0 0 8px #fff,0 0 24px #286bff,0 0 36px #ff334f66}
 #n3xn-boot-overlay .n3xn-boot-detail{min-height:20px;margin:0 0 22px;color:#aab4c4}
-#n3xn-boot-overlay .n3xn-boot-track{height:16px;position:relative;overflow:hidden;border:1px solid #35445c;background:#03060b;box-shadow:0 0 0 1px #ff334f22,0 0 18px #286bff22}
+#n3xn-boot-overlay .n3xn-boot-track{height:16px;position:relative;overflow:hidden;border:1px solid #35445c;background:#03060b;box-shadow:0 0 0 1px #ff334f22,0 0 18px #286bff22;animation:n3xnTrackPulse 2.8s ease-in-out infinite}
 #n3xn-boot-overlay .n3xn-boot-fill{height:100%;width:0;background:linear-gradient(90deg,#286bff 0%,#f2f4f8 42%,#ff334f 74%,#32d982 100%);box-shadow:0 0 12px #286bff,0 0 20px #ff334f66;transition:width .22s cubic-bezier(.22,1,.36,1)}
 #n3xn-boot-overlay .n3xn-boot-sheen{position:absolute;inset:0;width:35%;background:linear-gradient(90deg,transparent,#ffffff55,transparent);animation:n3xnBootSheen 1.5s ease-in-out infinite}
 #n3xn-boot-overlay .n3xn-boot-track i{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 12px,#0009 13px 14px)}
 #n3xn-boot-overlay .n3xn-boot-metrics{display:flex;align-items:center;justify-content:space-between;margin:9px 0 13px;color:#9aa8bd;font-size:9px;letter-spacing:.14em}
-#n3xn-boot-overlay .n3xn-boot-percent{font-size:20px;color:#fff;text-shadow:0 0 12px #fff,0 0 20px #286bff}
+#n3xn-boot-overlay .n3xn-boot-percent{font-size:20px;color:#fff;text-shadow:0 0 12px #fff,0 0 20px #286bff;animation:n3xnPercentGlow 2.2s ease-in-out infinite}
 #n3xn-boot-overlay .n3xn-boot-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 13px}
 #n3xn-boot-overlay .n3xn-boot-steps span{padding:6px 4px;text-align:center;border:1px solid #252d3a;background:#070a10;color:#66758b;font-size:8px;letter-spacing:.07em;transition:all .25s}
 #n3xn-boot-overlay .n3xn-boot-steps span.active{color:#fff;border-color:#286bff;box-shadow:inset 0 0 12px #286bff22,0 0 9px #286bff33}
@@ -32,6 +32,6 @@
 #n3xn-boot-overlay .n3xn-boot-cpu small{color:#78879d;font-size:7px;letter-spacing:.1em}
 #n3xn-boot-overlay footer{padding-top:10px;border-top:1px solid #202a3a}
 #n3xn-boot-overlay.n3xn-boot-exit{opacity:0;transform:scale(1.015);filter:blur(3px);transition:opacity .65s ease,transform .65s ease,filter .65s ease;pointer-events:none}
-@keyframes n3xnBootSheen{0%{transform:translateX(-150%)}100%{transform:translateX(340%)}}@keyframes n3xnBootScan{0%{transform:translateY(-35%)}100%{transform:translateY(35%)}}
+@keyframes n3xnBootSheen{0%{transform:translateX(-150%)}100%{transform:translateX(340%)}}@keyframes n3xnBootScan{0%{transform:translateY(-35%)}100%{transform:translateY(35%)}}@keyframes n3xnSigilPulse{0%,100%{transform:translateY(0) rotate(-2deg);filter:drop-shadow(0 0 7px #286bff55)}50%{transform:translateY(-3px) rotate(2deg);filter:drop-shadow(0 0 16px #ff334f88)}}@keyframes n3xnTrackPulse{0%,100%{box-shadow:0 0 0 1px #ff334f22,0 0 12px #286bff22}50%{box-shadow:0 0 0 1px #ff334f66,0 0 24px #286bff55}}@keyframes n3xnPercentGlow{0%,100%{text-shadow:0 0 8px #fff8,0 0 14px #286bff66}50%{text-shadow:0 0 14px #fff,0 0 28px #ff334f88}}
 @media(max-width:520px){#n3xn-boot-overlay .n3xn-boot-tag{display:none}#n3xn-boot-overlay .n3xn-boot-steps span{font-size:7px}#n3xn-boot-overlay main{padding:18px 0}}
 @media(prefers-reduced-motion:reduce){#n3xn-boot-overlay:before,#n3xn-boot-overlay .n3xn-boot-sheen{animation:none}#n3xn-boot-overlay .n3xn-matrix{opacity:.12}}

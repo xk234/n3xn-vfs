@@ -1149,7 +1149,7 @@ function installPenguinEruda(doc, openPanel = false) {
                 const type = (cached.headers.get("content-type") || "").toLowerCase();
                 if (!type.includes("text/html")) {
                   const cachedSource = await cached.text();
-                  if (cachedSource && cachedSource.length >= 10000 && !/^\\s*</.test(cachedSource)) {
+                  if (cachedSource && cachedSource.length >= 10000 && !/^\s*</.test(cachedSource)) {
                     console.info("[Penguin Pop Out] Eruda bundle loaded from the local vendor cache.");
                     return cachedSource;
                   }
@@ -1168,7 +1168,7 @@ function installPenguinEruda(doc, openPanel = false) {
           if ((response.headers.get("content-type") || "").toLowerCase().includes("text/html"))
             throw new Error("Local Eruda URL returned HTML, not JavaScript");
           const source = await response.text();
-          if (!source || source.length < 10000 || /^\\s*</.test(source))
+          if (!source || source.length < 10000 || /^\s*</.test(source))
             throw new Error("Eruda bundle response was empty, HTML, or incomplete");
           return source;
         })().catch((error) => {

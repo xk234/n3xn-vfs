@@ -35,7 +35,6 @@ function controllerDocument(targetUrl, label) {
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#000}
 #n3xn-runtime-frame{display:block;width:100%;height:100%;border:0;background:#000}
 </style></head><body>
-<script src="/js/penguin-eruda.js" data-penguin-eruda-host="1"></script>
 <iframe id="n3xn-runtime-frame" allow="${allow}" allowfullscreen referrerpolicy="no-referrer"></iframe>
 <script>
 (function(){
@@ -56,6 +55,25 @@ function syncIdentity(){
   if(href!==lastIcon){lastIcon=href;if(href)icon.href=href;else icon.removeAttribute("href");}
  }catch(_){/* Cross-origin documents cannot expose title/favicon to the controller. */}
 }
+function bootstrapFrame(){
+ try{
+  var child=frame.contentDocument, childWindow=frame.contentWindow;
+  if(!child||!childWindow||!child.documentElement)return false;
+  if(childWindow.__penguinErudaReady||childWindow.__penguinErudaLoading||
+     child.querySelector('script[data-penguin-eruda-host],script[data-n3xn-runtime-devtools]'))return true;
+  var script=child.createElement("script");
+  script.src=new URL("/js/penguin-eruda.js",location.origin).href;
+  script.async=false;
+  script.dataset.penguinErudaHost="1";
+  var nonce=document.querySelector("script[nonce]")?.nonce;
+  if(nonce)script.nonce=nonce;
+  (child.head||child.documentElement).appendChild(script);
+  return true;
+ }catch(error){
+  console.debug("[n3xn runtime] Eruda cannot access this frame; browser origin policy may restrict it.",error);
+  return false;
+ }
+}
 function observeFrame(){
  try{
   if(observer)observer.disconnect();
@@ -66,7 +84,7 @@ function observeFrame(){
   syncIdentity();
  }catch(_){}
 }
-frame.addEventListener("load",observeFrame);
+frame.addEventListener("load",function(){bootstrapFrame();observeFrame();});
 frame.addEventListener("error",function(){document.title=FALLBACK;});
 document.addEventListener("visibilitychange",syncIdentity);
 var poll=setInterval(syncIdentity,250);

@@ -27,7 +27,7 @@
       await win.__n3xnErudaInitPromise;
       try{const {installDexXErudaTab}=await shellModule("/js/dexx-eruda-tab.js");installDexXErudaTab(win,doc);}catch(error){win.console.warn("[DexX Eruda] Shared tab failed:",error);}
       shellModule("/js/f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(win,doc)).catch(error=>win.console.warn("[n3xn F5] Could not initialize:",error));
-      shellModule("/js/performance-hud.js").then(({installN3xnPerformanceHUD})=>installN3xnPerformanceHUD(win,doc)).catch(error=>win.console.warn("[n3xn Performance] HUD unavailable:",error));
+      shellModule("/js/performance-matrix-eruda.js").then(({installN3xnPerformanceTool})=>installN3xnPerformanceTool(win,doc)).catch(error=>win.console.warn("[n3xn Performance] Tool unavailable:",error));
       const consoleTool=win.eruda.get&&win.eruda.get("console");
       if(consoleTool&&consoleTool.config&&consoleTool.config.set){
         consoleTool.config.set("overrideConsole",true);

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.131-beta — non-blocking Monaco startup */
-const SHELL = "n3xn-shell-v4-0-131";
+/* n3xn VFS SW v4.0.132-beta — runtime windows + broad Eruda document bootstrap */
+const SHELL = "n3xn-shell-v4-0-132";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -2115,6 +2115,37 @@ async function workspaceVfsResponse(event, url) {
   }
 }
 
+// Inject the local Eruda bootstrap into readable same-origin HTML responses.
+// Blob/about:srcdoc documents are handled by the parent-shell iframe observer instead.
+async function injectN3xnErudaHtml(req, response, url) {
+  if (!response || !response.ok || response.type === "opaque") return response;
+  if (!(req.destination === "document" || req.destination === "iframe" ||
+        (req.headers.get("accept") || "").toLowerCase().includes("text/html"))) return response;
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+  if (!contentType.includes("text/html")) return response;
+  try {
+    const html = await response.clone().text();
+    if (!html || /data-penguin-eruda-host|data-n3xn-runtime-devtools/.test(html)) return response;
+    const nonceMatch = html.match(/<script\b[^>]*\bnonce\s*=\s*["']([^"']+)["']/i);
+    const nonce = nonceMatch ? ' nonce="' + nonceMatch[1].replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '"' : "";
+    const bootstrap = '<script src="/js/penguin-eruda.js" data-penguin-eruda-host="1"' + nonce + ' defer></script>';
+    let rewritten;
+    if (/<\/head\s*>/i.test(html)) rewritten = html.replace(/<\/head\s*>/i, bootstrap + "</head>");
+    else if (/<body\b/i.test(html)) rewritten = html.replace(/<body\b/i, bootstrap + "<body");
+    else rewritten = bootstrap + html;
+    const headers = new Headers(response.headers);
+    for (const key of ["content-length","content-encoding","content-range","etag","content-md5","accept-ranges"]) headers.delete(key);
+    headers.set("Content-Type", response.headers.get("content-type") || "text/html; charset=utf-8");
+    headers.set("X-N3XN-Eruda-Injected", "1");
+    return new Response(req.method === "HEAD" ? null : rewritten, {
+      status: response.status, statusText: response.statusText, headers
+    });
+  } catch (error) {
+    console.debug("[n3xn Eruda] HTML bootstrap skipped:", url?.href || req.url, error);
+    return response;
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   dexxNetworkLog(event, "observed", { handler:"service-worker-dispatch" });
@@ -2494,7 +2525,7 @@ self.addEventListener("fetch", (event) => {
         const ct = (net.headers.get("Content-Type") || "").toLowerCase();
         if (net.ok && !(isAsset && ct.includes("text/html"))) {
           cache.put(req, net.clone()).catch(() => {});
-          return net;
+          return await injectN3xnErudaHtml(req, net, url);
         }
         if (net.ok && isAsset && ct.includes("text/html")) {
           return (await cache.match(req)) || new Response("/* asset missing */", { status: 404 });
@@ -2527,7 +2558,7 @@ self.addEventListener("fetch", (event) => {
               }
             );
           }
-          return hit;
+          return await injectN3xnErudaHtml(req, hit, url);
         }
         if (
           isAsset ||

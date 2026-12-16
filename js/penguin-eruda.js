@@ -139,7 +139,7 @@ function loadN3xnMonaco(win, doc) {
           if (response) {
             const cachedType = (response.headers.get("content-type") || "").toLowerCase();
             const cachedSource = await response.clone().text();
-            if (!response.ok || cachedType.includes("text/html") || !/requirejs|require\\s*=|define\\s*=/.test(cachedSource)) {
+            if (!response.ok || cachedType.includes("text/html") || !/requirejs|require\s*=|define\s*=/.test(cachedSource)) {
               await cache.delete(loaderUrl); response = null;
             }
           }

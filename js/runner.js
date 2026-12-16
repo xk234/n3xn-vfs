@@ -102,11 +102,13 @@ function termPrintLink(label, url) {
   el.scrollTop = el.scrollHeight;
 }
 
-export function openBlobWindow(url, label, features) {
+export function openRuntimeWindow(url, label, features) {
   const target = openN3xnRuntimeWindow(url, label || "n3xn-window", features);
   if (target) window.__n3xnRuntimeMonitor?.registerStandaloneTarget(label || "n3xn-window", target);
   return target;
 }
+
+export const openBlobWindow = openRuntimeWindow;
 
 function escapeHtml(s) {
   return String(s)

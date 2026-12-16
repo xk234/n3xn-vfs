@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>n3xn Virtual FileSystem v4.0.152-beta</title>
+  <title>n3xn Virtual FileSystem v4.0.153-beta</title>
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -63,7 +63,7 @@
 <body>
   <div id="auth-screen" class="screen">
     <div class="auth-container glow-box">
-      <h1 class="logo">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.152-beta</small></h1>
+      <h1 class="logo">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.153-beta</small></h1>
       <p class="subtitle" style="font-size:12px;opacity:.8">Optional: <strong>install n3xn as an app</strong> for a dedicated window where your browser supports it. Installation does not change device-management or browser security controls.</p>
       <p class="subtitle">Encrypted Virtual Filesystem — Local Only</p>
       <button type="button" id="btn-install-pwa" class="btn ghost small hidden" style="margin:8px auto;display:none">Install / Add to ChromeOS</button>
@@ -116,7 +116,7 @@
 
   <div id="app-screen" class="screen hidden">
     <header class="topbar">
-      <div class="brand">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.152-beta</small></div>
+      <div class="brand">n3xn <span>VFS</span> <small class="n3xn-version">v4.0.153-beta</small></div>
       <div class="path-bar">
         <span id="current-path">/</span>
       </div>
@@ -327,16 +327,40 @@
     const appMode = getAppMode();
     window.n3xnAppMode = appMode;
     if (!cloakShellResult.activated) {
-      try { window.n3xnDeviceSupport = await getDeviceSupport(); }
-      catch (error) { console.warn("[n3xn] device diagnostics unavailable:", error); }
-      window.__n3xnWorkspaceDiag?.log("app.module.import.start");
-      (async () => { await (window.__n3xnBootReady || Promise.resolve()); return import("./js/app.js"); })().then(() => window.__n3xnWorkspaceDiag?.log("app.module.import.complete")).catch((error) => {
-        window.__n3xnWorkspaceDiag?.log("app.module.import.failed", { name:error?.name, message:error?.message, stack:error?.stack }, "error");
-        const name = error && error.name || "Error";
-        const message = error && error.message || String(error);
-        const stack = error && error.stack || "";
-        console.error("[n3xn] app startup failed [" + name + "]: " + message, stack, error);
-      });
+      // Keep the login screen lightweight on slower ChromeOS devices. The
+      // workspace graph (editor, runner, Eruda, proxy, plugins) is imported
+      // only after authentication succeeds, not while the user is signing in.
+      try {
+        Promise.resolve(getDeviceSupport()).then((value) => {
+          window.n3xnDeviceSupport = value;
+        }).catch((error) => console.warn("[n3xn] device diagnostics unavailable:", error));
+      } catch (error) {
+        console.warn("[n3xn] device diagnostics unavailable:", error);
+      }
+
+      let workspaceImportStarted = false;
+      const loadWorkspaceAfterAuth = async () => {
+        if (workspaceImportStarted) return;
+        workspaceImportStarted = true;
+        window.__n3xnWorkspaceDiag?.log("app.module.import.start", { reason:"authenticated" });
+        try {
+          await (window.__n3xnBootReady || Promise.resolve());
+          await import("./js/app.js");
+          window.__n3xnWorkspaceDiag?.log("app.module.import.complete");
+        } catch (error) {
+          workspaceImportStarted = false;
+          window.__n3xnWorkspaceDiag?.log("app.module.import.failed", {
+            name:error?.name, message:error?.message, stack:error?.stack
+          }, "error");
+          const name = error && error.name || "Error";
+          const message = error && error.message || String(error);
+          const stack = error && error.stack || "";
+          console.error("[n3xn] app startup failed [" + name + "]: " + message, stack, error);
+          const node = document.getElementById("auth-error");
+          if (node) node.textContent = "Workspace modules could not start: " + message;
+        }
+      };
+      window.addEventListener("n3xn-authenticated", loadWorkspaceAfterAuth);
     }
   </script>
 

@@ -210,7 +210,7 @@ function loadN3xnMonaco(win, doc) {
             shell.fetch.call(shell, resolved, {credentials:"same-origin", cache:"force-cache"}).then(async response => {
               const type = (response.headers.get("content-type") || "").toLowerCase();
               const source = await response.text();
-              if (!response.ok || type.includes("text/html") || /^\\s*</.test(source) || !source.trim()) {
+              if (!response.ok || type.includes("text/html") || /^\s*</.test(source) || !source.trim()) {
                 throw new Error("Invalid Monaco AMD response for " + moduleName + " (" + response.status + "): " + resolved);
               }
               const node = doc.createElement("script");
@@ -218,12 +218,12 @@ function loadN3xnMonaco(win, doc) {
               node.setAttribute("data-requiremodule", moduleName);
               const nonceNode = doc.querySelector("script[nonce]");
               if (nonceNode?.nonce) node.nonce = nonceNode.nonce;
-              node.text = source + "\\n//# sourceURL=" + resolved;
+              node.text = source + "\n//# sourceURL=" + resolved;
               (doc.head || doc.documentElement).appendChild(node);
               context.completeLoad(moduleName);
             }).catch(error => {
-              console.warn("[n3xn Eruda] Shell-fetched Monaco module failed; retrying native loader:", moduleName, resolved, error);
-              nativeLoad.call(amd, context, moduleName, url);
+              console.warn("[n3xn Eruda] Shell-fetched Monaco module failed; refusing an unvalidated HTML/native fallback:", moduleName, resolved, error);
+              if (typeof context.onError === "function") context.onError(error);
             });
           };
           amd.__n3xnShellFetchBridge = true;

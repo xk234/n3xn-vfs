@@ -827,15 +827,19 @@ const SHELL_URLS = [
 ];
 
 const MONACO_CORE = [
+  // Only assets required to start the pinned AMD editor are hard requirements.
   "languages.json",
   "min/vs/loader.js",
   "min/vs/editor/editor.main.js",
   "min/vs/editor/editor.main.css",
+  "min/vs/base/worker/workerMain.js"
+];
+
+const MONACO_OPTIONAL_CORE = [
+  // These improve icons, built-in language workers and tokenizers, but a
+  // missing optional asset must never prevent the editor itself from opening.
   "min/vs/base/browser/ui/codicons/codicon/codicon.css",
   "min/vs/base/browser/ui/codicons/codicon/codicon.ttf",
-  "esm/vs/base/browser/ui/codicons/codicon/codicon.css",
-  "esm/vs/base/browser/ui/codicons/codicon/codicon.ttf",
-  "min/vs/base/worker/workerMain.js",
   "min/vs/language/html/htmlWorker.js",
   "min/vs/language/css/cssWorker.js",
   "min/vs/language/json/jsonWorker.js",
@@ -988,43 +992,61 @@ async function putBoth(cache, localUrl, remoteUrl, buf, contentType) {
   return out;
 }
 
+let monacoOptionalWarmPromise = null;
+async function warmMonacoAsset(cache, rel) {
+  const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel;
+  try {
+    const existing = await cache.match(localUrl);
+    if (existing) {
+      if (rel !== "min/vs/loader.js" || /requirejs|require\s*=|define\s*=/.test(await existing.clone().text())) return true;
+      await cache.delete(localUrl);
+      console.warn("[n3xn Monaco] Discarded invalid cached AMD loader; fetching the pinned package copy.");
+    }
+    if (rel === "languages.json") {
+      const local = await fetch(localUrl, { cache: "no-cache" });
+      if (local.ok && !(local.headers.get("content-type") || "").includes("text/html")) {
+        await cache.put(localUrl, local.clone());
+        return true;
+      }
+      throw new Error("Local Monaco language registry is missing");
+    }
+    const remote = await fetch(MONACO_PACKAGE_BASE + rel, {
+      mode: "cors", credentials: "omit", redirect: "follow"
+    });
+    const type = (remote.headers.get("content-type") || "").toLowerCase();
+    if (!remote.ok || type.includes("text/html")) throw new Error("HTTP " + remote.status + " / invalid content type " + type);
+    if (rel === "min/vs/loader.js" && !/requirejs|require\s*=|define\s*=/.test(await remote.clone().text())) {
+      throw new Error("Invalid Monaco AMD loader source");
+    }
+    await cache.put(localUrl, remote.clone());
+    return true;
+  } catch (error) {
+    console.warn("[n3xn Monaco] Asset not warmed:", rel, error);
+    return false;
+  }
+}
+
 async function warmMonaco() {
   const cache = await caches.open(MONACO_CDN_CACHE);
-  const results = await Promise.all(MONACO_CORE.map(async (rel) => {
-    const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel;
-    try {
-      const existing = await cache.match(localUrl);
-      if (existing) {
-        if (rel !== "min/vs/loader.js" || /requirejs|require\s*=|define\s*=/.test(await existing.clone().text())) return true;
-        await cache.delete(localUrl);
-        console.warn("[n3xn Monaco] Discarded invalid cached AMD loader; fetching the pinned package copy.");
-      }
-      if (rel === "languages.json") {
-        const local = await fetch(localUrl, { cache: "no-cache" });
-        if (local.ok && !(local.headers.get("content-type") || "").includes("text/html")) {
-          await cache.put(localUrl, local.clone());
-          return true;
-        }
-        throw new Error("Local Monaco language registry is missing");
-      }
-      const remote = await fetch(MONACO_PACKAGE_BASE + rel, {
-        mode: "cors", credentials: "omit", redirect: "follow"
-      });
-      const type = (remote.headers.get("content-type") || "").toLowerCase();
-      if (!remote.ok || type.includes("text/html")) throw new Error("HTTP " + remote.status + " / invalid content type " + type);
-      if (rel === "min/vs/loader.js") {
-        const source = await remote.clone().text();
-        if (!/requirejs|require\s*=|define\s*=/.test(source)) throw new Error("Invalid Monaco AMD loader source");
-      }
-      await cache.put(localUrl, remote.clone());
-      return true;
-    } catch (error) {
-      console.warn("[n3xn Monaco] Core asset not warmed:", rel, error);
-      return false;
-    }
-  }));
+  const results = await Promise.all(MONACO_CORE.map(rel => warmMonacoAsset(cache, rel)));
   const ready = results.filter(Boolean).length;
-  console.info("[n3xn Monaco] Core warm:", ready + "/" + MONACO_CORE.length);
+  console.info("[n3xn Monaco] Required core warm:", ready + "/" + MONACO_CORE.length);
+
+  // Warm optional assets without holding up editor startup. If one of these
+  // paths is missing or storage is tight, the editor still boots and the SW
+  // can fetch the exact pinned file on demand while online.
+  if (!monacoOptionalWarmPromise) {
+    monacoOptionalWarmPromise = Promise.all(
+      MONACO_OPTIONAL_CORE.map(rel => warmMonacoAsset(cache, rel))
+    ).then(optionalResults => {
+      const optionalReady = optionalResults.filter(Boolean).length;
+      console.info("[n3xn Monaco] Optional core warm:", optionalReady + "/" + MONACO_OPTIONAL_CORE.length);
+      return optionalReady;
+    }).catch(error => {
+      console.warn("[n3xn Monaco] Optional warm failed:", error);
+      return 0;
+    }).finally(() => { monacoOptionalWarmPromise = null; });
+  }
   return ready;
 }
 

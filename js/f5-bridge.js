@@ -70,8 +70,8 @@ export function installN3xnF5(win=window,doc=win.document){
   const track=()=>{if(!hover){raf=0;return}place();raf=win.requestAnimationFrame(track)};
   const setHover=value=>{
     hover=!!value;if(raf){win.cancelAnimationFrame(raf);raf=0}if(hideTimer){win.clearTimeout(hideTimer);hideTimer=0}
-    if(!hover){hideTimer=win.setTimeout(()=>{node.hidden=true},220);return}
-    node.hidden=!(settings.extraInfo||settings.fps);place();win.requestAnimationFrame(place);raf=win.requestAnimationFrame(track);
+    if(!hover){hideTimer=win.setTimeout(()=>{node.hidden=true;overlay?.apply(settings)},220);return}
+    node.hidden=!(settings.extraInfo||settings.fps);overlay?.apply(settings);if(node.hidden)return;place();win.requestAnimationFrame(place);raf=win.requestAnimationFrame(track);
   };
   const enter=()=>setHover(true),leave=()=>setHover(false);
   const bind=()=>{
@@ -90,10 +90,11 @@ export function installN3xnF5(win=window,doc=win.document){
   bind();
   win.addEventListener("resize",place);win.addEventListener("scroll",place,true);
   const apply=value=>{
-    settings={...settings,...(value||{})};
-    overlay?.apply(settings);bind();
-    if(settings.f5Mode==="hover-eruda"&&anchor){if(hover){node.hidden=!(settings.extraInfo||settings.fps);place()}else node.hidden=true}
+    settings={...settings,...(value||{})};bind();
+    if(settings.f5Mode==="off"){node.hidden=true}
+    else if(settings.f5Mode==="hover-eruda"&&anchor){if(hover){node.hidden=!(settings.extraInfo||settings.fps);place()}else node.hidden=true}
     else{node.hidden=!(settings.extraInfo||settings.fps);Object.assign(node.style,{position:"fixed",left:"12px",right:"auto",top:"auto",bottom:"12px",width:"min(560px,calc(100vw - 24px))",maxWidth:"calc(100vw - 24px)",maxHeight:"min(70vh,640px)"})}
+    overlay?.apply(settings);
   };
   import("./f5-overlay.js").then(({createF5Overlay})=>{
     if(win.__n3xnF5Bridge?.destroyed)return;

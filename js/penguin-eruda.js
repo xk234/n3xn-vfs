@@ -128,7 +128,23 @@ function loadN3xnMonaco(win, doc) {
     for (const base of getN3xnMonacoBases(win)) {
       try {
         const shellWindow = getN3xnShellWindow(win);
-        const response = await shellWindow.fetch.call(shellWindow, base + "vs/loader.js", {
+        const loaderUrl = new URL("vs/loader.js", base).href;
+        let response = null;
+        // Prefer the pinned local package cache before using the shell fetch path.
+        // This avoids Scramjet-wrapped fetch implementations and makes Sources work offline.
+        try {
+          const cacheStorage = shellWindow.caches || win.caches;
+          const cache = await cacheStorage.open("n3xn-monaco-cdn-v9-0.52.0");
+          response = await cache.match(loaderUrl);
+          if (response) {
+            const cachedType = (response.headers.get("content-type") || "").toLowerCase();
+            const cachedSource = await response.clone().text();
+            if (!response.ok || cachedType.includes("text/html") || !/requirejs|require\\s*=|define\\s*=/.test(cachedSource)) {
+              await cache.delete(loaderUrl); response = null;
+            }
+          }
+        } catch (_) {}
+        if (!response) response = await shellWindow.fetch.call(shellWindow, loaderUrl, {
           mode:"cors", credentials:"omit", cache:"force-cache", redirect:"follow"
         });
         const type = (response.headers.get("content-type") || "").toLowerCase();
@@ -1087,20 +1103,12 @@ function installPenguinEruda(doc, openPanel = false) {
           // Eruda's public add() API is only active after init(). Register the isolated DexX iframe tool afterward; it no longer moves page-level settings DOM.
           // The settings bootstrap can finish its module setup just after Eruda.
           // Retry briefly instead of permanently losing the DexX tab on a race.
-          if (!win.__n3xnDexXToolRetry && !win.__n3xnDexXErudaToolInstalled) {
-            let attempts = 0;
-            const retry = () => {
-              attempts++;
-              if (installDexXErudaTool(win) || attempts >= 60) {
-                win.clearInterval(win.__n3xnDexXToolRetry);
-                win.__n3xnDexXToolRetry = null;
-              }
-            };
-            retry();
-            if (!win.__n3xnDexXErudaToolInstalled) {
-              win.__n3xnDexXToolRetry = win.setInterval(retry, 250);
-            }
-          }
+          // Use the same standalone DexX tool in every Eruda host. It owns its
+          // controls and does not depend on DexX browser-shell DOM elements.
+          try {
+            const {installDexXErudaTab} = await import("/js/dexx-eruda-tab.js");
+            installDexXErudaTab(win, doc);
+          } catch (error) { win.console.warn("[DexX Eruda] Shared tab unavailable:", error); }
           if (!win.__n3xnEditPageLoader) {
             win.__n3xnEditPageLoader = import("/xk/runtime/dexx-edit-page.js?v=4.9.41")
               .then(({installEditPageTool}) => installEditPageTool(win, doc, () =>
@@ -1329,15 +1337,17 @@ installPenguinEruda(document, false);
     frame.addEventListener("load",attempt,{passive:true});
     attempt();
   };
-  const scan=root=>{try{root.querySelectorAll("iframe,frame").forEach(boot)}catch(_){}};
+  const scan=root=>{try{if(root?.matches?.("iframe,frame"))boot(root);root.querySelectorAll?.("iframe,frame").forEach(boot)}catch(_){}};
   scan(doc);
   try{
+    const pending=new Set();let scanFrame=0;
     const observer=new MutationObserver(records=>{
-      for(const record of records)for(const node of record.addedNodes||[]){
-        if(node.nodeType!==1)continue;
-        if(node.matches?.("iframe,frame"))boot(node);
-        scan(node);
-      }
+      for(const record of records)for(const node of record.addedNodes||[])if(node.nodeType===1)pending.add(node);
+      if(scanFrame||!pending.size)return;
+      scanFrame=win.requestAnimationFrame(()=>{
+        scanFrame=0;const batch=Array.from(pending);pending.clear();
+        for(const node of batch)scan(node);
+      });
     });
     observer.observe(doc.documentElement||doc,{childList:true,subtree:true});
     win.__dexxIframeBootstrapObserver=observer;

@@ -16,7 +16,19 @@
     MAX_EARLY_ARGS = Math.max(4, Math.min(32, Number(win.localStorage.getItem("n3xn_eruda_diagnostic_args")) || 8));
   } catch (_) {}
   let active = true;
+  const relayToParent = (level, args) => {
+    try {
+      if (win.parent === win) return;
+      const safe = Array.from(args || []).slice(0, MAX_EARLY_ARGS).map(value => {
+        if (value instanceof Error) return {name:value.name,message:value.message,stack:value.stack};
+        if (value === null || ["string","number","boolean"].includes(typeof value)) return value;
+        try { return JSON.parse(JSON.stringify(value)); } catch (_) { return String(value); }
+      });
+      win.parent.postMessage({type:"N3XN_FRAME_CONSOLE",record:{level:String(level),args:safe,frame:String(win.location.href).slice(0,2048)}},"*");
+    } catch (_) {}
+  };
   const push = (level, args) => {
+    relayToParent(level, args);
     if (!active) return;
     try {
       const safeArgs = Array.from(args || []).slice(0, MAX_EARLY_ARGS);
@@ -24,6 +36,11 @@
       queue.push({ level, args: safeArgs, time: Date.now() });
     } catch (_) {}
   };
+  win.addEventListener("message", event => {
+    const data=event&&event.data;
+    if(!data||data.type!=="N3XN_FRAME_CONSOLE"||!data.record||win.parent===win)return;
+    try{win.parent.postMessage(data,"*");}catch(_){}
+  });
   methods.forEach((name) => {
     try {
       const original = consoleObject[name];
@@ -34,6 +51,7 @@
         // this early diagnostic shim. Forward through to the original console
         // instead of swallowing calls after the initial queue is flushed.
         if (!active) {
+          relayToParent(name, args);
           try { return originals[name]?.apply(consoleObject, args); } catch (_) { return; }
         }
         if (name === "assert" && args[0]) return;

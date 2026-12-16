@@ -9,22 +9,27 @@ const DEFAULTS = Object.freeze({
   f5Mode:"hover-eruda", f5ShowCloak:false
 });
 
-function storageWindow(win) {
-  let current=win, best=win;
+function storageFor(win) {
+  let current=win, best=null;
   for(let depth=0;depth<8;depth++){
     try {
-      if(current.localStorage){current.localStorage.getItem(GLOBAL_KEY);best=current;}
+      const candidate=current.localStorage;
+      candidate.getItem(GLOBAL_KEY);best=candidate;
       if(!current.parent||current.parent===current)break;
       current=current.parent;
-    } catch(_) { break; }
+    } catch(_) {
+      try { if(current.parent&&current.parent!==current){current=current.parent;continue;} } catch(__) {}
+      break;
+    }
   }
-  try { if(win.opener&&win.opener!==win){win.opener.localStorage.getItem(GLOBAL_KEY);best=win.opener;} } catch(_) {}
+  try { if(win.opener&&win.opener!==win){const candidate=win.opener.localStorage;candidate.getItem(GLOBAL_KEY);best=candidate;} } catch(_) {}
   return best;
 }
 function readJson(storage,key,fallback) {
   try { const value=JSON.parse(storage.getItem(key)||"null");return value&&typeof value==="object"?value:fallback; }
   catch(_) { return fallback; }
 }
+function storageWindowLocation(win){let current=win;for(let i=0;i<8;i++){try{if(current.location?.origin&&current.location.origin!=="null")return current.location.href;if(!current.parent||current.parent===current)break;current=current.parent;}catch(_){break;}}return win.location.href;}
 function targetUrl(win) {
   try { return new URL(win.document.querySelector('meta[name="xk-proxy-target"]')?.content||win.location.href); }
   catch(_) { return new URL(win.location.href); }
@@ -47,8 +52,11 @@ export function installDexXErudaTab(win=window,doc=win.document){
   if(!win||!doc||!win.eruda||win.eruda._isInit!==true||win.__n3xnDexXErudaToolInstalled)return false;
   const instance=win.eruda;
   if(instance.get?.("dexx")){win.__n3xnDexXErudaToolInstalled=true;return true;}
-  const storage=storageWindow(win).localStorage;
-  const url=targetUrl(win),host=url.hostname.toLowerCase();
+  const storage=storageFor(win);
+  if(!storage){try{win.console.warn("[DexX Eruda] Local settings storage is unavailable in this document.");}catch(_){}return false;}
+  const url=targetUrl(win);let host=url.hostname.toLowerCase();
+  if(!host){try{host=new URL(url.origin).hostname.toLowerCase();}catch(_){}}
+  if(!host){try{host=new URL(storageWindowLocation(win)).hostname.toLowerCase();}catch(_){}}
   const global=()=>({...DEFAULTS,...readJson(storage,GLOBAL_KEY,{})});
   const site=()=>readJson(storage,SITE_KEY,{})[host]||{};
   const current=()=>({...global(),...site()});

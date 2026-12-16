@@ -13,7 +13,7 @@
   const $ = s => root.querySelector(s);
   const matrix = $(".n3xn-matrix"), mctx = matrix.getContext("2d");
   const chart = $(".n3xn-cpu-chart"), cctx = chart.getContext("2d");
-  let columns=[], lastFrame=0, lastSample=performance.now(), sampleTimer=0, frame=0;
+  let columns=[], lastFrame=0, lastSample=performance.now(), sampleTimer=performance.now(), frame=0;
   const glyphs="アカサタナハマヤラワ012345789ABCDEFGHIJKLMNOPQRSTUVWXYZ#$%&*+-<>/";
   function resize(){
     const w=root.clientWidth,h=root.clientHeight,dpr=Math.min(devicePixelRatio||1,1.25);

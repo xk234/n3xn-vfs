@@ -8,6 +8,7 @@
 import * as fs from "./fs.js";
 import { parseN3xnConfig, stripConfigLines } from "./n3xn-config.js";
 import { createBlobFromText } from "./runner.js";
+import { openN3xnRuntimeWindow } from "./runtime-window.js";
 
 const EXT_LANG = {
   c: "c",
@@ -285,7 +286,7 @@ export async function runCompiledProject(entryPath, lang, opts = {}) {
 <p>Add <code>//!n3xn display=terminal</code> and a sibling <code>.wasm</code> to execute.</p>
 </body></html>`;
     const { url } = createBlobFromText(html, "text/html", "lang:" + lang);
-    if (opts.open !== false) window.open(url, "_blank");
+    if (opts.open !== false) openN3xnRuntimeWindow(url, "lang:" + lang);
     return { project, cfg, url, report };
   }
 

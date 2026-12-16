@@ -59,7 +59,7 @@ export function installDexXErudaTab(win=window,doc=win.document){
   const url=targetUrl(win);let host=url.hostname.toLowerCase();
   if(!host){try{host=new URL(url.origin).hostname.toLowerCase();}catch(_){}}
   if(!host){try{host=new URL(storageWindowLocation(win)).hostname.toLowerCase();}catch(_){}}
-  const global=()=>({...DEFAULTS,...readJson(storage,GLOBAL_KEY,{})});
+  const global=()=>{const saved=readJson(storage,GLOBAL_KEY,{});if(saved.graphics==="performance"&&saved.graphicsProfileExplicit!==true){saved.graphics="auto";storage.setItem(GLOBAL_KEY,JSON.stringify(saved));}return {...DEFAULTS,...saved};};
   const site=()=>readJson(storage,SITE_KEY,{})[host]||{};
   const current=()=>({...global(),...site()});
   try{
@@ -127,7 +127,7 @@ export function installDexXErudaTab(win=window,doc=win.document){
         const save=()=>{
           const values={};for(const control of controls)values[control.dataset.setting]=control.type==="checkbox"?control.checked:(control.type==="range"?Number(control.value):control.value);
           if(scope.value==="global"){
-            const next={...global(),...values};storage.setItem(GLOBAL_KEY,JSON.stringify(next));
+            const next={...global(),...values,graphicsProfileExplicit:true};storage.setItem(GLOBAL_KEY,JSON.stringify(next));
             emitSettings(win,next);status.textContent="Saved global DexX defaults. Accessible n3xn windows were notified.";
           }else{
             const all=readJson(storage,SITE_KEY,{});all[host]={...global(),...site(),...values};storage.setItem(SITE_KEY,JSON.stringify(all));

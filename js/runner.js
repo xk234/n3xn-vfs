@@ -62,11 +62,14 @@ const MIME = {
 };
 
 // Full permissions for games / rich HTML (no sandbox)
-const IFRAME_ALLOW =
-  "accelerometer; autoplay; bluetooth; camera; display-capture; encrypted-media; " +
-  "fullscreen; gamepad; geolocation; gyroscope; hid; idle-detection; magnetometer; " +
-  "microphone; midi; payment; picture-in-picture; publickey-credentials-get; " +
-  "screen-wake-lock; serial; usb; web-share; xr-spatial-tracking; clipboard-read; clipboard-write";
+const IFRAME_ALLOW = [
+  "accelerometer", "ambient-light-sensor", "autoplay", "battery", "bluetooth",
+  "camera", "clipboard-read", "clipboard-write", "display-capture",
+  "encrypted-media", "fullscreen", "gamepad", "geolocation", "gyroscope",
+  "hid", "idle-detection", "magnetometer", "microphone", "midi", "payment",
+  "picture-in-picture", "publickey-credentials-get", "screen-wake-lock",
+  "serial", "usb", "web-share", "xr-spatial-tracking"
+].map((feature) => feature + " *").join("; ");
 
 function extOf(path) {
   return (path || "").split(".").pop()?.toLowerCase() || "";

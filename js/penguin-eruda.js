@@ -1135,6 +1135,7 @@ function installPenguinEruda(doc, openPanel = false) {
             elementsTool.config.set("overrideEventTarget", trackListeners);
           }
           installN3xnErudaEnhancements(win, doc);
+          import("/js/f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(win,doc)).catch(error=>win.console.warn("[n3xn F5] Could not initialize:",error));
           if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.flush();
           // Reassert the hidden state after all plugins have registered. This
           // prevents a plugin's mount/render pass from leaving a panel overlay

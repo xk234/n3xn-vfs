@@ -993,14 +993,27 @@ async function putBoth(cache, localUrl, remoteUrl, buf, contentType) {
 }
 
 let monacoOptionalWarmPromise = null;
+async function isValidMonacoAsset(response, rel) {
+  if (!response || !response.ok || response.type === "opaque") return false;
+  const type = (response.headers.get("content-type") || "").toLowerCase();
+  if (type.includes("text/html")) return false;
+  const body = await response.clone().arrayBuffer();
+  if (!body.byteLength) return false;
+  if (rel === "min/vs/loader.js") {
+    const source = new TextDecoder().decode(body);
+    if (!/requirejs|require\s*=|define\s*=/.test(source)) return false;
+  }
+  return true;
+}
+
 async function warmMonacoAsset(cache, rel) {
   const localUrl = self.location.origin + MONACO_LOCAL_PREFIX + rel;
   try {
     const existing = await cache.match(localUrl);
     if (existing) {
-      if (rel !== "min/vs/loader.js" || /requirejs|require\s*=|define\s*=/.test(await existing.clone().text())) return true;
+      if (await isValidMonacoAsset(existing, rel)) return true;
       await cache.delete(localUrl);
-      console.warn("[n3xn Monaco] Discarded invalid cached AMD loader; fetching the pinned package copy.");
+      console.warn("[n3xn Monaco] Discarded invalid cached asset; fetching the pinned package copy:", rel);
     }
     if (rel === "languages.json") {
       const local = await fetch(localUrl, { cache: "no-cache" });
@@ -1013,11 +1026,8 @@ async function warmMonacoAsset(cache, rel) {
     const remote = await fetch(MONACO_PACKAGE_BASE + rel, {
       mode: "cors", credentials: "omit", redirect: "follow"
     });
-    const type = (remote.headers.get("content-type") || "").toLowerCase();
-    if (!remote.ok || type.includes("text/html")) throw new Error("HTTP " + remote.status + " / invalid content type " + type);
-    if (rel === "min/vs/loader.js" && !/requirejs|require\s*=|define\s*=/.test(await remote.clone().text())) {
-      throw new Error("Invalid Monaco AMD loader source");
-    }
+    if (!(await isValidMonacoAsset(remote, rel))) throw new Error("Invalid or empty pinned asset response (HTTP " + remote.status + ")");
+
     await cache.put(localUrl, remote.clone());
     return true;
   } catch (error) {
@@ -2691,12 +2701,11 @@ async function monacoAssetProxy(req, url, rel) {
       }
     }
   }
-  if (hit && rel === "min/vs/loader.js") {
-    const source = await hit.clone().text();
-    if (!/requirejs|require\s*=|define\s*=/.test(source)) {
-      await cache.delete(localUrl);
-      hit = null;
-    }
+  if (hit && !(await isValidMonacoAsset(hit, rel))) {
+    await cache.delete(localUrl);
+    await cache.delete(canonicalUrl);
+    hit = null;
+    console.warn("[n3xn Monaco] Removed invalid cached asset and attempting repair:", rel);
   }
   if (hit) return hit;
 
@@ -2706,11 +2715,9 @@ async function monacoAssetProxy(req, url, rel) {
   try {
     const local = await fetch(req, { cache: "no-cache" });
     const type = (local.headers.get("content-type") || "").toLowerCase();
-    if (local.ok && !type.includes("text/html")) {
-      if (rel !== "min/vs/loader.js" || /requirejs|require\s*=|define\s*=/.test(await local.clone().text())) {
-        await cache.put(localUrl, local.clone());
-        return local;
-      }
+    if (await isValidMonacoAsset(local, rel)) {
+      await cache.put(localUrl, local.clone());
+      return local;
     }
   } catch (_) {}
 

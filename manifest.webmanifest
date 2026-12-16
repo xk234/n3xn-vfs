@@ -81,6 +81,19 @@
       ]
     },
     {
+      "name": "D3xX Encryption Playground",
+      "short_name": "D3xX",
+      "description": "Offline encryption, XOR, cipher and byte playground",
+      "url": "./d3xx/",
+      "icons": [
+        {
+          "src": "assets/boot/n3xn-sigil.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
       "name": "Dreamland Studio",
       "short_name": "Dreamland",
       "description": "Open Dreamland Studio",

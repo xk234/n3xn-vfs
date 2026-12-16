@@ -16,15 +16,15 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png",
+      "src": "assets/boot/n3xn-sigil.svg",
       "sizes": "192x192",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png",
+      "src": "assets/boot/n3xn-sigil.svg",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ],
@@ -48,9 +48,9 @@
       "url": "./dexx/",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "assets/boot/n3xn-sigil.svg",
           "sizes": "192x192",
-          "type": "image/png"
+          "type": "image/svg+xml"
         }
       ]
     },
@@ -61,9 +61,9 @@
       "url": "./",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "assets/boot/n3xn-sigil.svg",
           "sizes": "192x192",
-          "type": "image/png"
+          "type": "image/svg+xml"
         }
       ]
     },
@@ -74,9 +74,9 @@
       "url": "./python/",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "assets/boot/n3xn-sigil.svg",
           "sizes": "192x192",
-          "type": "image/png"
+          "type": "image/svg+xml"
         }
       ]
     },
@@ -87,9 +87,9 @@
       "url": "./dreamland/",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "assets/boot/n3xn-sigil.svg",
           "sizes": "192x192",
-          "type": "image/png"
+          "type": "image/svg+xml"
         }
       ]
     },
@@ -100,9 +100,9 @@
       "url": "./settings/",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "assets/boot/n3xn-sigil.svg",
           "sizes": "192x192",
-          "type": "image/png"
+          "type": "image/svg+xml"
         }
       ]
     },
@@ -113,9 +113,9 @@
       "url": "./mc/",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "assets/boot/n3xn-sigil.svg",
           "sizes": "192x192",
-          "type": "image/png"
+          "type": "image/svg+xml"
         }
       ]
     },
@@ -126,9 +126,9 @@
       "url": "./connectors/",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "assets/boot/n3xn-sigil.svg",
           "sizes": "192x192",
-          "type": "image/png"
+          "type": "image/svg+xml"
         }
       ]
     },
@@ -139,9 +139,9 @@
       "url": "./html-editor/",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "assets/boot/n3xn-sigil.svg",
           "sizes": "192x192",
-          "type": "image/png"
+          "type": "image/svg+xml"
         }
       ]
     },
@@ -152,9 +152,9 @@
       "url": "./music/",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "assets/boot/n3xn-sigil.svg",
           "sizes": "192x192",
-          "type": "image/png"
+          "type": "image/svg+xml"
         }
       ]
     },
@@ -165,9 +165,9 @@
       "url": "./mobile.html",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "assets/boot/n3xn-sigil.svg",
           "sizes": "192x192",
-          "type": "image/png"
+          "type": "image/svg+xml"
         }
       ]
     }

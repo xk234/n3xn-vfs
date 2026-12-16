@@ -898,7 +898,10 @@ function installPenguinEruda(doc, openPanel = false) {
             console.warn("[Penguin Sources] Editor creation failed:", error);
           }
         }, (error) => {
-          setStatus("Monaco could not load: " + (error.message || error));
+          // Do not permanently latch a failed Sources editor; a later open can retry
+          // after the SW has warmed the local Monaco loader and worker assets.
+          win.__penguinMonacoSourcesInstalled = false;
+          setStatus("Monaco could not load: " + (error.message || error) + " · reopen Sources to retry");
         });
         const observer = new win.MutationObserver(() => {
           if (host.isConnected) return;
@@ -1273,9 +1276,9 @@ function installPenguinEruda(doc, openPanel = false) {
 // Preload on this document but keep the Eruda panel hidden until its entry button is clicked.
 installPenguinEruda(document, false);
 
-// Network iframe documents are injected by the service worker. This observer
-// additionally boots same-origin blob:/srcdoc frames after load without
-// replacing their documents or changing their source.
+// Bootstrap Eruda inside each same-origin accessible child document.
+// Running the script as a child-document script gives Eruda the correct window,
+// document, DOM, storage, frame tree, and resource context.
 (function installDexXIframeBootstrap(){
   const win=window,doc=document;
   if(win.__dexxIframeBootstrapInstalled)return;
@@ -1286,11 +1289,20 @@ installPenguinEruda(document, false);
     seen.add(frame);
     const attempt=()=>{
       try{
-        const child=frame.contentDocument;
-        if(!child||!child.defaultView)return;
-        const href=String(frame.getAttribute("src")||"");
-        const special=/^(?:blob:|about:srcdoc|javascript:)/i.test(href)||frame.hasAttribute("srcdoc");
-        if(special)installPenguinEruda(child,false);
+        const child=frame.contentDocument,childWindow=frame.contentWindow;
+        if(!child||!childWindow||!child.documentElement)return;
+        if(childWindow.__penguinErudaReady||childWindow.__penguinErudaLoading||
+           child.querySelector('script[data-penguin-eruda-host],script[data-n3xn-runtime-devtools]'))return;
+        const script=child.createElement("script");
+        const base=(win.location.origin&&win.location.origin!=="null")?win.location.origin:
+          (win.parent&&win.parent.location.origin);
+        if(!base||base==="null")return;
+        script.src=new URL("/js/penguin-eruda.js",base).href;
+        script.async=false;
+        script.dataset.penguinErudaHost="1";
+        const nonce=doc.querySelector("script[nonce]")?.nonce;
+        if(nonce)script.nonce=nonce;
+        (child.head||child.documentElement).appendChild(script);
       }catch(_){}
     };
     frame.addEventListener("load",attempt,{passive:true});

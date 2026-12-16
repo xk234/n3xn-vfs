@@ -50,7 +50,7 @@ function readSettings(tab) { return { ...DEFAULTS, ...(settingsForUrl(tab?.url) 
 function settingsForUrl(url) { const host=hostKey(url); const saved=host ? readSitePrefs()[host] : null; return saved && typeof saved === "object" ? { ...saved } : null; }
 function saveSettings(tab, value) {
   if (!tab) return;
-  tab.windowSettings = { ...DEFAULTS, ...value };
+  tab.windowSettings = { ...DEFAULTS, ...value, graphicsProfileExplicit:true };
   const host=hostKey(tab.url);
   if(host) { const all=readSitePrefs(); all[host]=tab.windowSettings; saveSitePrefs(all); }
   onChange(tab);

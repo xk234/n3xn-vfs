@@ -207,7 +207,18 @@ function loadN3xnMonaco(win, doc) {
 }
 function getN3xnShellWindow(win) {
   try { const parent = win && win.parent; if (parent && parent !== win && parent.location && parent.location.origin !== "null" && typeof parent.fetch === "function") return parent; } catch (_) {}
+  try { const opener = win && win.opener; if (opener && opener.location && opener.location.origin !== "null" && typeof opener.fetch === "function") return opener; } catch (_) {}
   return win || window;
+}
+
+// Runtime documents may themselves be blob: URLs. A root-relative dynamic
+// import is invalid against a blob base URL, so resolve shared n3xn modules
+// against the trusted shell origin before importing them.
+function importN3xnShellModule(win, path) {
+  const shellWindow = getN3xnShellWindow(win);
+  const origin = shellWindow?.location?.origin;
+  if (!origin || origin === "null") throw new Error("The n3xn shell origin is unavailable for " + path);
+  return import(new URL(path, origin + "/").href);
 }
 const N3XN_VENDOR_BASE = (() => {
   const bootScript = document.currentScript ||
@@ -289,7 +300,7 @@ function definePenguinMonacoTheme(win) {
 function installN3xnErudaEnhancements(win, doc) {
   if (!win || !doc || !win.eruda) return;
   if (!win.__n3xnDexXErudaAppearanceLoader) {
-    win.__n3xnDexXErudaAppearanceLoader = import("/xk/runtime/dexx-eruda-appearance.js?v=4.9.39").then(({createErudaAppearance}) => {
+    win.__n3xnDexXErudaAppearanceLoader = importN3xnShellModule(win, "/xk/runtime/dexx-eruda-appearance.js?v=4.9.39").then(({createErudaAppearance}) => {
       const controller = createErudaAppearance(win);
       win.__n3xnDexXErudaAppearance = controller;
       let saved={};try{saved=JSON.parse(win.localStorage.getItem("n3xn_dexx_window_defaults_v1")||"{}")||{}}catch(_){}
@@ -1005,11 +1016,11 @@ function installPenguinEruda(doc, openPanel = false) {
           // Use the same standalone DexX tool in every Eruda host. It owns its
           // controls and does not depend on DexX browser-shell DOM elements.
           try {
-            const {installDexXErudaTab} = await import("/js/dexx-eruda-tab.js");
+            const {installDexXErudaTab} = await importN3xnShellModule(win, "/js/dexx-eruda-tab.js");
             installDexXErudaTab(win, doc);
           } catch (error) { win.console.warn("[DexX Eruda] Shared tab unavailable:", error); }
           if (!win.__n3xnEditPageLoader) {
-            win.__n3xnEditPageLoader = import("/xk/runtime/dexx-edit-page.js?v=4.9.41")
+            win.__n3xnEditPageLoader = importN3xnShellModule(win, "/xk/runtime/dexx-edit-page.js?v=4.9.41")
               .then(({installEditPageTool}) => installEditPageTool(win, doc, () =>
                 loadN3xnMonaco(win, doc).then(base => new Promise((resolve, reject) =>
                   win.require(["vs/editor/editor.main"], () => resolve(base), reject)
@@ -1042,7 +1053,7 @@ function installPenguinEruda(doc, openPanel = false) {
             elementsTool.config.set("overrideEventTarget", trackListeners);
           }
           installN3xnErudaEnhancements(win, doc);
-          import("/js/f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(win,doc)).catch(error=>win.console.warn("[n3xn F5] Could not initialize:",error));
+          importN3xnShellModule(win, "/js/f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(win,doc)).catch(error=>win.console.warn("[n3xn F5] Could not initialize:",error));
           if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.flush();
           // Reassert the hidden state after all plugins have registered. This
           // prevents a plugin's mount/render pass from leaving a panel overlay

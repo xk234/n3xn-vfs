@@ -5,7 +5,7 @@
   win.__n3xnErudaBootStarted=true;
   const boot=doc.currentScript;
   const bundleUrl=boot&&boot.src?new URL("../eruda/eruda.js",boot.src).href:"/eruda/eruda.js";
-  async function initialize(){
+  function shellModule(path){\n    var origin="";\n    try{if(win.opener&&!win.opener.closed)origin=win.opener.location.origin;}catch(_){}\n    try{if(!origin&&win.parent&&win.parent!==win)origin=win.parent.location.origin;}catch(_){}\n    if(!origin||origin==="null")origin=win.location.origin;\n    if(!origin||origin==="null")throw new Error("n3xn shell origin unavailable for "+path);\n    return import(new URL(path,origin+"/").href);\n  }\n  async function initialize(){
     try{
       if(!win.eruda||typeof win.eruda.init!=="function")throw new Error("Eruda bundle did not expose its API.");
       if(!win.__n3xnErudaInitPromise){
@@ -17,8 +17,8 @@
         }).catch(error=>{win.__n3xnErudaInitPromise=null;throw error;});
       }
       await win.__n3xnErudaInitPromise;
-      try{const {installDexXErudaTab}=await import("/js/dexx-eruda-tab.js");installDexXErudaTab(win,doc);}catch(error){win.console.warn("[DexX Eruda] Shared tab failed:",error);}
-      import("/js/f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(win,doc)).catch(error=>win.console.warn("[n3xn F5] Could not initialize:",error));
+      try{const {installDexXErudaTab}=await shellModule("/js/dexx-eruda-tab.js");installDexXErudaTab(win,doc);}catch(error){win.console.warn("[DexX Eruda] Shared tab failed:",error);}
+      shellModule("/js/f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(win,doc)).catch(error=>win.console.warn("[n3xn F5] Could not initialize:",error));
       const consoleTool=win.eruda.get&&win.eruda.get("console");
       if(consoleTool&&consoleTool.config&&consoleTool.config.set){
         consoleTool.config.set("overrideConsole",true);

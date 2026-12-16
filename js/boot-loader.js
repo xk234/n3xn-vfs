@@ -74,7 +74,7 @@
     }
     if(d.type==="N3XN_BOOT_COMPLETE")finish();
   });
-  function finish(){
+  let resolveBoot;\n  window.__n3xnBootReady=new Promise(resolve=>{resolveBoot=resolve;});\n  function finish(){
     if(state.done)return;state.done=true;
     setProgress(100,"SYSTEM READY","Local runtime initialized. Welcome back.");
     $(".n3xn-boot-sw").textContent="Service worker active";
@@ -85,7 +85,7 @@
   }
   window.__n3xnBootFinish=finish;
   window.__n3xnBootSetProgress=setProgress;
-  window.__n3xnBootReady=new Promise(resolve=>{window.__n3xnResolveBoot=resolve;});
+  window.__n3xnResolveBoot=resolveBoot;
   // A worker already installed from a previous visit reports its persisted state.
   const ask=async()=>{
     try{
@@ -100,5 +100,5 @@
   window.addEventListener("load",()=>{ask();},{once:true});
   if(document.readyState==="complete")ask();
   const oldFinish=window.__n3xnBootFinish;
-  window.__n3xnResolveBoot=()=>{};
+
 })();

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.127-beta — non-blocking Monaco startup */
-const SHELL = "n3xn-shell-v4-0-127";
+/* n3xn VFS SW v4.0.128-beta — non-blocking Monaco startup */
+const SHELL = "n3xn-shell-v4-0-128";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -710,6 +710,7 @@ const SHELL_URLS = [
   "./js/console-capture.js",
   "./js/workspace-boot-diag.js",
   "./js/topbar-controls.js",
+  "./js/window-controls-overlay.js",
   "./js/modal.js",
   "./js/plugin-system.js",
   "./plugins/crt-visual.js",

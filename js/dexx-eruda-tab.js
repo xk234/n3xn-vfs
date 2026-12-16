@@ -66,9 +66,12 @@ function make(tag,attrs={},label=""){
 }
 
 export function installDexXErudaTab(win=window,doc=win.document){
-  if(!win||!doc||!win.eruda||win.eruda._isInit!==true||win.__n3xnDexXErudaToolInstalled)return false;
+  if(!win||!doc||!win.eruda||win.eruda._isInit!==true)return false;
   const instance=win.eruda;
   if(instance.get?.("dexx")){win.__n3xnDexXErudaToolInstalled=true;return true;}
+  // A previous registration can survive a failed Eruda panel mount. Retry if
+  // the actual tool is absent instead of trusting the old boolean flag.
+  win.__n3xnDexXErudaToolInstalled=false;
   const storage=storageFor(win);
   const url=targetUrl(win);let host=url.hostname.toLowerCase();
   if(!host){try{host=new URL(url.origin).hostname.toLowerCase();}catch(_){}}
@@ -80,21 +83,21 @@ export function installDexXErudaTab(win=window,doc=win.document){
     instance.add({
       name:"DexX",
       init($el){
-        const root=$el?.get?.(0)||$el?.[0]||$el;
+        const root=$el?.get?.(0)||$el?.[0]||$el?.el||$el;
         if(!root?.appendChild)throw new Error("Eruda did not provide a DexX tool root.");
-        root.style.cssText="width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:auto!important;box-sizing:border-box!important;padding:0!important;margin:0!important;";
+        root.style.cssText="width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:auto!important;box-sizing:border-box!important;padding:0!important;margin:0!important;display:block!important;";
         const style=doc.createElement("style");
         style.textContent=`
-          .n3xn-dexx-tab{min-height:100%;padding:12px;box-sizing:border-box;background:var(--n3xn-eruda-bg,#020704);color:var(--n3xn-eruda-text,#d9ffe0);font:12px/1.5 system-ui,sans-serif}
+          .n3xn-dexx-tab{min-height:100%;padding:12px;box-sizing:border-box;background:var(--n3xn-eruda-bg,#000000);color:var(--n3xn-eruda-text,#f2f4f8);font:12px/1.5 system-ui,sans-serif}
           .n3xn-dexx-tab *{box-sizing:border-box}.n3xn-dexx-tab header{display:flex;align-items:center;gap:9px;margin-bottom:12px}
-          .n3xn-dexx-tab .mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--n3xn-eruda-accent,#39ff14);border-radius:10px;color:var(--n3xn-eruda-accent,#39ff14);font-weight:900;font-size:17px}
-          .n3xn-dexx-tab h3{margin:0;font-size:15px}.n3xn-dexx-tab .muted{color:var(--n3xn-eruda-muted,#78a989);font-size:10px}
-          .n3xn-dexx-tab .card{margin:9px 0;padding:10px;border:1px solid var(--n3xn-eruda-border,#174b27);border-radius:9px;background:var(--n3xn-eruda-panel,#07130b)}
+          .n3xn-dexx-tab .mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--n3xn-eruda-accent,#ff334f);border-radius:10px;color:var(--n3xn-eruda-accent,#ff334f);font-weight:900;font-size:17px}
+          .n3xn-dexx-tab h3{margin:0;font-size:15px}.n3xn-dexx-tab .muted{color:var(--n3xn-eruda-muted,#929ba8);font-size:10px}
+          .n3xn-dexx-tab .card{margin:9px 0;padding:10px;border:1px solid var(--n3xn-eruda-border,#25364a);border-radius:9px;background:var(--n3xn-eruda-panel,#080b12)}
           .n3xn-dexx-tab label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}
-          .n3xn-dexx-tab select,.n3xn-dexx-tab input{max-width:58%;min-width:0;background:var(--n3xn-eruda-code,#010503);color:inherit;border:1px solid var(--n3xn-eruda-border,#174b27);border-radius:6px;padding:6px;font:inherit}
-          .n3xn-dexx-tab input[type=checkbox]{min-width:0;accent-color:var(--n3xn-eruda-accent,#39ff14)}
-          .n3xn-dexx-tab button{padding:8px 10px;border:1px solid var(--n3xn-eruda-border,#174b27);border-radius:7px;background:var(--n3xn-eruda-surface,#09170d);color:inherit;font:inherit;cursor:pointer}
-          .n3xn-dexx-tab button.primary{border-color:var(--n3xn-eruda-accent,#39ff14)}.n3xn-dexx-tab button:focus-visible{outline:2px solid var(--n3xn-eruda-accent,#39ff14)}
+          .n3xn-dexx-tab select,.n3xn-dexx-tab input{max-width:58%;min-width:0;background:var(--n3xn-eruda-code,#03060b);color:inherit;border:1px solid var(--n3xn-eruda-border,#25364a);border-radius:6px;padding:6px;font:inherit}
+          .n3xn-dexx-tab input[type=checkbox]{min-width:0;accent-color:var(--n3xn-eruda-accent,#ff334f)}
+          .n3xn-dexx-tab button{padding:8px 10px;border:1px solid var(--n3xn-eruda-border,#25364a);border-radius:7px;background:var(--n3xn-eruda-surface,#101722);color:inherit;font:inherit;cursor:pointer}
+          .n3xn-dexx-tab button.primary{border-color:var(--n3xn-eruda-accent,#ff334f)}.n3xn-dexx-tab button:focus-visible{outline:2px solid var(--n3xn-eruda-accent,#ff334f)}
           .n3xn-dexx-tab .actions{display:flex;flex-wrap:wrap;gap:7px}.n3xn-dexx-tab .status{overflow-wrap:anywhere;margin-top:8px}
         `;
         const panel=doc.createElement("section");panel.className="n3xn-dexx-tab";
@@ -129,6 +132,7 @@ export function installDexXErudaTab(win=window,doc=win.document){
           <p class="muted status" data-status>Settings are stored locally and shared with accessible n3xn/DexX parent windows.</p>
         `;
         root.replaceChildren(style,panel);
+        panel.style.cssText="display:block;visibility:visible;opacity:1;min-height:100%;";
         const scope=panel.querySelector("[data-scope]"),status=panel.querySelector("[data-status]");
         const controls=[...panel.querySelectorAll("[data-setting]")];
         const nativeWindow=()=>{let current=win;for(let i=0;i<8;i++){try{const control=current.document?.querySelector("#site-settings-toggle");if(control)return control;if(!current.parent||current.parent===current)break;current=current.parent;}catch(_){break;}}return null;};

@@ -1444,14 +1444,15 @@ const ERUDA_INTEGRATION_ASSETS = [
 
 async function warmErudaIntegration() {
   const cache = await caches.open(SHELL);
-  const results = await Promise.all(ERUDA_INTEGRATION_ASSETS.map(async path => {
+  let ready = 0;
+  for (const path of ERUDA_INTEGRATION_ASSETS) {
     const url = new URL(path, self.location.origin).href;
     try {
       const cached = await cache.match(url);
       if (cached) {
         const type = (cached.headers.get("content-type") || "").toLowerCase();
         const bytes = await cached.clone().arrayBuffer();
-        if (cached.ok && !type.includes("text/html") && bytes.byteLength > 100) return true;
+        if (cached.ok && !type.includes("text/html") && bytes.byteLength > 100) { ready++; await new Promise(resolve => setTimeout(resolve, 55)); continue; }
         await cache.delete(url);
       }
       const response = await fetch(url, { cache: "reload", credentials: "same-origin" });
@@ -1459,38 +1460,26 @@ async function warmErudaIntegration() {
       if (!response.ok || type.includes("text/html")) throw new Error("HTTP " + response.status + " / invalid content type " + type);
       const bytes = await response.arrayBuffer();
       if (bytes.byteLength <= 100) throw new Error("Asset is empty or truncated");
-      await cache.put(url, new Response(bytes, {
-        status: 200,
-        headers: {
-          "Content-Type": type || mimeFor(path),
-          "Cache-Control": "public, max-age=31536000, immutable",
-          "X-N3XN-Eruda-Integration": "1"
-        }
-      }));
-      return true;
-    } catch (error) {
-      console.warn("[n3xn Eruda] Integration asset not warmed:", path, error);
-      return false;
-    }
-  }));
-  const ready = results.filter(Boolean).length;
-  console.info("[n3xn Eruda] Modified integration assets warmed:", ready + "/" + results.length);
+      await cache.put(url, new Response(bytes, {status:200,headers:{"Content-Type":type||mimeFor(path),"Cache-Control":"public, max-age=31536000, immutable","X-N3XN-Eruda-Integration":"1"}}));
+      ready++;
+    } catch (error) { console.warn("[n3xn Eruda] Integration asset not warmed:", path, error); }
+    await new Promise(resolve => setTimeout(resolve, 75));
+  }
+  console.info("[n3xn Eruda] Modified integration assets warmed:", ready + "/" + ERUDA_INTEGRATION_ASSETS.length);
   return ready;
 }
-
 async function warmErudaPlugins() {
-  const results = await Promise.all(ERUDA_PLUGIN_PACKAGES.map(async packagePath => {
+  let ready = 0;
+  for (const packagePath of ERUDA_PLUGIN_PACKAGES) {
     try {
       const url = new URL(ERUDA_PLUGIN_PREFIX + packagePath, self.location.origin);
       const response = await erudaPluginProxy(new Request(url), url);
-      return response.ok;
-    } catch (error) {
-      console.warn("[n3xn Eruda] Plugin warm failed:", packagePath, error);
-      return false;
-    }
-  }));
-  console.info("[n3xn Eruda] Plugin packs warmed:", results.filter(Boolean).length + "/" + results.length);
-  return results.filter(Boolean).length;
+      if (response.ok) ready++;
+    } catch (error) { console.warn("[n3xn Eruda] Plugin warm failed:", packagePath, error); }
+    await new Promise(resolve => setTimeout(resolve, 95));
+  }
+  console.info("[n3xn Eruda] Plugin packs warmed:", ready + "/" + ERUDA_PLUGIN_PACKAGES.length);
+  return ready;
 }
 
 async function erudaAssetProxy(req, url) {

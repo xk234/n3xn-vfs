@@ -1,12 +1,12 @@
-# Monaco Editor 0.52.2 offline distribution
+# Monaco Editor 0.52.0 offline distribution
 
 ## Pinned runtime
 
-- npm package: [monaco-editor 0.52.2](https://www.npmjs.com/package/monaco-editor/v/0.52.2)
+- npm package: [monaco-editor 0.52.0](https://www.npmjs.com/package/monaco-editor/v/0.52.0)
 - Official repository: [microsoft/monaco-editor](https://github.com/microsoft/monaco-editor)
 - Same-origin runtime namespace: `/monaco/min/`
 - Hand-maintained language registry: `/monaco/languages.json`
-- Service-worker package cache: `n3xn-monaco-cdn-v7`
+- Service-worker package cache: `n3xn-monaco-cdn-v9-0.52.0`
 
 The editor waits for the service worker to warm and verify the core Monaco files before it inserts the AMD loader. It then requests the full pinned package inventory in the background so optional language contributions, workers, ESM files, declarations and metadata can also be cached.
 

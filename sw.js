@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.148-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
-const SHELL = "n3xn-shell-v4-0-148";
+/* n3xn VFS SW v4.0.149-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
+const SHELL = "n3xn-shell-v4-0-149";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

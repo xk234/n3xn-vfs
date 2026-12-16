@@ -2709,9 +2709,8 @@ async function monacoAssetProxy(req, url, rel) {
   }
   if (hit) return hit;
 
-  // Runtime is strictly local. A same-origin committed override is allowed,
-  // but a cache miss never falls through to jsDelivr or unpkg. Those hosts are
-  // used only by the explicit WARM_MONACO / WARM_ALL installation messages.
+  // Runtime is local-first. A cache miss is repaired only from the exact
+  // pinned npm package version, then stored under the local /monaco/ URL.
   try {
     const local = await fetch(req, { cache: "no-cache" });
     const type = (local.headers.get("content-type") || "").toLowerCase();
@@ -2731,18 +2730,11 @@ async function monacoAssetProxy(req, url, rel) {
         mode: "cors", credentials: "omit", redirect: "follow", cache: "force-cache"
       });
       const type = (pinned.headers.get("content-type") || "").toLowerCase();
-      if (pinned.ok && !type.includes("text/html")) {
-        let valid = true;
-        if (rel === "min/vs/loader.js") {
-          const source = await pinned.clone().text();
-          valid = /requirejs|require\s*=|define\s*=/.test(source);
-        }
-        if (valid) {
-          await cache.put(localUrl, pinned.clone());
-          if (localUrl !== canonicalUrl) await cache.put(canonicalUrl, pinned.clone());
-          console.info("[n3xn Monaco] Installed missing pinned 0.52.0 runtime asset:", rel);
-          return pinned;
-        }
+      if (await isValidMonacoAsset(pinned, rel)) {
+        await cache.put(localUrl, pinned.clone());
+        if (localUrl !== canonicalUrl) await cache.put(canonicalUrl, pinned.clone());
+        console.info("[n3xn Monaco] Installed missing pinned 0.52.0 runtime asset:", rel);
+        return pinned;
       }
       console.warn("[n3xn Monaco] Pinned on-demand asset fetch failed:", rel, pinned.status, type);
     } catch (error) {

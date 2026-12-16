@@ -88,7 +88,9 @@
     queue,
     flush() {
       active = false;
-      methods.forEach((name) => { try { if (originals[name] && consoleObject[name] === captureWrappers[name]) consoleObject[name] = originals[name]; } catch (_) {} });
+      // Keep the lightweight wrappers installed after startup. Once active=false
+      // they pass through to native console AND relay records to the parent frame.
+      // Eruda can wrap these methods outside this shim without losing the relay.
       // Replay early diagnostics through the original native console methods.
       // Eruda may have wrapped console methods during init, and those wrappers
       // can briefly reject calls while their console tool is mounting.

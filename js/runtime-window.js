@@ -43,6 +43,12 @@ var TARGET=${target}, FALLBACK=${fallback};
 var frame=document.getElementById("n3xn-runtime-frame");
 var icon=document.createElement("link");icon.id="n3xn-runtime-favicon";icon.rel="icon";document.head.appendChild(icon);
 var observer=null,lastTitle="",lastIcon="";
+window.addEventListener("message",function(event){
+ var data=event&&event.data;
+ if(!data||data.type!=="N3XN_FRAME_CONSOLE"||!data.record||event.source!==frame.contentWindow)return;
+ try{if(window.opener&&!window.opener.closed)window.opener.postMessage(data,"*");}catch(_){}
+ try{var level=["log","info","warn","error","debug","trace"].includes(data.record.level)?data.record.level:"log";console[level]("[runtime iframe]",...(data.record.args||[]));}catch(_){}
+});
 function syncIdentity(){
  try{
   var child=frame.contentDocument, childWindow=frame.contentWindow;

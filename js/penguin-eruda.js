@@ -71,8 +71,14 @@
     flush() {
       active = false;
       methods.forEach((name) => { try { if (originals[name] && consoleObject[name] === captureWrappers[name]) consoleObject[name] = originals[name]; } catch (_) {} });
+      // Replay early diagnostics through the original native console methods.
+      // Eruda may have wrapped console methods during init, and those wrappers
+      // can briefly reject calls while their console tool is mounting.
       queue.splice(0).forEach((entry) => {
-        try { const method = consoleObject[entry.level] || consoleObject.log; if (typeof method === "function") method.apply(consoleObject, entry.args); } catch (_) {}
+        try {
+          const method = originals[entry.level] || originals.log;
+          if (typeof method === "function") method.apply(consoleObject, entry.args);
+        } catch (_) {}
       });
     },
     restoreToNative() {

@@ -195,6 +195,39 @@ function loadN3xnMonaco(win, doc) {
           return win.__n3xnMonacoWorkerBootstrapUrl || ("data:text/javascript;charset=utf-8," + encodeURIComponent(worker));
         }};
         win.require.config({paths:{vs:base + "vs"}});
+        // Blob-backed Run documents may not be controlled by the shell service
+        // worker. Route AMD module source requests through the same-origin
+        // controller window, validate them, then execute them in this document.
+        // This prevents Pages SPA fallback HTML from being parsed as JavaScript.
+        const amd = win.requirejs || win.require;
+        if (amd && typeof amd.load === "function" && !amd.__n3xnShellFetchBridge) {
+          const nativeLoad = amd.load;
+          amd.load = function(context, moduleName, url) {
+            const shell = getN3xnShellWindow(win);
+            const shellOrigin = shell?.location?.origin;
+            if (!shellOrigin || shellOrigin === "null") return nativeLoad.call(amd, context, moduleName, url);
+            const resolved = new URL(url, shellOrigin + "/").href;
+            shell.fetch.call(shell, resolved, {credentials:"same-origin", cache:"force-cache"}).then(async response => {
+              const type = (response.headers.get("content-type") || "").toLowerCase();
+              const source = await response.text();
+              if (!response.ok || type.includes("text/html") || /^\\s*</.test(source) || !source.trim()) {
+                throw new Error("Invalid Monaco AMD response for " + moduleName + " (" + response.status + "): " + resolved);
+              }
+              const node = doc.createElement("script");
+              node.setAttribute("data-requirecontext", context.contextName);
+              node.setAttribute("data-requiremodule", moduleName);
+              const nonceNode = doc.querySelector("script[nonce]");
+              if (nonceNode?.nonce) node.nonce = nonceNode.nonce;
+              node.text = source + "\\n//# sourceURL=" + resolved;
+              (doc.head || doc.documentElement).appendChild(node);
+              context.completeLoad(moduleName);
+            }).catch(error => {
+              console.warn("[n3xn Eruda] Shell-fetched Monaco module failed; retrying native loader:", moduleName, resolved, error);
+              nativeLoad.call(amd, context, moduleName, url);
+            });
+          };
+          amd.__n3xnShellFetchBridge = true;
+        }
         return base;
       } catch (error) {
         lastError = error;

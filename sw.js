@@ -932,7 +932,7 @@ self.addEventListener("install",(event)=>{event.waitUntil((async()=>{
  await cache.put(self.location.origin+"/__n3xn_boot_complete__",new Response(JSON.stringify({version:SHELL,completedAt:Date.now(),bytesReported:bytesDone}),{headers:{"Content-Type":"application/json"}}));
  await reportBootProgress(100,"SYSTEM READY","Core services initialized. Launching n3xn VFS.",stages.length,stages.length,{stageIndex:3});
  const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});
- for(const client of clients)client.postMessage({type:"N3XN_BOOT_COMPLETE"});
+ for(const client of clients)client.postMessage({type:"N3XN_BOOT_COMPLETE",version:SHELL});
  await self.skipWaiting();
 })());});
 

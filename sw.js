@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.145-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
-const SHELL = "n3xn-shell-v4-0-145";
+/* n3xn VFS SW v4.0.146-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
+const SHELL = "n3xn-shell-v4-0-146";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -895,18 +895,17 @@ const EXTERNAL_CORE = [
   "https://esm.sh/dreamland/router",
 ];
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    (async () => {
-      await saveFlags();
-      const cache = await caches.open(SHELL);
-      await Promise.all(SHELL_URLS.map((u) => cache.add(u).catch(() => null)));
-      // Keep installation lean: do not block activation on optional heavy packs.
-      await Promise.all([warmMonaco(), warmEruda(), warmErudaPlugins(), warmErudaIntegration(), warmJsZip(), warmJQuery()]);
-      await self.skipWaiting();
-    })()
-  );
-});
+async function reportBootProgress(progress,stage,detail,completed,total){const message={type:"N3XN_BOOT_PROGRESS",progress,stage,detail,completed,total};try{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});for(const client of clients)client.postMessage(message);}catch(_){}}
+async function bootPause(ms=45){return new Promise(resolve=>setTimeout(resolve,ms));}
+self.addEventListener("install",(event)=>{event.waitUntil((async()=>{
+ await saveFlags();const cache=await caches.open(SHELL);let done=0;
+ for(const url of SHELL_URLS){try{await cache.add(url);}catch(error){console.warn("[n3xn boot] shell asset skipped:",url,error);}done++;await reportBootProgress(5+Math.round(done/Math.max(1,SHELL_URLS.length)*30),"CORE SHELL","Caching "+url.split("/").pop(),done,SHELL_URLS.length);await bootPause(35);}
+ const stages=[["MONACO CORE","Preparing pinned Monaco 0.52.0 editor runtime",()=>warmMonaco()],["ERUDA CORE","Preparing local Eruda developer tools",()=>warmEruda()],["ERUDA MODULES","Loading DexX tools and Eruda extensions",async()=>{await warmErudaIntegration();await warmErudaPlugins();}],["UTILITY ASSETS","Preparing archive and utility libraries",async()=>{await warmJsZip();await warmJQuery();}]];
+ for(let i=0;i<stages.length;i++){const [stage,detail,run]=stages[i];await reportBootProgress(35+i*16,stage,detail,i,stages.length);try{await run();}catch(error){console.warn("[n3xn boot] stage incomplete:",stage,error);}await reportBootProgress(35+(i+1)*16,stage,detail+" · stage finished",i+1,stages.length);await bootPause(120);}
+ await cache.put(self.location.origin+"/__n3xn_boot_complete__",new Response(JSON.stringify({version:SHELL,completedAt:Date.now()}),{headers:{"Content-Type":"application/json"}}));
+ await reportBootProgress(100,"SYSTEM READY","Core services initialized. Launching n3xn VFS.",stages.length,stages.length);
+ const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});for(const client of clients)client.postMessage({type:"N3XN_BOOT_COMPLETE"});await self.skipWaiting();
+})());});
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -2853,8 +2852,9 @@ async function genericCdnProxy(req, url) {
   }
 }
 
-self.addEventListener("message", (event) => {
-  const d = event.data || {};
+self.addEventListener("message",(event)=>{
+ const d=event.data||{};
+ if(d.type==="N3XN_BOOT_STATUS"){event.waitUntil((async()=>{const c=await caches.open(SHELL);const ok=await c.match(self.location.origin+"/__n3xn_boot_complete__");event.source?.postMessage?.(ok?{type:"N3XN_BOOT_COMPLETE"}:{type:"N3XN_BOOT_PROGRESS",progress:12,stage:"SERVICE WORKER",detail:"Checking cached startup assets…"});})());return;}
   if (d.type === "N3XN_DEXX_POLICY_UPDATED") { dexxPolicyCacheAt = 0; return; }
   if (d.type === "N3XN_SW_NETWORK_LOG_SUBSCRIBE" && event.source && event.source.id) {
     DEXX_NETWORK_LOG_CLIENTS.add(event.source.id);

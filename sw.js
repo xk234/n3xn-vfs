@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.136-beta — runtime windows + broad Eruda document bootstrap */
-const SHELL = "n3xn-shell-v4-0-136";
+/* n3xn VFS SW v4.0.137-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
+const SHELL = "n3xn-shell-v4-0-137";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -727,6 +727,7 @@ const SHELL_URLS = [
   "./js/eruda-controls.js",
   "./js/eruda.js",
   "./js/f5-bridge.js",
+  "./js/dexx-eruda-tab.js",
   "./js/f5-overlay.js",
   "./eruda/eruda.js",
   "./eruda/n3xn-eruda.css",
@@ -830,6 +831,8 @@ const MONACO_CORE = [
   "min/vs/loader.js",
   "min/vs/editor/editor.main.js",
   "min/vs/editor/editor.main.css",
+  "min/vs/base/browser/ui/codicons/codicon/codicon.css",
+  "min/vs/base/browser/ui/codicons/codicon/codicon.ttf",
   "esm/vs/base/browser/ui/codicons/codicon/codicon.css",
   "esm/vs/base/browser/ui/codicons/codicon/codicon.ttf",
   "min/vs/base/worker/workerMain.js",
@@ -1369,6 +1372,9 @@ const ERUDA_INTEGRATION_ASSETS = [
   "/js/penguin-eruda.js",
   "/js/eruda-controls.js",
   "/js/eruda.js",
+  "/js/dexx-eruda-tab.js",
+  "/js/runtime-devtools.js",
+  "/jspaint/src/n3xn-eruda.js",
   "/xk/runtime/dexx-eruda-appearance.js?v=4.9.39",
   "/xk/runtime/dexx-edit-page.js?v=4.9.41",
   "/xk/runtime/dexx-edit-storage.js?v=4.9.17",

@@ -27,7 +27,6 @@ window.n3xn.perf = {
 import * as fs from "./fs.js";
 import * as securityReview from "./security-review.js";
 import * as db from "./db.js";
-import { injectIntoHtml } from "./n3xn-devtools.js";
 import { createVfsFrame } from "../n3xn-cloak-privacy-tools/shell-frame.js";
 import { openN3xnRuntimeWindow } from "./runtime-window.js";
 
@@ -119,15 +118,9 @@ export async function createBlobFromPath(path, overrideMime) {
   const f = await fs.readFile(path);
   if (!f) throw new Error("File not found: " + path);
   const mime = overrideMime || f.mime || mimeFor(path);
-  let data = f.content;
-  // Inject n3xn DevTools into HTML pages
-  if ((mime || "").includes("html") || /\.html?$/i.test(path)) {
-    try {
-      let text = typeof data === "string" ? data : new TextDecoder().decode(data);
-      text = injectIntoHtml(text, { path });
-      data = text;
-    } catch (_) {}
-  }
+  // Preserve the stored file bytes exactly. Runtime-window chrome is never
+  // injected into user HTML; the opened Blob is the actual top-level document.
+  const data = f.content;
   const blobType = /html/i.test(mime) ? "text/html;charset=UTF-8" : mime;
   const blob = new Blob([data], { type: blobType });
   const url = URL.createObjectURL(blob);
@@ -137,12 +130,9 @@ export async function createBlobFromPath(path, overrideMime) {
 }
 
 export function createBlobFromText(text, mime, label = "inline") {
-  let body = text;
-  if ((mime || "text/html").includes("html")) {
-    try {
-      body = injectIntoHtml(String(text), { path: label });
-    } catch (_) {}
-  }
+  // Keep caller-provided HTML unchanged; no toolbar markup or DevTools script
+  // is inserted by the runtime-window path.
+  const body = text;
   const blobType = /html/i.test(mime || "text/html") ? "text/html;charset=UTF-8" : (mime || "text/html");
   const blob = new Blob([body], { type: blobType });
   const url = URL.createObjectURL(blob);

@@ -118,6 +118,7 @@ export async function openEruda() {
   // The global PenguinProxy preload owns this document when it is present.
   if (window.eruda && window.__penguinErudaReady && window.eruda._isInit === true) {
     try { const {installDexXErudaTab}=await import("./dexx-eruda-tab.js"); installDexXErudaTab(window,document); } catch (error) { console.warn("[DexX Eruda] Shared tab failed:",error); }
+    try { const {installN3xnPerformanceTool}=await import("./performance-matrix-eruda.js"); installN3xnPerformanceTool(window,document); } catch (error) { console.warn("[N3XN Performance] Tool unavailable:",error); }
     await loadErudaPlugins();
     window.eruda.show();
     window.__n3xnErudaVisible = true;
@@ -154,7 +155,7 @@ export async function openEruda() {
           if (window.eruda._isInit !== true) throw new Error("Eruda init() did not complete.");
           window.__n3xnErudaInitialized = true;
           import("./dexx-eruda-tab.js").then(({installDexXErudaTab})=>installDexXErudaTab(window,document)).catch(error=>console.warn("[DexX Eruda] Shared tab failed:",error));
-          import("./performance-hud.js").then(({installN3xnPerformanceHUD})=>installN3xnPerformanceHUD(window,document)).catch(error=>console.warn("[n3xn Performance] HUD unavailable:",error));
+          import("./performance-matrix-eruda.js").then(({installN3xnPerformanceTool})=>installN3xnPerformanceTool(window,document)).catch(error=>console.warn("[n3xn Performance] Tool unavailable:",error));
           import("./f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(window,document)).catch(error=>console.warn("[n3xn F5] Could not initialize:",error));
           applyPenguinDefaults();
           window.__n3xnErudaReady = true;

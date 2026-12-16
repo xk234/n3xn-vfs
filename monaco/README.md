@@ -8,13 +8,13 @@
 - Hand-maintained language registry: `/monaco/languages.json`
 - Service-worker package cache: `n3xn-monaco-cdn-v9-0.52.0`
 
-The editor waits for the service worker to warm and verify the core Monaco files before it inserts the AMD loader. It then requests the full pinned package inventory in the background so optional language contributions, workers, ESM files, declarations and metadata can also be cached.
+The editor waits only for the essential pinned Monaco core (AMD loader, editor entry/CSS, worker bootstrap and language registry) before it inserts the AMD loader. Optional workers, tokenizers and the full package inventory warm in the background. If an AMD dependency is missing while online, the Service Worker fetches that exact 0.52.0 package path and caches it locally; the same asset then works offline.
 
 ## Runtime versus installation
 
-**Runtime requests are local-only.** The service worker's `monacoAssetProxy()` serves a cache hit or a committed same-origin override. If an asset is absent, it returns HTTP 503 with a local-install error. It does not silently fall through to jsDelivr or unpkg.
+**Runtime requests are local-first.** The service worker's `monacoAssetProxy()` serves a cache hit or a committed same-origin override first. If an asset is absent and the browser is online, it fetches only the exact pinned `monaco-editor@0.52.0` path and caches it under `/monaco/`. If offline and still missing, it returns HTTP 503 with a local-install error. It never uses a floating/latest version.
 
-The exact pinned npm package hosts are used only by the explicit service-worker warm/install messages:
+The exact pinned npm package host is used by the explicit service-worker warm/install messages and by local-first on-demand repair:
 
 - `WARM_MONACO`: warms the core loader and worker assets needed to start the editor.
 - `N3XN_MONACO_WARM_ALL`: fetches the exact published package inventory and caches the full package.

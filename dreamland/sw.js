@@ -1,7 +1,7 @@
-/* n3xn Dreamland SW v21 — Dynamic Template Caching + Clean Non-Redirected Responses */
-const SHELL = "n3xn-dreamland-shell-v30";
-const MONACO = "n3xn-dreamland-monaco-v30";
-const CDN = "n3xn-dreamland-cdn-v30";
+/* n3xn Dreamland SW v22 — Dynamic Template Caching + Clean Non-Redirected Responses */
+const SHELL = "n3xn-dreamland-shell-v31";
+const MONACO = "n3xn-dreamland-monaco-v31";
+const CDN = "n3xn-dreamland-cdn-v31";
 const VER = "monaco-editor@0.52.0";
 
 const BASE_PATH = new URL("./", self.location.href).pathname;
@@ -10,6 +10,8 @@ const CDN_PREFIX = BASE_PATH + "__cdn__/";
 const SHARED_ASSETS = [
   new URL("../js/account-theme-bridge.js", self.location.href).href,
   new URL("../js/app-window-notice.js", self.location.href).href,
+  new URL("../js/themes-catalog.js", self.location.href).href,
+  new URL("../n3xn-cloak-privacy-tools/app-mode.js", self.location.href).href,
 ];
 
 const JSDELIVR = "https://cdn.jsdelivr.net/";

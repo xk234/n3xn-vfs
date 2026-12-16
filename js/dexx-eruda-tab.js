@@ -60,7 +60,7 @@ export function installDexXErudaTab(win=window,doc=win.document){
   if(!host){try{host=new URL(url.origin).hostname.toLowerCase();}catch(_){}}
   if(!host){try{host=new URL(storageWindowLocation(win)).hostname.toLowerCase();}catch(_){}}
   const global=()=>{const saved=readJson(storage,GLOBAL_KEY,{});if(saved.graphics==="performance"&&saved.graphicsProfileExplicit!==true){saved.graphics="auto";storage.setItem(GLOBAL_KEY,JSON.stringify(saved));}return {...DEFAULTS,...saved};};
-  const site=()=>readJson(storage,SITE_KEY,{})[host]||{};
+  const site=()=>{const all=readJson(storage,SITE_KEY,{}),saved=all[host]||{};if(saved.graphics==="performance"&&saved.graphicsProfileExplicit!==true){saved.graphics="auto";all[host]=saved;storage.setItem(SITE_KEY,JSON.stringify(all));}return saved;};
   const current=()=>({...global(),...site()});
   try{
     instance.add({
@@ -130,7 +130,7 @@ export function installDexXErudaTab(win=window,doc=win.document){
             const next={...global(),...values,graphicsProfileExplicit:true};storage.setItem(GLOBAL_KEY,JSON.stringify(next));
             emitSettings(win,next);status.textContent="Saved global DexX defaults. Accessible n3xn windows were notified.";
           }else{
-            const all=readJson(storage,SITE_KEY,{});all[host]={...global(),...site(),...values};storage.setItem(SITE_KEY,JSON.stringify(all));
+            const all=readJson(storage,SITE_KEY,{});all[host]={...global(),...site(),...values,graphicsProfileExplicit:true};storage.setItem(SITE_KEY,JSON.stringify(all));
             emitSettings(win,{...global(),...all[host]});status.textContent="Saved settings for "+(host||"this local document")+".";
           }
         };

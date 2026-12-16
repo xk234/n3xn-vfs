@@ -478,19 +478,12 @@ export function initEditor() {
 
   setMonacoBootState("loading", "Waiting for the service worker and local editor assets…");
   monacoLoading = (async () => {
-    if (window.__n3xnSwReady) {
-      const swStatus = await Promise.race([window.__n3xnSwReady, new Promise(resolve => setTimeout(() => resolve("timeout"), 1800))]);
-      if (swStatus === "timeout") console.warn("[n3xn Monaco] Service worker startup is still in progress; continuing with the pinned local-first loader.");
-    }
-    // Do not gate editor startup on a separate SW warm-up acknowledgement.
-    // A previous install may already have the required files cached while a
-    // WARM_MONACO reply is delayed/lost during service-worker activation.
-    // The pinned AMD entry below loads through the local-first SW route.
+    // Monaco is loaded on demand from the pinned local 0.52.0 package. Do not
+    // hold editor creation on SW readiness or bulk-cache completion: both can
+    // already be satisfied while a stale acknowledgement is still pending.
+    window.__n3xnWarmMonacoOfflinePackage = requestMonacoOfflineWarm;
+    window.__n3xnMonacoPackageReady = Promise.resolve({phase:"on-demand",version:"0.52.0"});
     setMonacoBootState("loading", "Starting the pinned Monaco 0.52.0 runtime…");
-    window.__n3xnMonacoCoreWarm = ensureMonacoCoreOffline().catch(error => {
-      console.warn("[n3xn Monaco] Background core verification deferred; using local on-demand assets:", error);
-      return null;
-    });
     window.__n3xnMonacoPackageReady = requestMonacoOfflineWarm();
     window.__n3xnMonacoPackageReady.then(status => {
       if (status.phase === "complete") console.info("[n3xn Monaco] Full 0.52.0 package cached:", status.cached || status.total);

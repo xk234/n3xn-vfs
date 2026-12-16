@@ -2692,6 +2692,35 @@ async function monacoAssetProxy(req, url, rel) {
     }
   } catch (_) {}
 
+  // Local-first, pinned-version repair: when an individual AMD dependency is
+  // absent, fetch only that exact Monaco package path/version, cache it under
+  // the local /monaco/ URL, and return it. Subsequent loads (including offline
+  // loads) are served from Cache API. Never use a floating/latest URL.
+  if (self.navigator.onLine !== false && rel && !rel.split("/").some(part => part === "." || part === "..")) {
+    try {
+      const pinned = await fetch(MONACO_PACKAGE_BASE + rel + url.search, {
+        mode: "cors", credentials: "omit", redirect: "follow", cache: "force-cache"
+      });
+      const type = (pinned.headers.get("content-type") || "").toLowerCase();
+      if (pinned.ok && !type.includes("text/html")) {
+        let valid = true;
+        if (rel === "min/vs/loader.js") {
+          const source = await pinned.clone().text();
+          valid = /requirejs|require\\s*=|define\\s*=/.test(source);
+        }
+        if (valid) {
+          await cache.put(localUrl, pinned.clone());
+          if (localUrl !== canonicalUrl) await cache.put(canonicalUrl, pinned.clone());
+          console.info("[n3xn Monaco] Installed missing pinned 0.52.0 runtime asset:", rel);
+          return pinned;
+        }
+      }
+      console.warn("[n3xn Monaco] Pinned on-demand asset fetch failed:", rel, pinned.status, type);
+    } catch (error) {
+      console.warn("[n3xn Monaco] Pinned on-demand asset unavailable:", rel, error);
+    }
+  }
+
   return new Response("Monaco " + MONACO_VERSION + " asset is not installed locally: " + rel + ". Reconnect once and use the editor's offline package installer, then reload.", {
     status: 503,
     headers: {

@@ -44,6 +44,20 @@ export function initTerminal() {
 
   const input = inputEl();
   input.addEventListener("keydown", onKey);
+  const terminalOutput = outputEl();
+  if (terminalOutput && !terminalOutput.__n3xnBlobRunBound) {
+    terminalOutput.__n3xnBlobRunBound = true;
+    terminalOutput.addEventListener("click", (event) => {
+      const anchor = event.target?.closest?.("a[href]");
+      if (!anchor || !/^blob:/i.test(anchor.getAttribute("href") || "")) return;
+      event.preventDefault(); event.stopPropagation();
+      const url = anchor.href;
+      const label = anchor.closest(".ok")?.textContent?.split("→")[0]?.trim() || "Terminal Blob";
+      if (!runner.openBlobWindow(url, label)) print("Popup blocked — allow popups for n3xn VFS.", "err");
+    });
+  }
+  consoleBridgeOn = true;
+  window.__n3xnShowConsoleOutput = true;
   print("n3xn Virtual FileSystem v2 — Terminal", "ok");
   print("help · python · wss · logs on|off|copy|clear", "out");
   maybeNewsTip();
@@ -93,8 +107,7 @@ function installConsoleBridge() {
 }
 
 function print(text, cls = "out") {
-  // Mirror terminal output into Eruda without flooding the visible n3xn terminal.
-  try { console.info("[n3xn terminal:" + cls + "]", String(text)); } catch (_) {}
+  // Keep terminal output local; the console bridge is one-way to avoid recursion.
   const el = outputEl();
   const line = document.createElement("div");
   line.className = cls;

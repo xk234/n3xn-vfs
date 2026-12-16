@@ -17,6 +17,8 @@
         }).catch(error=>{win.__n3xnErudaInitPromise=null;throw error;});
       }
       await win.__n3xnErudaInitPromise;
+      try{const {installDexXErudaTab}=await import("/js/dexx-eruda-tab.js");installDexXErudaTab(win,doc);}catch(error){win.console.warn("[DexX Eruda] Shared tab failed:",error);}
+      import("/js/f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(win,doc)).catch(error=>win.console.warn("[n3xn F5] Could not initialize:",error));
       const consoleTool=win.eruda.get&&win.eruda.get("console");
       if(consoleTool&&consoleTool.config&&consoleTool.config.set){
         consoleTool.config.set("overrideConsole",true);

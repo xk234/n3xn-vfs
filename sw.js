@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.130-beta — non-blocking Monaco startup */
-const SHELL = "n3xn-shell-v4-0-130";
+/* n3xn VFS SW v4.0.131-beta — non-blocking Monaco startup */
+const SHELL = "n3xn-shell-v4-0-131";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

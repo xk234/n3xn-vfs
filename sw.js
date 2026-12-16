@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.153-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
-const SHELL = "n3xn-shell-v4-0-153";
+/* n3xn VFS SW v4.0.154-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
+const SHELL = "n3xn-shell-v4-0-154";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -663,6 +663,8 @@ let offlineReact = true;
 let offlineCdn = true;
 
 const SHELL_URLS = [
+  "./d3xx/", "./d3xx/index.html", "./d3xx/styles.css",
+  "./d3xx/js/app.js", "./d3xx/js/crypto.js", "./d3xx/js/ciphers.js", "./d3xx/js/codecs.js", "./d3xx/sw.js",
   "./js/boot-loader.js",
   "./css/boot-loader.css",
   "./js/boot-effects.js",

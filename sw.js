@@ -663,6 +663,8 @@ let offlineReact = true;
 let offlineCdn = true;
 
 const SHELL_URLS = [
+  "./js/boot-loader.js",
+  "./css/boot-loader.css",
   "./",
   "./index.html",
   "./preinstalled.json",

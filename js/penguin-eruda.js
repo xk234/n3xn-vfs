@@ -1087,7 +1087,7 @@ function installPenguinEruda(doc, openPanel = false) {
           }
           installN3xnErudaEnhancements(win, doc);
           importN3xnShellModule(win, "/js/f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(win,doc)).catch(error=>win.console.warn("[n3xn F5] Could not initialize:",error));
-          importN3xnShellModule(win, "/js/performance-hud.js").then(({installN3xnPerformanceHUD})=>installN3xnPerformanceHUD(win,doc)).catch(error=>win.console.warn("[n3xn Performance] HUD unavailable:",error));
+          importN3xnShellModule(win, "/js/performance-matrix-eruda.js").then(({installN3xnPerformanceTool})=>installN3xnPerformanceTool(win,doc)).catch(error=>win.console.warn("[n3xn Performance] Tool unavailable:",error));
           if (win.__n3xnDiagnosticCapture) win.__n3xnDiagnosticCapture.flush();
           // Reassert the hidden state after all plugins have registered. This
           // prevents a plugin's mount/render pass from leaving a panel overlay

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.146-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
-const SHELL = "n3xn-shell-v4-0-146";
+/* n3xn VFS SW v4.0.147-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
+const SHELL = "n3xn-shell-v4-0-147";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -665,6 +665,9 @@ let offlineCdn = true;
 const SHELL_URLS = [
   "./js/boot-loader.js",
   "./css/boot-loader.css",
+  "./js/boot-effects.js",
+  "./js/performance-hud.js",
+  "./assets/boot/n3xn-sigil.svg",
   "./",
   "./index.html",
   "./preinstalled.json",
@@ -897,16 +900,40 @@ const EXTERNAL_CORE = [
   "https://esm.sh/dreamland/router",
 ];
 
-async function reportBootProgress(progress,stage,detail,completed,total){const message={type:"N3XN_BOOT_PROGRESS",progress,stage,detail,completed,total};try{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});for(const client of clients)client.postMessage(message);}catch(_){}}
-async function bootPause(ms=45){return new Promise(resolve=>setTimeout(resolve,ms));}
+async function reportBootProgress(progress,stage,detail,completed,total,extra={}) {
+ const message={type:"N3XN_BOOT_PROGRESS",progress,stage,detail,completed,total,...extra};
+ try{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});for(const client of clients)client.postMessage(message);}catch(_){}
+}
+async function bootPause(ms=60){return new Promise(resolve=>setTimeout(resolve,ms));}
 self.addEventListener("install",(event)=>{event.waitUntil((async()=>{
- await saveFlags();const cache=await caches.open(SHELL);let done=0;
- for(const url of SHELL_URLS){try{await cache.add(url);}catch(error){console.warn("[n3xn boot] shell asset skipped:",url,error);}done++;await reportBootProgress(5+Math.round(done/Math.max(1,SHELL_URLS.length)*30),"CORE SHELL","Caching "+url.split("/").pop(),done,SHELL_URLS.length);await bootPause(35);}
- const stages=[["MONACO CORE","Preparing pinned Monaco 0.52.0 editor runtime",()=>warmMonaco()],["ERUDA CORE","Preparing local Eruda developer tools",()=>warmEruda()],["ERUDA MODULES","Loading DexX tools and Eruda extensions",async()=>{await warmErudaIntegration();await warmErudaPlugins();}],["UTILITY ASSETS","Preparing archive and utility libraries",async()=>{await warmJsZip();await warmJQuery();}]];
- for(let i=0;i<stages.length;i++){const [stage,detail,run]=stages[i];await reportBootProgress(35+i*16,stage,detail,i,stages.length);try{await run();}catch(error){console.warn("[n3xn boot] stage incomplete:",stage,error);}await reportBootProgress(35+(i+1)*16,stage,detail+" · stage finished",i+1,stages.length);await bootPause(120);}
- await cache.put(self.location.origin+"/__n3xn_boot_complete__",new Response(JSON.stringify({version:SHELL,completedAt:Date.now()}),{headers:{"Content-Type":"application/json"}}));
- await reportBootProgress(100,"SYSTEM READY","Core services initialized. Launching n3xn VFS.",stages.length,stages.length);
- const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});for(const client of clients)client.postMessage({type:"N3XN_BOOT_COMPLETE"});await self.skipWaiting();
+ await saveFlags();const cache=await caches.open(SHELL);let done=0,bytesDone=0;
+ for(const url of SHELL_URLS){
+  try{
+   await cache.add(url);
+   const cached=await cache.match(url);
+   const bytes=Number(cached?.headers?.get("content-length"))||0;
+   if(bytes>0){bytesDone+=bytes;await reportBootProgress(5+Math.round((done+1)/Math.max(1,SHELL_URLS.length)*30),"CORE SHELL","Cached "+url.split("/").pop(),done+1,SHELL_URLS.length,{bytes,resource:url,stageIndex:0});}
+  }catch(error){console.warn("[n3xn boot] shell asset skipped:",url,error);}
+  done++;await reportBootProgress(5+Math.round(done/Math.max(1,SHELL_URLS.length)*30),"CORE SHELL","Caching "+url.split("/").pop(),done,SHELL_URLS.length,{stageIndex:0});await bootPause(42);
+ }
+ const stages=[
+  ["MONACO CORE","Preparing pinned Monaco 0.52.0 editor runtime",()=>warmMonaco(),1],
+  ["ERUDA CORE","Preparing local Eruda developer tools",()=>warmEruda(),2],
+  ["ERUDA MODULES","Loading DexX tools and Eruda extensions",async()=>{await warmErudaIntegration();await warmErudaPlugins();},2],
+  ["UTILITY ASSETS","Preparing archive and utility libraries",async()=>{await warmJsZip();await warmJQuery();},2]
+ ];
+ for(let i=0;i<stages.length;i++){
+  const [stage,detail,run,stageIndex]=stages[i];
+  await reportBootProgress(35+i*16,stage,detail,i,stages.length,{stageIndex});
+  try{await run();}catch(error){console.warn("[n3xn boot] stage incomplete:",stage,error);}
+  await reportBootProgress(35+(i+1)*16,stage,detail+" · stage finished",i+1,stages.length,{stageIndex});
+  await bootPause(160);
+ }
+ await cache.put(self.location.origin+"/__n3xn_boot_complete__",new Response(JSON.stringify({version:SHELL,completedAt:Date.now(),bytesReported:bytesDone}),{headers:{"Content-Type":"application/json"}}));
+ await reportBootProgress(100,"SYSTEM READY","Core services initialized. Launching n3xn VFS.",stages.length,stages.length,{stageIndex:3});
+ const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+ for(const client of clients)client.postMessage({type:"N3XN_BOOT_COMPLETE"});
+ await self.skipWaiting();
 })());});
 
 self.addEventListener("activate", (event) => {
@@ -1039,24 +1066,25 @@ async function warmMonacoAsset(cache, rel) {
 
 async function warmMonaco() {
   const cache = await caches.open(MONACO_CDN_CACHE);
-  const results = await Promise.all(MONACO_CORE.map(rel => warmMonacoAsset(cache, rel)));
-  const ready = results.filter(Boolean).length;
+  let ready = 0;
+  for (const rel of MONACO_CORE) {
+    if (await warmMonacoAsset(cache, rel)) ready++;
+    await new Promise(resolve => setTimeout(resolve, 55));
+  }
   console.info("[n3xn Monaco] Required core warm:", ready + "/" + MONACO_CORE.length);
-
-  // Warm optional assets without holding up editor startup. If one of these
-  // paths is missing or storage is tight, the editor still boots and the SW
-  // can fetch the exact pinned file on demand while online.
+  // Optional tokenizer/worker assets are deliberately paced and never block
+  // the editor's first paint. The exact pinned file remains available on demand.
   if (!monacoOptionalWarmPromise) {
-    monacoOptionalWarmPromise = Promise.all(
-      MONACO_OPTIONAL_CORE.map(rel => warmMonacoAsset(cache, rel))
-    ).then(optionalResults => {
-      const optionalReady = optionalResults.filter(Boolean).length;
-      console.info("[n3xn Monaco] Optional core warm:", optionalReady + "/" + MONACO_OPTIONAL_CORE.length);
-      return optionalReady;
-    }).catch(error => {
-      console.warn("[n3xn Monaco] Optional warm failed:", error);
-      return 0;
-    }).finally(() => { monacoOptionalWarmPromise = null; });
+    monacoOptionalWarmPromise = (async () => {
+      let count = 0;
+      for (const rel of MONACO_OPTIONAL_CORE) {
+        if (await warmMonacoAsset(cache, rel)) count++;
+        await new Promise(resolve => setTimeout(resolve, 85));
+      }
+      console.info("[n3xn Monaco] Optional core warm:", count + "/" + MONACO_OPTIONAL_CORE.length);
+      return count;
+    })().catch(error => { console.warn("[n3xn Monaco] Optional warm failed:", error); return 0; })
+      .finally(() => { monacoOptionalWarmPromise = null; });
   }
   return ready;
 }

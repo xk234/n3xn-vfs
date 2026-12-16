@@ -68,7 +68,7 @@ function make(tag,attrs={},label=""){
 export function installDexXErudaTab(win=window,doc=win.document){
   if(!win||!doc||!win.eruda||win.eruda._isInit!==true)return false;
   const instance=win.eruda;
-  if(instance.get?.("dexx")||instance.get?.("DexX")){win.__n3xnDexXErudaToolInstalled=true;return true;}
+  if(instance.get?.("DexX")){win.__n3xnDexXErudaToolInstalled=true;return true;}
   // A previous registration can survive a failed Eruda panel mount. Retry if
   // the actual tool is absent instead of trusting the old boolean flag.
   win.__n3xnDexXErudaToolInstalled=false;
@@ -83,6 +83,7 @@ export function installDexXErudaTab(win=window,doc=win.document){
     instance.add({
       name:"DexX",
       init($el){
+        this._$el=$el;
         const root=$el?.get?.(0)||$el?.[0]||$el?.el||$el;
         if(!root?.appendChild)throw new Error("Eruda did not provide a DexX tool root.");
         root.style.cssText="width:100%;height:auto;min-height:100%;max-height:none;overflow:auto;box-sizing:border-box;padding:0;margin:0;position:relative;";

@@ -5,7 +5,7 @@
 import * as db from "./db.js";
 import * as fs from "./fs.js";
 
-function installN3xnVfsBrowserBridge() {
+export function installN3xnVfsBrowserBridge() {
   if (window.__n3xnVfsBrowserBridgeInstalled) return;
   window.__n3xnVfsBrowserBridgeInstalled = true;
   const mimeForPath = (path) => {

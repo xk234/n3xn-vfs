@@ -1,12 +1,16 @@
-/* n3xn Dreamland SW v20 — Dynamic Template Caching + Clean Non-Redirected Responses */
-const SHELL = "n3xn-dreamland-shell-v29";
-const MONACO = "n3xn-dreamland-monaco-v29";
-const CDN = "n3xn-dreamland-cdn-v29";
+/* n3xn Dreamland SW v21 — Dynamic Template Caching + Clean Non-Redirected Responses */
+const SHELL = "n3xn-dreamland-shell-v30";
+const MONACO = "n3xn-dreamland-monaco-v30";
+const CDN = "n3xn-dreamland-cdn-v30";
 const VER = "monaco-editor@0.52.0";
 
 const BASE_PATH = new URL("./", self.location.href).pathname;
 const MONACO_PREFIX = BASE_PATH + "__monaco__/";
 const CDN_PREFIX = BASE_PATH + "__cdn__/";
+const SHARED_ASSETS = [
+  new URL("../js/account-theme-bridge.js", self.location.href).href,
+  new URL("../js/app-window-notice.js", self.location.href).href,
+];
 
 const JSDELIVR = "https://cdn.jsdelivr.net/";
 const ESM = "https://esm.sh/";
@@ -150,7 +154,13 @@ self.addEventListener("install", (event) => {
           }
         })
       );
-      await Promise.allSettled([warmTemplates(), warmMonaco(), warmExternal()]);
+      await Promise.allSettled([
+        warmTemplates(), warmMonaco(), warmExternal(),
+        ...SHARED_ASSETS.map(async (url) => {
+          const res = await fetch(url, { cache: "no-store" });
+          if (res.ok) await shell.put(url, await cleanResponse(res, "application/javascript; charset=utf-8"));
+        }),
+      ]);
       await self.skipWaiting();
     })()
   );
@@ -298,6 +308,16 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
 
   if (url.origin === self.location.origin) {
+    if (SHARED_ASSETS.includes(url.href)) {
+      event.respondWith((async () => {
+        const cache = await caches.open(SHELL);
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        try { const res = await fetch(req); if (res.ok) await cache.put(req, res.clone()); return res; }
+        catch (_) { return new Response("Dreamland shared module unavailable offline: " + url.pathname, { status: 503 }); }
+      })());
+      return;
+    }
     if (url.pathname.startsWith(MONACO_PREFIX)) {
       event.respondWith(monacoProxy(req, url));
       return;

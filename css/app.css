@@ -1403,3 +1403,23 @@
 .monaco-boot-retry[hidden] { display: none; }
 @keyframes n3xn-monaco-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .monaco-boot-state::before { animation: none; } }
+
+
+/* Native installed-PWA Window Controls Overlay titlebar. */
+@media (display-mode: window-controls-overlay) {
+  .topbar {
+    -webkit-app-region: drag;
+    user-select: none;
+    padding-left: max(12px, env(titlebar-area-x, 12px));
+    padding-right: max(12px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+  }
+  .topbar button,
+  .topbar a,
+  .topbar input,
+  .topbar select,
+  .topbar [role="button"],
+  .topbar .user-area,
+  .topbar .path-bar {
+    -webkit-app-region: no-drag;
+  }
+}

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.141-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
-const SHELL = "n3xn-shell-v4-0-141";
+/* n3xn VFS SW v4.0.142-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
+const SHELL = "n3xn-shell-v4-0-142";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -2728,7 +2728,7 @@ async function monacoAssetProxy(req, url, rel) {
         let valid = true;
         if (rel === "min/vs/loader.js") {
           const source = await pinned.clone().text();
-          valid = /requirejs|require\\s*=|define\\s*=/.test(source);
+          valid = /requirejs|require\s*=|define\s*=/.test(source);
         }
         if (valid) {
           await cache.put(localUrl, pinned.clone());

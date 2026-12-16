@@ -11,6 +11,7 @@
   var buffer = [];
   var MAX = 4000;
   var silentDevtools = true;
+  window.__n3xnShowConsoleOutput = true;
   try {
     if (localStorage.getItem("n3xn_console_silent") === "0") silentDevtools = false;
   } catch (_) {}

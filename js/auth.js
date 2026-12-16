@@ -17,24 +17,35 @@ function applyDevicePasswordSavePreference() {
   const allowed = isDevicePasswordSaveAllowed();
   const toggle = document.getElementById("allow-device-password-save");
   if (toggle) toggle.checked = allowed;
-  const loginForm = document.getElementById("login-form");
-  const createForm = document.getElementById("create-form");
-  [loginForm, createForm].forEach((form) => {
-    if (form) form.setAttribute("autocomplete", allowed ? "on" : "off");
+
+  // Keep browser username autofill independent from the password-save choice.
+  // ChromeOS can then show its account suggestions and n3xn's datalist together.
+  [document.getElementById("login-form"), document.getElementById("create-form")].forEach((form) => {
+    if (form) form.setAttribute("autocomplete", "on");
   });
-  const configure = (id, options) => {
+  const configureUsername = (id) => {
     const input = document.getElementById(id);
     if (!input) return;
+    input.type = "text";
+    input.setAttribute("autocomplete", "username");
+    input.setAttribute("name", "username");
+    input.setAttribute("autocapitalize", "none");
+    input.setAttribute("spellcheck", "false");
+    input.removeAttribute("data-n3xn-no-save");
+  };
+  const configurePassword = (id, options) => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    const value = input.value;
     if (allowed) {
-      input.type = options.enabledType;
-      input.setAttribute("autocomplete", options.enabledAutocomplete);
-      input.setAttribute("name", options.enabledName);
+      input.type = "password";
+      input.setAttribute("autocomplete", options.autocomplete);
+      input.setAttribute("name", options.name);
       input.style.webkitTextSecurity = "";
-      input.readOnly = false;
       input.removeAttribute("data-n3xn-no-save");
     } else {
-      // Chromium may ignore autocomplete=off on credential forms. Avoid
-      // password-type controls and conventional credential field names.
+      // A text control with visual masking is deliberately not a password
+      // credential field, so password managers have no password input to save.
       input.type = "text";
       input.setAttribute("autocomplete", "off");
       input.removeAttribute("name");
@@ -42,20 +53,16 @@ function applyDevicePasswordSavePreference() {
       input.setAttribute("data-n3xn-no-save", "1");
       input.setAttribute("spellcheck", "false");
       input.setAttribute("autocapitalize", "off");
-      input.readOnly = true;
-      if (!input.__n3xnNoSaveBound) {
-        input.__n3xnNoSaveBound = true;
-        const unlock = () => { if (!isDevicePasswordSaveAllowed()) input.readOnly = false; };
-        input.addEventListener("pointerdown", unlock);
-        input.addEventListener("focus", unlock);
-      }
     }
+    input.readOnly = false;
+    input.value = value;
   };
-  configure("account-select", { enabledType: "text", enabledAutocomplete: "username", enabledName: "username" });
-  configure("login-password", { enabledType: "password", enabledAutocomplete: "current-password", enabledName: "password" });
-  configure("new-username", { enabledType: "text", enabledAutocomplete: "username", enabledName: "username" });
-  configure("new-password", { enabledType: "password", enabledAutocomplete: "new-password", enabledName: "new-password" });
-  configure("new-password2", { enabledType: "password", enabledAutocomplete: "new-password", enabledName: "confirm-password" });
+
+  configureUsername("account-select");
+  configureUsername("new-username");
+  configurePassword("login-password", { autocomplete: "current-password", name: "password" });
+  configurePassword("new-password", { autocomplete: "new-password", name: "new-password" });
+  configurePassword("new-password2", { autocomplete: "new-password", name: "confirm-password" });
 }
 
 const passwordSaveToggle = document.getElementById("allow-device-password-save");

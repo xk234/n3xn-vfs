@@ -154,6 +154,7 @@ export async function openEruda() {
           if (window.eruda._isInit !== true) throw new Error("Eruda init() did not complete.");
           window.__n3xnErudaInitialized = true;
           import("./dexx-eruda-tab.js").then(({installDexXErudaTab})=>installDexXErudaTab(window,document)).catch(error=>console.warn("[DexX Eruda] Shared tab failed:",error));
+          import("./performance-hud.js").then(({installN3xnPerformanceHUD})=>installN3xnPerformanceHUD(window,document)).catch(error=>console.warn("[n3xn Performance] HUD unavailable:",error));
           import("./f5-bridge.js").then(({installN3xnF5})=>installN3xnF5(window,document)).catch(error=>console.warn("[n3xn F5] Could not initialize:",error));
           applyPenguinDefaults();
           window.__n3xnErudaReady = true;

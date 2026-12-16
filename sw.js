@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.134-beta — runtime windows + broad Eruda document bootstrap */
-const SHELL = "n3xn-shell-v4-0-134";
+/* n3xn VFS SW v4.0.135-beta — runtime windows + broad Eruda document bootstrap */
+const SHELL = "n3xn-shell-v4-0-135";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

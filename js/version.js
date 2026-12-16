@@ -1,10 +1,10 @@
 /**
- * n3xn VFS v4.0.158-beta
+ * n3xn VFS v4.0.159-beta
  */
-export const VERSION = "4.0.158-beta";
+export const VERSION = "4.0.159-beta";
 export const VERSION_LABEL = "v" + VERSION;
 export const CODENAME =
-  "N3XN blue-red phosphor sigil · Performance Matrix · D3xX Cipher · adaptive compression + JJ0R zero-width packet · account themes · modular Theme Studio · OPFS-first encrypted VFS · Monaco 0.52.0 · n3xn Intelligence offline language tooling foundation · Hacked Eruda visual editor · DexX Visual Editor v4.9.41 · DexX Scramjet engine with local Bare-Mux/libcurl transport · YukiOS-derived browser UI · WISP relay failover · N3XN WorkSpaces · HTML+ Studio · JSPaint integration";
+  "N3XN blue-red phosphor sigil · Performance Matrix · D3xX Cipher · configurable 3–9 character cover ID + JJ0R zero-width packet · account themes · modular Theme Studio · OPFS-first encrypted VFS · Monaco 0.52.0 · n3xn Intelligence offline language tooling foundation · Hacked Eruda visual editor · DexX Visual Editor v4.9.41 · DexX Scramjet engine with local Bare-Mux/libcurl transport · YukiOS-derived browser UI · WISP relay failover · N3XN WorkSpaces · HTML+ Studio · JSPaint integration";
 
 export function applyVersionToDom() {
   document.querySelectorAll(".n3xn-version, #n3xn-version").forEach((el) => {

@@ -8,6 +8,7 @@
 
 import * as fs from "./fs.js";
 import { createBlobFromText } from "./runner.js";
+import { openN3xnRuntimeWindow } from "./runtime-window.js";
 
 const BABEL_CDN_REMOTE = "https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.5/babel.min.js";
 const REACT_VERSION = "18.3.1";
@@ -345,7 +346,7 @@ export async function buildReactApp(entryPath, opts = {}) {
 export async function runReact(entryPath, opts = {}) {
   const result = await buildReactApp(entryPath, opts);
   if (opts.open !== false) {
-    window.open(result.url, "_blank");
+    openN3xnRuntimeWindow(result.url, "React · " + entryPath);
   }
   return result;
 }

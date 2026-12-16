@@ -117,6 +117,7 @@ function applyPenguinDefaults() {
 export async function openEruda() {
   // The global PenguinProxy preload owns this document when it is present.
   if (window.eruda && window.__penguinErudaReady && window.eruda._isInit === true) {
+    try { const {installDexXErudaTab}=await import("./dexx-eruda-tab.js"); installDexXErudaTab(window,document); } catch (error) { console.warn("[DexX Eruda] Shared tab failed:",error); }
     await loadErudaPlugins();
     window.eruda.show();
     window.__n3xnErudaVisible = true;
@@ -126,6 +127,7 @@ export async function openEruda() {
     await window.__n3xnErudaInitPromise;
     if (window.eruda && window.eruda._isInit === true) {
       window.__n3xnErudaReady = true;
+      try { const {installDexXErudaTab}=await import("./dexx-eruda-tab.js"); installDexXErudaTab(window,document); } catch (error) { console.warn("[DexX Eruda] Shared tab failed:",error); }
       await loadErudaPlugins();
       window.eruda.show();
       window.__n3xnErudaVisible = true;
@@ -169,6 +171,7 @@ export async function openEruda() {
     });
   }
   const eruda = await initPromise;
+  try { const {installDexXErudaTab}=await import("./dexx-eruda-tab.js"); installDexXErudaTab(window,document); } catch (error) { console.warn("[DexX Eruda] Shared tab failed:",error); }
   await loadErudaPlugins();
   eruda.show();
   return eruda;

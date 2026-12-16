@@ -70,8 +70,10 @@ export function installN3xnF5(win=window,doc=win.document){
   const track=()=>{if(!hover){raf=0;return}place();raf=win.requestAnimationFrame(track)};
   const setHover=value=>{
     hover=!!value;if(raf){win.cancelAnimationFrame(raf);raf=0}if(hideTimer){win.clearTimeout(hideTimer);hideTimer=0}
+    if(settings.f5Mode==="off"||(!settings.extraInfo&&!settings.fps)){node.hidden=true;overlay?.apply(settings);return}
+    if(settings.f5Mode!=="hover-eruda"){node.hidden=false;overlay?.apply(settings);return}
     if(!hover){hideTimer=win.setTimeout(()=>{node.hidden=true;overlay?.apply(settings)},220);return}
-    node.hidden=!(settings.extraInfo||settings.fps);overlay?.apply(settings);if(node.hidden)return;place();win.requestAnimationFrame(place);raf=win.requestAnimationFrame(track);
+    node.hidden=false;overlay?.apply(settings);place();win.requestAnimationFrame(place);raf=win.requestAnimationFrame(track);
   };
   const enter=()=>setHover(true),leave=()=>setHover(false);
   const bind=()=>{

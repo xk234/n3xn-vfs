@@ -45,13 +45,17 @@ async function loadFont() {
 }
 
 export async function loadFileIconTheme() {
-  if (theme) return theme;
+  if (theme && fontReady) return theme;
   if (themePromise) return themePromise;
   themePromise = (async () => {
-    const response = await fetchLocal(THEME_URL);
-    const parsed = await response.json();
-    if (!parsed?.iconDefinitions || !parsed?.file || !parsed?.folder) throw new Error("Seti icon manifest is incomplete");
-    theme = parsed;
+    if (!theme) {
+      const response = await fetchLocal(THEME_URL);
+      const parsed = await response.json();
+      if (!parsed?.iconDefinitions || !parsed?.file || !parsed?.folder) throw new Error("Seti icon manifest is incomplete");
+      theme = parsed;
+    }
+    // Keep the parsed manifest on transient font failures so a later retry only
+    // needs to recover the font asset, not re-download/re-parse the JSON.
     await loadFont();
     return theme;
   })().catch(error => {

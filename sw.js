@@ -963,7 +963,7 @@ self.addEventListener("install",(event)=>{event.waitUntil((async()=>{
   done++;await reportBootProgress(5+Math.round(done/Math.max(1,SHELL_URLS.length)*30),"CORE SHELL","Caching "+url.split("/").pop(),done,SHELL_URLS.length,{stageIndex:0});await bootPause(42);
  }
  const stages=[
-  ["MONACO CORE","Preparing pinned Monaco 0.52.0 editor runtime and local plugins",async()=>{await warmMonaco();await warmMonacoPlugins();},1],
+  ["MONACO CORE","Preparing pinned Monaco 0.52.0 editor runtime and local plugins",async()=>{try{await warmMonaco();}catch(error){console.warn("[n3xn boot] Monaco core warm skipped:",error);}await warmMonacoPlugins();},1],
   ["ERUDA CORE","Preparing local Eruda developer tools",()=>warmEruda(),2],
   ["ERUDA MODULES","Loading DexX tools and Eruda extensions",async()=>{await warmErudaIntegration();await warmErudaPlugins();},2],
   ["UTILITY ASSETS","Preparing archive and utility libraries",async()=>{await warmJsZip();await warmJQuery();},2]

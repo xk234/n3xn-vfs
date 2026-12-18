@@ -177,6 +177,7 @@ function bindIntelligenceControls() {
         biomeWorker = null;
         biomeWorkerPromise = null;
         await ensureBiomeWorker();
+        setEditorProgress("complete", "Biome · installed and ready", 100);
         setIntelligenceStatus("Biome " + BIOME_VERSION + " installed locally");
         for (const tab of openTabs) if (tab.model) scheduleBiomeAnalysis(tab.model, 0);
       } catch (error) {

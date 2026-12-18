@@ -1110,7 +1110,7 @@ function switchTo(path) {
   activePath = path;
   window.__n3xnActivePath = path;
   const tab = openTabs.find((t) => t.path === path);
-  if (editor) editor.updateOptions({ readOnly: !tab || tab.media || !tab.model });
+  if (editor) editor.updateOptions({ readOnly: !tab || tab.media || !tab.model || !!tab.readOnly });
   if (tab) {
     if (tab.fallback) {
       if (editor) editor.setModel(null);
@@ -1165,6 +1165,10 @@ export async function saveActive() {
   if (!activePath) return;
   const tab = openTabs.find((t) => t.path === activePath);
   if (!tab) return;
+  if (tab.external) {
+    setStatus("External source is read-only · use Save As or copy it into the VFS to edit a local copy.");
+    return;
+  }
   if (tab.fallback) {
     const bytes = encodeText(tab.fallbackText, tab.encoding || "utf-8", !!tab.bom);
     await fs.writeFile(activePath, bytes, { mime: tab.mime || "text/plain", encoding: tab.encoding || "utf-8", bom: !!tab.bom });
@@ -1436,7 +1440,8 @@ export async function openMemoryFile(path, bytes, mime) {
       switchTo(path);
       return path;
     }
-    const model = monaco.editor.createModel(text, knownLanguage ? lang : "plaintext");
+    const modelUri = /^https?:\\/\\//i.test(path) ? monaco.Uri.parse(path) : undefined;
+    const model = monaco.editor.createModel(text, knownLanguage ? lang : "plaintext", modelUri);
     attachModel(model, { path, language: lang });
     const tab = { path, model, media: false, dirty: false, viewState: null, language: lang, encoding: "utf-8", bom: false, mime: mime || "text/plain", originalBytes: typeof bytes === "string" ? new TextEncoder().encode(bytes) : new Uint8Array(bytes), external: /^https?:\/\//i.test(path), readOnly: /^https?:\/\//i.test(path) };
     openTabs.push(tab);

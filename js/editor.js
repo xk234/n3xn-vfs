@@ -752,12 +752,17 @@ export function initEditor() {
         }
         if (!selected || /^(?:javascript:|data:|mailto:|tel:|#)/i.test(selected)) return;
         try {
-          const current = /^https?:\/\//i.test(model.uri?.path || "") ? model.uri.path : new URL(model.uri?.path || "/", location.origin).href;
+          const modelUri = model.uri?.toString?.() || model.uri?.path || "/";
+          const current = /^https?:\/\//i.test(modelUri) ? modelUri : new URL(model.uri?.path || "/", location.origin).href;
           let base = current;
+          let baseHref = null;
           if (model.getLanguageId?.() === "html") {
             const head = model.getValue().slice(0, 65536);
             const baseMatch = head.match(/<base\b[^>]*?href\s*=\s*(["'])(.*?)\1/i);
-            if (baseMatch) base = new URL(baseMatch[2], current).href;
+            if (baseMatch) {
+              baseHref = baseMatch[2];
+              base = new URL(baseHref, current).href;
+            }
           }
           const isDexxDocument = (() => {
             try {
@@ -767,7 +772,7 @@ export function initEditor() {
           })();
           const resolution = isDexxDocument ? {
             documentUrl: current,
-            baseHref: baseMatch?.[2] || null,
+            baseHref,
             href: selected
           } : null;
           const resolved = resolution ? current : new URL(selected, base).href;

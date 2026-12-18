@@ -10,6 +10,7 @@ import { attachModel, detachModel, getModelRecord, onDiagnostics, publishDiagnos
 import { loadManifest as loadIntelligenceManifest, updateTool as updateIntelligenceTool } from "../intelligence/core/registry.js";
 import { createIntelligenceWorker } from "../intelligence/offline/worker-loader.js";
 import { installBiomeWasm, isBiomeInstalled, BIOME_VERSION } from "../intelligence/offline/biome-installer.js";
+import { loadMonacoPlugins } from "./monaco-plugin-loader.js";
 
 let editor = null;
 let openTabs = []; // { path, model, viewState }
@@ -641,6 +642,12 @@ export function initEditor() {
     monacoSettings.applySettings(startupSettings);
     monacoReady = true;
     setMonacoBootState("ready");
+    try {
+      const pluginState = await loadMonacoPlugins(window.monaco, editor);
+      console.info("[n3xn Monaco] Local plugins:", pluginState.loaded, "loaded ·", pluginState.skipped, "skipped");
+    } catch (error) {
+      console.warn("[n3xn Monaco] Plugin host unavailable; core editor remains active:", error);
+    }
     bindEncodingSelector();
     try {
       const intelligenceManifest = await loadIntelligenceManifest();

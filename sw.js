@@ -1035,15 +1035,15 @@ async function isValidMonacoAsset(response, rel) {
 
   // Pages fallbacks, captive portals, and proxy error documents can arrive
   // with a JavaScript MIME type. Reject their contents before caching/execution.
-  if (/\\.m?js$/i.test(rel)) {
+  if (/\.m?js$/i.test(rel)) {
     const prefix = new TextDecoder().decode(body.slice(0, 768))
-      .replace(/^\\uFEFF/, "").trimStart();
-    if (/^(?:<|<!doctype\\s+html|<\\?xml)/i.test(prefix)) return false;
+      .replace(/^\uFEFF/, "").trimStart();
+    if (/^(?:<|<!doctype\s+html|<\?xml)/i.test(prefix)) return false;
   }
 
   if (rel === "min/vs/loader.js") {
     const source = new TextDecoder().decode(body);
-    if (!/requirejs|require\\s*=|define\\s*=/.test(source)) return false;
+    if (!/requirejs|require\s*=|define\s*=/.test(source)) return false;
   }
   return true;
 }

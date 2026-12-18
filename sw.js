@@ -3159,7 +3159,11 @@ self.addEventListener("message", (event) => {
     if (!port) return;
     event.waitUntil((async () => {
       try {
-        const target = new URL(String(data.url || ""));
+        let target = new URL(String(data.url || ""));
+        if (target.origin === self.location.origin && isDexxProxyPath(target)) {
+          const decoded = dexxTargetUrlFromRoute(target.href);
+          if (decoded) target = new URL(decoded);
+        }
         if (!["http:","https:"].includes(target.protocol) || target.username || target.password) {
           throw new Error("Only public HTTP(S) source URLs can be opened.");
         }

@@ -736,6 +736,8 @@ export function initEditor() {
           /(?:href|src|action|poster|data|cite|manifest|formaction)\s*=\s*["']([^"']+)["']/gi,
           /(?:import|export)\s+(?:[^"'\n]*?\s+from\s+)?["']([^"']+)["']/g,
           /url\(\s*["']?([^"'\)]+)["']?\s*\)/gi,
+          /@import\s+["']([^"']+)["']/gi,
+          /\[[^\]]*\]\(([^)]+)\)/g,
           /https?:\/\/[^\s"'<>]+/gi
         ];
         let selected = null;
@@ -757,10 +759,21 @@ export function initEditor() {
             const baseMatch = head.match(/<base\b[^>]*?href\s*=\s*(["'])(.*?)\1/i);
             if (baseMatch) base = new URL(baseMatch[2], current).href;
           }
-          const resolved = new URL(selected, base).href;
+          const isDexxDocument = (() => {
+            try {
+              const parsed = new URL(current);
+              return parsed.origin === location.origin && /^\/(?:dexx|scramjet)\//i.test(parsed.pathname);
+            } catch (_) { return false; }
+          })();
+          const resolution = isDexxDocument ? {
+            documentUrl: current,
+            baseHref: baseMatch?.[2] || null,
+            href: selected
+          } : null;
+          const resolved = resolution ? current : new URL(selected, base).href;
           browserEvent.preventDefault();
           browserEvent.stopPropagation();
-          openExternalSource(resolved).catch(error => setStatus("Could not open source link · " + (error.message || error)));
+          openExternalSource(resolved, resolution).catch(error => setStatus("Could not open source link · " + (error.message || error)));
         } catch (error) {
           setStatus("Invalid source link · " + (error.message || error));
         }
@@ -1384,7 +1397,7 @@ function setStatus(msg) {
   if (el) el.textContent = msg;
 }
 
-function requestWispSource(url) {
+function requestWispSource(url, resolution = null) {
   return new Promise((resolve, reject) => {
     const controller = navigator.serviceWorker?.controller;
     if (!controller) return reject(new Error("The n3xn service worker is not controlling this page yet."));
@@ -1400,11 +1413,11 @@ function requestWispSource(url) {
       if (!result.ok) return reject(new Error(result.error || "Wisp source request failed."));
       resolve({ bytes: new Uint8Array(result.bytes), url: result.url || url, mime: result.contentType || "text/plain" });
     };
-    controller.postMessage({ type: "N3XN_PROXY_FETCH_SOURCE", url }, [channel.port2]);
+    controller.postMessage({ type: "N3XN_PROXY_FETCH_SOURCE", url, ...(resolution || {}) }, [channel.port2]);
   });
 }
 
-async function openExternalSource(url) {
+async function openExternalSource(url, resolution = null) {
   const target = new URL(url);
   if (!["http:","https:"].includes(target.protocol)) throw new Error("Only HTTP(S) source links can be opened.");
   if (target.origin === location.origin && !/^\/(?:dexx|scramjet)\//i.test(target.pathname)) {
@@ -1415,7 +1428,7 @@ async function openExternalSource(url) {
   const proxy = window.n3xnOfflineProxy || window.n3xn?.proxy;
   if (!proxy?.initialize) throw new Error("Dexx/Wisp source transport is unavailable.");
   await proxy.initialize();
-  const result = await requestWispSource(target.href);
+  const result = await requestWispSource(target.href, resolution);
   const finalUrl = result.url || target.href;
   await openMemoryFile(finalUrl, result.bytes, result.mime);
   setStatus("Opened external source via Wisp · " + finalUrl);

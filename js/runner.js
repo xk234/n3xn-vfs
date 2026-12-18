@@ -734,14 +734,52 @@ export async function runText(path) {
 
 
 export async function runLangFile(path, lang) {
+  const type = String(lang || detectRunner(path)).toLowerCase();
+  termPrint("Language runtime: " + path + " (" + type + ")", "out");
+  if (["lua","sql","scheme","bf"].includes(type)) {
+    const code = await readText(path);
+    const safeCode = code.replace(/<\/script/gi, "<\\/script");
+    const page = \`<!doctype html><html><head><meta charset="utf-8"><title>n3xn \${type} · \${escapeHtml(path)}</title></head><body><script type="n3xn/\${type}">
+\${safeCode}
+</script></body></html>\`;
+    return createRuntimePreview(path, page, type.toUpperCase() + " · " + path);
+  }
+  if (["c","cpp","rust","go"].includes(type)) {
+    const normalized = String(path).replace(/\\\\/g, "/");
+    const slash = normalized.lastIndexOf("/");
+    const rootLevel = slash <= 0;
+    const wasmPath = normalized.replace(/\\.[^/.]+$/, ".wasm");
+    const wasmName = wasmPath.slice(wasmPath.lastIndexOf("/") + 1);
+    const wasmFile = rootLevel ? null : await fs.readFile(wasmPath).catch(() => null);
+    let body;
+    if (wasmFile) {
+      body = \`<script type="module">
+(async()=>{try{
+ const response=await fetch(\${JSON.stringify("./" + wasmName)});
+ if(!response.ok)throw new Error("WASM request failed: "+response.status);
+ const bytes=await response.arrayBuffer();
+ const wasi=new Proxy({}, {get:()=>()=>0});
+ const result=await WebAssembly.instantiate(bytes,{env:{},wasi_snapshot_preview1:wasi});
+ const exports=result.instance.exports;
+ if(typeof exports.main==="function")console.log("main() →",exports.main());
+ else if(typeof exports._start==="function")exports._start();
+ else console.log("WASM exports:",Object.keys(exports));
+}catch(error){console.error(error?.stack||error);}})();
+</script>\`;
+    } else {
+      body = \`<h2>\${type.toUpperCase()} project</h2><p>This static browser workspace does not include a native \${type} compiler.</p><p>Import a prebuilt <code>\${escapeHtml(wasmPath.split("/").pop())}</code> beside this file to run its WASM build. Root-level files intentionally cannot read sibling files.</p>\`;
+    }
+    const page = \`<!doctype html><html><head><meta charset="utf-8"><title>n3xn \${type} · \${escapeHtml(path)}</title><style>body{background:#080b10;color:#dbeafe;font:14px ui-monospace,monospace;padding:20px}code{color:#8cf}</style></head><body>\${body}</body></html>\`;
+    return createRuntimePreview(path, page, type.toUpperCase() + " · " + path);
+  }
   const lr = await import("./lang-runner.js");
-  termPrint("Lang project: " + path + (lang ? " (" + lang + ")" : ""), "out");
   const result = await lr.runLanguageFile(path, {
-    log: (m, c) => termPrint(m, c || "out"),
-    lang,
+    log: (message, cls) => termPrint(message, cls || "out"),
+    lang: type,
+    open: false,
   });
-  if (result?.url) termPrint(result.url, "ok");
-  return result;
+  const page = \`<!doctype html><html><head><meta charset="utf-8"><title>n3xn \${type} · \${escapeHtml(path)}</title></head><body><pre>\${escapeHtml(JSON.stringify(result?.report || {message:"No browser runtime for this language."}, null, 2))}</pre></body></html>\`;
+  return createRuntimePreview(path, page, type.toUpperCase() + " · " + path);
 }
 
 /* ========== React / JSX (browser Babel) ========== */
@@ -907,48 +945,13 @@ ${safeCode}
 </script></body></html>`;
     return createRuntimePreview(null, page, "Inline Python");
   }
-  if (t === "lua") {
-    const lr = await import("./lang-runner.js");
-    // write ephemeral only in memory via wasmoon
-    const LuaFactory = await lr.ensureLua();
-    const factory = new LuaFactory();
-    const lua = await factory.createEngine();
-    await lua.doString(code);
-    return true;
-  }
-  if (t === "sql") {
-    const lr = await import("./lang-runner.js");
-    // fake path-less: exec directly
-    const SQL = await lr.ensureSqlJs();
-    const db = new SQL.Database();
-    try {
-      const result = db.exec(code);
-      for (const row of result) {
-        log((row.columns || []).join("\t"), "ok");
-        for (const v of row.values || []) log(v.join("\t"), "out");
-      }
-    } finally {
-      db.close();
-    }
-    return true;
-  }
-  if (t === "bf" || t === "brainfuck") {
-    const lr = await import("./lang-runner.js");
-    return lr.runBrainfuck(code, { log });
-  }
-  if (t === "scheme") {
-    const lr = await import("./lang-runner.js");
-    // scheme needs path - use inline evaluate
-    const Biwa = await lr.ensureBiwa();
-    const interpreter = new Biwa.Interpreter((ar) => log(String(ar), "out"));
-    await new Promise((resolve, reject) => {
-      try {
-        interpreter.evaluate(code, resolve);
-      } catch (e) {
-        reject(e);
-      }
-    });
-    return true;
+  if (["lua","sql","scheme","bf","brainfuck"].includes(t)) {
+    const type = t === "brainfuck" ? "bf" : t;
+    const safeCode = String(code).replace(/<\/script/gi, "<\\/script");
+    const page = \`<!doctype html><html><head><meta charset="utf-8"></head><body><script type="n3xn/\${type}">
+\${safeCode}
+</script></body></html>\`;
+    return createRuntimePreview(null, page, "Inline " + type.toUpperCase());
   }
   // default: treat as nmath if looks English math else js
   if (/\b(plus|minus|times|divided|square root|sum)\b/i.test(code)) {

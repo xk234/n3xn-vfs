@@ -51,6 +51,20 @@ export async function loadMonacoPlugins(monaco, editor, options = {}) {
     registerTheme(id, definition) {
       monaco.editor.defineTheme(safeId(id), definition);
     },
+    registerLanguage(definition) {
+      const id = safeId(definition?.id);
+      if (!monaco.languages.getLanguages().some(item => item.id === id)) {
+        monaco.languages.register({
+          id,
+          extensions: (definition.extensions || []).map(value => String(value).startsWith(".") ? String(value) : "." + String(value)),
+          aliases: definition.aliases || undefined
+        });
+      }
+      const tokens = definition.monarch || definition.tokens;
+      if (tokens) monaco.languages.setMonarchTokensProvider(id, tokens);
+      if (definition.configuration) monaco.languages.setLanguageConfiguration(id, definition.configuration);
+      return id;
+    },
     registerLanguageProvider(kind, language, provider) {
       const method = {
         completion: "registerCompletionItemProvider",

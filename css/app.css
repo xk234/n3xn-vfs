@@ -1312,6 +1312,7 @@
 #monaco-container { z-index: 0; }
 #empty-editor {
   z-index: 20;
+  inset: 69px 0 0;
   pointer-events: auto;
   background: #1e1e1e;
   cursor: default;

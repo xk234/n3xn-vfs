@@ -325,8 +325,8 @@ async function createRuntimePreview(path, source, title, runSettings = {}) {
   // at its same-origin run URL. This makes the runtime page service-worker
   // controlled, so relative JS/CSS/images are served from the encrypted VFS
   // instead of relying on fetches initiated by a blob: document.
-  const mappedBaseTag = html.match(/<base\\b[^>]*data-n3xn-vfs-base=["']1["'][^>]*>/i)?.[0] || "";
-  const mappedBaseHref = mappedBaseTag.match(/\\bhref=["']([^"']+)["']/i)?.[1] || "";
+  const mappedBaseTag = html.match(/<base\b[^>]*data-n3xn-vfs-base=["']1["'][^>]*>/i)?.[0] || "";
+  const mappedBaseHref = mappedBaseTag.match(/\bhref=["']([^"']+)["']/i)?.[1] || "";
   let url = "";
   let targetUrl = "";
   if (mappedBaseHref) {
@@ -363,7 +363,7 @@ async function createRuntimePreview(path, source, title, runSettings = {}) {
   activeRuntimeBridgeCleanup = () => window.removeEventListener("message", listener);
   window.__n3xnRuntimeMonitor?.registerStandaloneTarget(title || "n3xn-runtime", target);
   termPrint("Opened in the n3xn runtime popout: " + (path || title), "ok");
-  return url;
+  return targetUrl;
 }
 
 export function hidePreview() {

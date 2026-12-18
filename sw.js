@@ -937,10 +937,16 @@ async function warmMonacoPlugins() {
         try {
           const url = new URL(String(asset), manifestUrl);
           if (url.origin !== self.location.origin || !url.pathname.startsWith("/plugins/")) continue;
-          const response = await fetch(url.href, { cache: "no-store", credentials: "same-origin" });
-          const type = (response.headers.get("content-type") || "").toLowerCase();
-          if (!response.ok || (url.pathname.endsWith(".js") || url.pathname.endsWith(".mjs")) && type.includes("text/html")) {
-            console.warn("[n3xn Monaco] Plugin asset skipped:", url.pathname, response.status, type);
+          let response = null;
+          try { response = await fetch(url.href, { cache: "no-store", credentials: "same-origin" }); } catch (_) {}
+          let type = (response?.headers.get("content-type") || "").toLowerCase();
+          const executableHtml = (url.pathname.endsWith(".js") || url.pathname.endsWith(".mjs")) && type.includes("text/html");
+          if (!response?.ok || executableHtml) {
+            response = await caches.match(url.href).catch(() => null);
+            type = (response?.headers.get("content-type") || "").toLowerCase();
+          }
+          if (!response?.ok || (url.pathname.endsWith(".js") || url.pathname.endsWith(".mjs")) && type.includes("text/html")) {
+            console.warn("[n3xn Monaco] Plugin asset skipped:", url.pathname, response?.status || "missing", type);
             continue;
           }
           await cache.put(url.href, response.clone());

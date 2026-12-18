@@ -147,7 +147,7 @@ ${bodyScript || ""}
  * - .html: rewrite CDNs + inject missing pack scripts into head
  * - .js: wrap as body script after pack UMD globals
  */
-export async function runGamePack(path, packId) {
+export async function runGamePack(path, packId, opts = {}) {
   const pack = PACKS[packId];
   if (!pack) throw new Error("Unknown pack: " + packId + " (try kaboom|phaser|pixi|three|matter|p5)");
 
@@ -178,7 +178,7 @@ export async function runGamePack(path, packId) {
   }
 
   const { url } = createBlobFromText(html, "text/html", `${packId}:${path}`);
-  openN3xnRuntimeWindow(url, `${packId}:${path}`);
+  if (opts.open !== false) openN3xnRuntimeWindow(url, `${packId}:${path}`);
   return { url, pack: packId };
 }
 
@@ -195,8 +195,8 @@ export function detectGamePack(path, source) {
   return null;
 }
 
-export async function runGameAuto(path) {
+export async function runGameAuto(path, opts = {}) {
   const src = await readEntry(path);
   const pack = detectGamePack(path, src) || "kaboom";
-  return runGamePack(path, pack);
+  return runGamePack(path, pack, opts);
 }

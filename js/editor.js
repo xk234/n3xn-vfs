@@ -145,16 +145,25 @@ function scheduleBiomeAnalysis(model, delay = 420) {
   const record = getModelRecord(model);
   const path = record?.path || model.uri?.path || "";
   if (!BIOME_EXTENSIONS.test(path)) return;
-  const previous = biomeTimers.get(model);
-  if (previous) clearTimeout(previous);
+  const previousTimer = biomeTimers.get(model);
+  if (previousTimer) clearTimeout(previousTimer);
   const timer = setTimeout(async () => {
     if (model.isDisposed?.()) return;
+    let state = biomeEditState.get(model);
+    if (!state) {
+      state = { syncedVersion: 0, batches: [], inFlight: false, rerun: false, retryCount: 0 };
+      biomeEditState.set(model, state);
+    }
+    if (state.inFlight) {
+      state.rerun = true;
+      return;
+    }
+    state.inFlight = true;
     try {
       if (biomeInstalledCheckPromise) await biomeInstalledCheckPromise;
       if (!biomeInstalled || model.isDisposed?.()) return;
       const version = model.getVersionId?.() || 0;
       const contentLength = model.getValueLength?.() || 0;
-      const state = biomeEditState.get(model) || { syncedVersion: 0, batches: [] };
       const capturedBatches = state.batches.slice();
       const canSendDeltas = state.syncedVersion > 0 && capturedBatches.length > 0 &&
         capturedBatches.length === version - state.syncedVersion &&
@@ -166,34 +175,48 @@ function scheduleBiomeAnalysis(model, delay = 420) {
       setEditorProgress("loading", "Biome · " + (canSendDeltas ? "applying " + capturedBatches.length + " edit batches" : "syncing") + " " + path + " (" + Math.round(contentLength / 1024) + " KB)", null);
       setIntelligenceStatus("Biome · checking " + path);
       const result = await requestBiome("analyze", payload);
-      if (model.isDisposed?.() || (model.getVersionId?.() || 0) !== version) {
-        setEditorProgress("idle");
-        return;
+      // The worker has consumed this version even if the user typed again while
+      // it was parsing. Advance the baseline, retain newer batches, and analyze
+      // the newest model version instead of leaving the checker out of sync.
+      state.syncedVersion = version;
+      if (capturedBatches.length) state.batches.splice(0, capturedBatches.length);
+      state.retryCount = 0;
+      const current = !model.isDisposed?.() && (model.getVersionId?.() || 0) === version;
+      if (current) {
+        const diagnostics = publishDiagnostics(model, "biome", result.diagnostics || []);
+        const severity = window.monaco?.MarkerSeverity || {};
+        const markers = diagnostics.map(item => ({
+          ...item.range,
+          message: item.message,
+          source: "Biome",
+          code: item.code,
+          severity: item.severity === "error" ? severity.Error || 8 : item.severity === "info" ? severity.Info || 2 : severity.Warning || 4
+        }));
+        window.monaco?.editor?.setModelMarkers(model, "n3xn-intelligence-biome", markers);
+        setIntelligenceStatus("Biome " + BIOME_VERSION + " · " + markers.length + " diagnostics");
+        setEditorProgress("complete", "Biome · analysis complete", 100);
+      } else if (!model.isDisposed?.()) {
+        state.rerun = true;
       }
-      const synced = biomeEditState.get(model) || { syncedVersion: 0, batches: [] };
-      synced.syncedVersion = version;
-      if (capturedBatches.length) synced.batches.splice(0, capturedBatches.length);
-      biomeEditState.set(model, synced);
-      const diagnostics = publishDiagnostics(model, "biome", result.diagnostics || []);
-      const severity = window.monaco?.MarkerSeverity || {};
-      const markers = diagnostics.map(item => ({
-        ...item.range,
-        message: item.message,
-        source: "Biome",
-        code: item.code,
-        severity: item.severity === "error" ? severity.Error || 8 : item.severity === "info" ? severity.Info || 2 : severity.Warning || 4
-      }));
-      window.monaco?.editor?.setModelMarkers(model, "n3xn-intelligence-biome", markers);
-      setIntelligenceStatus("Biome " + BIOME_VERSION + " · " + markers.length + " diagnostics");
-      setEditorProgress("complete", "Biome · analysis complete", 100);
     } catch (error) {
+      // A failed delta may have left the worker on either side of the update.
+      // Discard the local delta baseline so the next pass always sends a full,
+      // authoritative snapshot and recovers the checker automatically.
+      state.syncedVersion = 0;
+      state.batches.length = 0;
+      state.retryCount = (state.retryCount || 0) + 1;
       setEditorProgress("error", "Biome · " + (error.message || error), 100);
-      setIntelligenceStatus("Biome unavailable · " + (error.message || error));
+      setIntelligenceStatus("Biome resync needed · " + (error.message || error));
+      if (state.retryCount <= 2 && !model.isDisposed?.()) state.rerun = true;
+    } finally {
+      state.inFlight = false;
+      if (state.rerun && !model.isDisposed?.()) {
+        state.rerun = false;
+        scheduleBiomeAnalysis(model, state.retryCount ? 1400 : 520);
+      }
     }
   }, (() => {
     const length = Number(model.getValueLength?.() || 0);
-    // Larger documents get a longer quiet window so rapid edits collapse into
-    // one worker update instead of repeatedly parsing the entire file.
     const adaptiveDelay = length >= 2_000_000 ? 1800 : length >= 750_000 ? 1200 : length >= 250_000 ? 800 : delay;
     return Math.max(delay, adaptiveDelay);
   })());
@@ -751,6 +774,13 @@ export function initEditor() {
           if (selected) break;
         }
         if (!selected || /^(?:javascript:|data:|mailto:|tel:|#)/i.test(selected)) return;
+        // Resource hints are connection optimizations, not source navigation.
+        // Only a stylesheet link is a useful <link href> target for Monaco.
+        if (/<link\\b/i.test(line)) {
+          const rel = (line.match(/\\brel\\s*=\\s*["']([^"']+)["']/i)?.[1] || "").toLowerCase().split(/\\s+/);
+          if (rel.some(value => ["preconnect", "dns-prefetch", "prefetch", "modulepreload", "preload"].includes(value))) return;
+          if (!rel.includes("stylesheet")) return;
+        }
         try {
           const modelUri = model.uri?.toString?.() || model.uri?.path || "/";
           const current = /^https?:\/\//i.test(modelUri) ? modelUri : new URL(model.uri?.path || "/", location.origin).href;
@@ -809,17 +839,40 @@ export function initEditor() {
       console.warn("[n3xn Intelligence] Offline manifest unavailable:", error);
     }
     bindIntelligenceControls();
-    biomeInstalledCheckPromise = isBiomeInstalled().then(installed => {
-      biomeInstalled = installed;
-      updateIntelligenceTool("biome", { status: installed ? "ready" : "installable" });
-      setIntelligenceStatus(installed ? "Biome " + BIOME_VERSION + " cached · loads on first supported file" : "Biome not installed · offline-first installer ready");
-      if (installed) for (const tab of openTabs) if (tab.model) scheduleBiomeAnalysis(tab.model, 0);
-      return installed;
-    }).catch(error => {
-      biomeInstalled = false;
-      setIntelligenceStatus("tool storage unavailable · " + (error.message || error));
-      return false;
-    });
+    biomeInstalledCheckPromise = (async () => {
+      try {
+        setIntelligenceStatus("Biome · verifying the pinned local package");
+        let installed = await isBiomeInstalled();
+        if (!installed) {
+          setIntelligenceStatus("Biome · installing verified WASM package for offline startup");
+          await installBiomeWasm({
+            onProgress: progress => {
+              const message = progress.message || progress.phase || "preparing Biome";
+              setIntelligenceStatus(message);
+              const percent = progress.phase === "complete" || progress.phase === "already-installed" || progress.phase === "cache-recovered" ? 100 : null;
+              setEditorProgress("loading", message, percent);
+            }
+          });
+          installed = await isBiomeInstalled();
+        }
+        if (!installed) throw new Error("Biome package installation did not pass local integrity verification");
+        biomeInstalled = true;
+        updateIntelligenceTool("biome", { status: "ready" });
+        setIntelligenceStatus("Biome " + BIOME_VERSION + " · initializing local WASM worker");
+        await ensureBiomeWorker();
+        setEditorProgress("complete", "Biome " + BIOME_VERSION + " · installed, verified and ready offline", 100);
+        setIntelligenceStatus("Biome " + BIOME_VERSION + " · fully installed and ready offline");
+        for (const tab of openTabs) if (tab.model) scheduleBiomeAnalysis(tab.model, 0);
+        return true;
+      } catch (error) {
+        biomeInstalled = false;
+        updateIntelligenceTool("biome", { status: "installable" });
+        setEditorProgress("error", "Biome startup · " + (error.message || error), 100);
+        setIntelligenceStatus("Biome startup failed · " + (error.message || error) + " · use Install tools to retry");
+        console.warn("[n3xn Intelligence] Biome startup install/initialization failed:", error);
+        return false;
+      }
+    })();
     try {
       const cl = await import("./custom-languages.js");
       const log = (msg, cls) => {

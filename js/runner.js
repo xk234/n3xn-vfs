@@ -279,31 +279,27 @@ async function createVfsRunBaseHref(path, runSettings = {}) {
   if (runSettings.vfsMapping === false || !navigator.serviceWorker?.controller || !globalThis.caches) return null;
   const normalized = "/" + String(path || "").replace(/\\/g, "/").replace(/^\/+/, "");
   const segments = normalized.split("/").filter(Boolean);
-  if (segments.length) segments.pop(); // The HTML file itself is not part of the base directory.
-  const configuredRootRaw = typeof runSettings.vfsRoot === "string" ? runSettings.vfsRoot.replace(/\\/g, "/") : "";
-  const configuredRoot = configuredRootRaw === "/" ? "/" : configuredRootRaw.replace(/\/+$/, "");
-  let rootPath = "/";
-  let relativeSegments = segments;
-  if (configuredRoot.startsWith("/") && (configuredRoot === "/" || normalized === configuredRoot || normalized.startsWith(configuredRoot + "/"))) {
-    rootPath = configuredRoot || "/";
-    relativeSegments = normalized.slice(rootPath === "/" ? 1 : rootPath.length + 1).split("/").filter(Boolean);
-    relativeSegments.pop();
-  } else if (segments.length) {
-    rootPath = "/" + segments[0];
-    relativeSegments = segments.slice(1);
+  if (!segments.length || segments.some(part => part === "." || part === ".." || part.includes("\\") || /[\u0000-\u001f\u007f]/.test(part))) {
+    throw new Error("Invalid VFS run file path");
   }
+  const entryPath = "/" + segments.join("/");
+  const directory = segments.length > 1 ? "/" + segments.slice(0, -1).join("/") : "/";
+  // A root-level file is self-only. Subfolder files receive exactly their
+  // containing directory and descendants; parent directories are never mapped.
+  const selfOnly = directory === "/";
   const random = new Uint8Array(16);
   try { crypto.getRandomValues(random); } catch (_) { return null; }
   const token = Array.from(random, value => value.toString(16).padStart(2, "0")).join("");
-  const cache = await caches.open("n3xn-vfs-run-map-v1");
+  const cache = await caches.open("n3xn-vfs-run-map-v2");
   const key = new URL("/__n3xn__/run-map/" + token, location.origin);
   await cache.put(key.href, new Response(JSON.stringify({
-    rootPath,
+    rootPath: directory,
+    entryPath,
+    selfOnly,
     createdAt: Date.now(),
-    expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000
+    expiresAt: Date.now() + 12 * 60 * 60 * 1000
   }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }));
-  const basePath = relativeSegments.map(part => encodeURIComponent(part)).join("/");
-  return new URL("/__n3xn__/run/" + token + "/" + (basePath ? basePath + "/" : ""), location.origin).href;
+  return new URL("/__n3xn__/run/" + token + "/", location.origin).href;
 }
 function injectVfsBaseHref(source, href) {
   if (!href) return source;

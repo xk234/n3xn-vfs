@@ -181,7 +181,10 @@ export async function expandN3Site(source, baseDir = "/") {
     const path = m[3].trim();
     const method = (m[4] || "blob").toLowerCase();
     try {
-      const link = await makeLink(path, { mime: ctype || undefined, method, baseDir: siteBase });
+      const resolved = resolveSitePath(path, siteBase);
+      const inScope = siteBase !== "/" && resolved.startsWith(siteBase.replace(/\/$/, "") + "/");
+      if (!inScope) throw new Error("asset path is outside the permitted same-folder run scope");
+      const link = await makeLink(resolved, { mime: ctype || undefined, method, baseDir: siteBase });
       assets.push(link);
       const inject = tagFor(kind, link.url, link.mime);
       html = html.slice(0, m.index) + inject + html.slice(m.index + full.length);

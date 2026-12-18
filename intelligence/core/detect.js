@@ -18,13 +18,13 @@ const EXTENSIONS = new Map([
   [".clj", "clojure"], [".cljs", "clojure"], [".cljc", "clojure"], [".edn", "clojure"],
   [".scm", "scheme"], [".ss", "scheme"], [".rkt", "scheme"],
   [".tf", "hcl"], [".tfvars", "hcl"], [".hcl", "hcl"], [".proto", "proto"], [".sol", "sol"], [".wgsl", "wgsl"],
-  [".diff", "diff"], [".patch", "diff"], [".log", "log"], [".dockerfile", "dockerfile"]
+  [".diff", "plaintext"], [".patch", "plaintext"], [".log", "plaintext"], [".dockerfile", "dockerfile"], [".m", "objective-c"], [".s", "mips"], [".asm", "mips"]
 ]);
 const FILENAMES = new Map([
-  ["dockerfile", "dockerfile"], ["containerfile", "dockerfile"], ["makefile", "makefile"],
-  ["cmakelists.txt", "cmake"], ["justfile", "yaml"],
+  ["dockerfile", "dockerfile"], ["containerfile", "dockerfile"], ["makefile", "shell"],
+  ["cmakelists.txt", "plaintext"], ["justfile", "shell"],
   [".env", "ini"], [".env.local", "ini"], [".env.development", "ini"], [".env.production", "ini"],
-  [".gitignore", "ignore"], [".dockerignore", "ignore"], [".gitattributes", "ignore"],
+  [".gitignore", "plaintext"], [".dockerignore", "plaintext"], [".gitattributes", "plaintext"],
   [".prettierrc", "json"], [".eslintrc", "json"], [".babelrc", "json"],
   [".editorconfig", "ini"], ["tsconfig.json", "json"], ["jsconfig.json", "json"],
   ["package.json", "json"], ["biome.json", "json"], ["biome.jsonc", "jsonc"],

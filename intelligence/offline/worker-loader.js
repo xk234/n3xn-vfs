@@ -1,7 +1,7 @@
 const WORKER_ROOT = new URL("../workers/", import.meta.url);
 export function resolveWorkerUrl(relativePath) {
   const url = new URL(relativePath, WORKER_ROOT);
-  if (url.origin !== location.origin || !url.pathname.startsWith(WORKER_ROOT.pathname) || !/\\.m?js$/i.test(url.pathname)) {
+  if (url.origin !== location.origin || !url.pathname.startsWith(WORKER_ROOT.pathname) || !(url.pathname.endsWith(".js") || url.pathname.endsWith(".mjs"))) {
     throw new Error("Intelligence workers must be JavaScript assets inside the same-origin local worker directory");
   }
   return url;

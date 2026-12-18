@@ -14,10 +14,14 @@ function normalizePath(path) {
   if (value.split("/").some(part => part === "..")) throw new Error("Analysis path cannot traverse outside the project root");
   return value;
 }
-async function ensureBiome() {
+async function ensureBiome(requestId = null) {
   if (biomeWorkspace) return { workspace: biomeWorkspace, projectKey: biomeProjectKey };
   if (biomePromise) return biomePromise;
   biomePromise = (async () => {
+    const progress = (percent, stage, message) => {
+      if (requestId) reply("tool-progress", requestId, { tool:"biome", version:BIOME_VERSION, percent, stage, message });
+    };
+    progress(14,"cache-check","Biome · verifying cached WASM assets");
     const jsUrl = new URL(BIOME_ROOT + "biome_wasm.js", self.location.origin).href;
     const wasmUrl = new URL(BIOME_ROOT + "biome_wasm_bg.wasm", self.location.origin).href;
     for (const url of [jsUrl, wasmUrl]) {
@@ -32,13 +36,17 @@ async function ensureBiome() {
         throw new Error("Biome WASM asset has an invalid MIME type");
       }
     }
+    progress(42,"wasm-load","Biome · loading local WebAssembly runtime");
     const module = await import(jsUrl);
+    progress(68,"wasm-init","Biome · initializing WebAssembly");
     if (typeof module.default === "function") await module.default({ module_or_path: wasmUrl });
     if (typeof module.main === "function") module.main();
     if (typeof module.Workspace !== "function") throw new Error("Biome WASM package does not export Workspace");
+    progress(84,"workspace","Biome · preparing analysis workspace");
     biomeWorkspace = new module.Workspace();
     const project = biomeWorkspace.openProject({ path: "/", openUninitialized: true });
     biomeProjectKey = project.projectKey;
+    progress(96,"ready","Biome · local engine ready");
     return { workspace: biomeWorkspace, projectKey: biomeProjectKey };
   })().catch(error => { biomePromise = null; throw error; });
   return biomePromise;
@@ -99,7 +107,7 @@ function openSourceFile(workspace, projectKey, path, content, version) {
   });
 }
 async function analyze(message) {
-  const { workspace, projectKey } = await ensureBiome();
+  const { workspace, projectKey } = await ensureBiome(message.requestId);
   const path = normalizePath(message.path);
   const content = String(message.content ?? "");
   openSourceFile(workspace, projectKey, path, content, message.version);
@@ -112,7 +120,7 @@ async function analyze(message) {
   return { diagnostics: mapDiagnostics(result.diagnostics, content), errorCount: Number(result.errors) || 0 };
 }
 async function format(message, safeFixes = false) {
-  const { workspace, projectKey } = await ensureBiome();
+  const { workspace, projectKey } = await ensureBiome(message.requestId);
   const path = normalizePath(message.path);
   const content = String(message.content ?? "");
   openSourceFile(workspace, projectKey, path, content, message.version);
@@ -141,7 +149,7 @@ self.addEventListener("message", async event => {
   }
   if (message.type === "initialize") {
     try {
-      await ensureBiome();
+      await ensureBiome(message.requestId);
       reply("ready", message.requestId, { tool: "biome", version: BIOME_VERSION });
     } catch (error) {
       reply("tool-missing", message.requestId, { tool: "biome", version: BIOME_VERSION, error: error.message || String(error) });

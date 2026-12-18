@@ -20,6 +20,7 @@ const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_co
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
 const INTELLIGENCE_TOOL_CACHE = "n3xn-intelligence-tools-v1";
+const VFS_RUN_MAP_CACHE = "n3xn-vfs-run-map-v1";
 const DEXX_CACHE = "n3xn-dexx-proxy-offline-v56";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
@@ -944,7 +945,7 @@ self.addEventListener("install",(event)=>{event.waitUntil((async()=>{
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, ERUDA_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, INTELLIGENCE_TOOL_CACHE, DEXX_CACHE, JSPAINT_CACHE]);
+      const keep = new Set([SHELL, LOCAL_VENDOR_CACHE, ERUDA_CACHE, MONACO_CDN_CACHE, PYODIDE_CACHE, CDN_CACHE, OFFLINE_ASSET_CACHE, INTELLIGENCE_TOOL_CACHE, VFS_RUN_MAP_CACHE, DEXX_CACHE, JSPAINT_CACHE]);
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)));
       await loadFlags();
@@ -2131,6 +2132,66 @@ async function vfsBridgeResponse(event, url) {
     return new Response("VFS bridge failed: " + (error && error.message || error), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-VFS-Error": "bridge-failed" } });
   }
 }
+async function vfsRunResponse(event, url) {
+  const method = event.request.method;
+  if (method !== "GET" && method !== "HEAD") return new Response("VFS run mappings are read-only", { status: 405, headers: { "Allow": "GET, HEAD", "Cache-Control": "no-store" } });
+  const parts = url.pathname.split("/");
+  const token = parts[3] || "";
+  if (!/^[a-f0-9]{32}$/i.test(token)) return new Response("Invalid VFS run reference", { status: 404 });
+  let mapping;
+  try {
+    const cache = await caches.open(VFS_RUN_MAP_CACHE);
+    const record = await cache.match(new URL("/__n3xn__/run-map/" + token, self.location.origin).href);
+    if (!record) return new Response("VFS run reference expired or unavailable", { status: 404, headers: { "Cache-Control": "no-store" } });
+    mapping = await record.json();
+  } catch (_) { return new Response("VFS run mapping is unavailable", { status: 503 }); }
+  if (!mapping || typeof mapping.rootPath !== "string" || !mapping.rootPath.startsWith("/") ||
+      mapping.rootPath.split("/").some(part => part === "." || part === "..") ||
+      !Number.isFinite(mapping.expiresAt) || mapping.expiresAt < Date.now()) {
+    return new Response("VFS run reference is invalid or expired", { status: 410, headers: { "Cache-Control": "no-store" } });
+  }
+  let relative;
+  try {
+    const segments = parts.slice(4).filter(Boolean).map(decodeURIComponent);
+    if (segments.some(part => part === "." || part === ".." || /[\\/\\\\\\u0000-\\u001f]/.test(part))) throw new Error("unsafe path");
+    relative = segments.join("/");
+  } catch (_) { return new Response("Invalid VFS run path", { status: 400 }); }
+  const root = mapping.rootPath.replace(/\\/+$/, "") || "/";
+  let path = (root === "/" ? "" : root) + (relative ? "/" + relative : "");
+  if (!path) path = "/";
+  // Directory URLs resolve to index.html without escaping the run's root.
+  if (url.pathname.endsWith("/") || !relative) path = (path === "/" ? "" : path.replace(/\\/+$/, "")) + "/index.html";
+  if (!path.startsWith("/") || path.split("/").some(part => part === "." || part === "..")) return new Response("Invalid VFS run path", { status: 400 });
+  const hosts = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const host = hosts.find(client => {
+    try { const u = new URL(client.url); return u.origin === self.location.origin && (u.pathname === "/" || u.pathname === "/index.html"); }
+    catch (_) { return false; }
+  });
+  if (!host) return new Response("Open and sign in to n3xn VFS before loading mapped files", { status: 503, headers: { "X-N3XN-VFS-Error": "host-unavailable" } });
+  const channel = new MessageChannel();
+  const answer = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { channel.port1.close(); reject(new Error("VFS host timed out")); }, 10000);
+    channel.port1.onmessage = message => { clearTimeout(timer); channel.port1.close(); resolve(message.data || {}); };
+  });
+  try {
+    host.postMessage({ type: "N3XN_VFS_BRIDGE", path, method, trailingSlash: false, contentType: "" }, [channel.port2]);
+    const result = await answer;
+    if (!result.ok) return new Response(result.error || "VFS file not found: " + path, {
+      status: result.status || 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-VFS-Error": result.code || "not-found", "Cache-Control": "no-store" }
+    });
+    const headers = new Headers(result.headers || {});
+    headers.set("Content-Type", result.mime || "application/octet-stream");
+    headers.set("Cache-Control", "no-store");
+    headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("X-N3XN-VFS-Run", "1");
+    headers.set("X-N3XN-VFS-Path", path);
+    return new Response(method === "HEAD" ? null : (result.body || null), { status: result.status || 200, headers });
+  } catch (error) {
+    return new Response("VFS run bridge failed: " + (error?.message || error), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-VFS-Error": "bridge-failed", "Cache-Control": "no-store" } });
+  }
+}
+
 async function workspaceVfsResponse(event, url) {
   const routeParts = url.pathname.split("/");
   if (routeParts[1] !== "__n3xn__" || routeParts[2] !== "workspace" || !routeParts[3]) return new Response("Bad workspace URL", { status: 400 });
@@ -2287,6 +2348,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+
+  // Ordinary HTML Blob documents can resolve relative assets through a
+  // short-lived, read-only per-run VFS capability. The document URL stays blob:;
+  // only its injected <base> points relative requests at this route.
+  if (url.origin === self.location.origin && url.pathname.startsWith("/__n3xn__/run/")) {
+    event.respondWith(vfsRunResponse(event, url));
+    return;
+  }
 
   // vfs:// browser URLs are backed by the logged-in n3xn filesystem host page.
   if (url.origin === self.location.origin && url.pathname.startsWith("/__n3xn__/vfs/")) {

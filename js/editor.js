@@ -733,10 +733,10 @@ export function initEditor() {
         const line = model.getLineContent(position.lineNumber);
         const column = position.column - 1;
         const patterns = [
-          /(?:href|src|action|poster|data|cite|manifest|formaction)\\s*=\\s*["']([^"']+)["']/gi,
-          /(?:import|export)\\s+(?:[^"'\\n]*?\\s+from\\s+)?["']([^"']+)["']/g,
-          /url\\(\\s*["']?([^"'\\)]+)["']?\\s*\\)/gi,
-          /https?:\\/\\/[^\\s"'<>]+/gi
+          /(?:href|src|action|poster|data|cite|manifest|formaction)\s*=\s*["']([^"']+)["']/gi,
+          /(?:import|export)\s+(?:[^"'\n]*?\s+from\s+)?["']([^"']+)["']/g,
+          /url\(\s*["']?([^"'\)]+)["']?\s*\)/gi,
+          /https?:\/\/[^\s"'<>]+/gi
         ];
         let selected = null;
         for (const pattern of patterns) {
@@ -750,11 +750,11 @@ export function initEditor() {
         }
         if (!selected || /^(?:javascript:|data:|mailto:|tel:|#)/i.test(selected)) return;
         try {
-          const current = /^https?:\\/\\//i.test(model.uri?.path || "") ? model.uri.path : new URL(model.uri?.path || "/", location.origin).href;
+          const current = /^https?:\/\//i.test(model.uri?.path || "") ? model.uri.path : new URL(model.uri?.path || "/", location.origin).href;
           let base = current;
           if (model.getLanguageId?.() === "html") {
             const head = model.getValue().slice(0, 65536);
-            const baseMatch = head.match(/<base\\b[^>]*?href\\s*=\\s*(["'])(.*?)\\1/i);
+            const baseMatch = head.match(/<base\b[^>]*?href\s*=\s*(["'])(.*?)\1/i);
             if (baseMatch) base = new URL(baseMatch[2], current).href;
           }
           const resolved = new URL(selected, base).href;

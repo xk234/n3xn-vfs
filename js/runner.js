@@ -322,28 +322,22 @@ async function createRuntimePreview(path, source, title, runSettings = {}) {
   if (/type\s*=\s*["']?n3xn\/pyodide["']?/i.test(html)) html = injectRuntimeScript(html, pythonRuntimeBootstrap(token), true);
   if (/type\s*=\s*["']?n3xn\/(?:lua|sql|scheme|bf)["']?/i.test(html)) html = injectRuntimeScript(html, languageRuntimeBootstrap(token), true);
   const { url } = createBlobFromText(html, "text/html", "runtime:" + (path || title));
-  // Apply the opaque-origin sandbox BEFORE assigning src so project code
-  // never gets an unsandboxed first navigation.
-  const frame = document.createElement("iframe");
-  frame.className = "preview-iframe";
-  frame.title = "n3xn runtime: " + title;
-  frame.referrerPolicy = "no-referrer";
-  frame.loading = "eager";
-  frame.allow = IFRAME_ALLOW;
-  frame.allowFullscreen = true;
-  frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation");
-  frame.src = url;
-  showPreviewFrame(frame, title, null);
+  const target = openRuntimeWindow(url, title || "n3xn Runtime");
+  if (!target) {
+    revokeBlob(url);
+    throw new Error("The n3xn runtime popout was blocked. Allow popups for this site and run again.");
+  }
   if (activeRuntimeBridgeCleanup) activeRuntimeBridgeCleanup();
   const listener = event => {
-    if (event.source !== frame.contentWindow || !event.data || event.data.__n3xnRuntime !== true || event.data.token !== token) return;
+    if (event.source !== target || !event.data || event.data.__n3xnRuntime !== true || event.data.token !== token) return;
     const kind = String(event.data.kind || "log");
     const cls = kind === "error" ? "err" : kind === "info" || kind === "result" ? "ok" : "out";
     termPrint("[" + kind + "] " + String(event.data.text || ""), cls);
   };
   window.addEventListener("message", listener);
   activeRuntimeBridgeCleanup = () => window.removeEventListener("message", listener);
-  window.__n3xnRuntimeMonitor?.registerStandaloneTarget(title || "n3xn-preview", frame.contentWindow);
+  window.__n3xnRuntimeMonitor?.registerStandaloneTarget(title || "n3xn-runtime", target);
+  termPrint("Opened in the n3xn runtime popout: " + (path || title), "ok");
   return url;
 }
 

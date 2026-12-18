@@ -248,81 +248,55 @@ function runtimeToken() {
 }
 
 function runtimeBridgeScript(token) {
-  return `
-(() => {
-  const token = ${JSON.stringify(token)};
-  const send = (kind, values) => {
-    try {
-      const text = (values || []).map(value => {
-        if (typeof value === "string") return value;
-        try { return JSON.stringify(value, (_key, item) => typeof item === "bigint" ? String(item) + "n" : item instanceof Error ? {name:item.name,message:item.message,stack:item.stack} : item, 2); }
-        catch (_) { return String(value); }
-      }).join(" ");
-      parent.postMessage({__n3xnRuntime:true, token, kind, text:String(text).slice(0,12000)}, "*");
-    } catch (_) {}
-  };
-  ["log","info","warn","error","debug","dir","table"].forEach(method => {
-    const original = console[method]?.bind(console);
-    console[method] = (...args) => { send(method, args); try { original?.(...args); } catch (_) {} };
-  });
-  addEventListener("error", event => send("error", [event.message || "Runtime error", event.filename, event.lineno ? event.lineno + ":" + event.colno : ""]));
-  addEventListener("unhandledrejection", event => send("error", ["Unhandled promise rejection", event.reason?.stack || event.reason]));
-  send("info", ["Runtime bridge connected"]);
-})();`;
+  return [
+    "(() => {",
+    "const token = " + JSON.stringify(token) + ";",
+    "const send = (kind, values) => { try { const text = (values || []).map(value => { if (typeof value === 'string') return value; try { return JSON.stringify(value, (_key, item) => typeof item === 'bigint' ? String(item) + 'n' : item instanceof Error ? {name:item.name,message:item.message,stack:item.stack} : item, 2); } catch (_) { return String(value); } }).join(' '); parent.postMessage({__n3xnRuntime:true, token, kind, text:String(text).slice(0,12000)}, '*'); } catch (_) {} };",
+    "['log','info','warn','error','debug','dir','table'].forEach(method => { const original = console[method]?.bind(console); console[method] = (...args) => { send(method, args); try { original?.(...args); } catch (_) {} }; });",
+    "addEventListener('error', event => send('error', [event.message || 'Runtime error', event.filename, event.lineno ? event.lineno + ':' + event.colno : '']));",
+    "addEventListener('unhandledrejection', event => send('error', ['Unhandled promise rejection', event.reason?.stack || event.reason]));",
+    "send('info', ['Runtime bridge connected']);",
+    "})();"
+  ].join("\n");
 }
 
 function pythonRuntimeBootstrap(token) {
-  return `
-(async () => {
-  const scripts = Array.from(document.querySelectorAll('script[type="n3xn/pyodide"]'));
-  if (!scripts.length) return;
-  const send = (kind, text) => { try { parent.postMessage({__n3xnRuntime:true, token:${JSON.stringify(token)}, kind, text:String(text).slice(0,12000)}, "*"); } catch (_) {} };
-  try {
-    const mapped = !!document.querySelector('base[data-n3xn-vfs-base]');
-    const base = mapped ? new URL("/__pyodide__/v0.26.2/full/", document.baseURI).href : "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/";
-    send("info", "Loading isolated Pyodide runtime…");
-    await new Promise((resolve, reject) => {
-      if (window.loadPyodide) return resolve();
-      const script = document.createElement("script");
-      script.src = base + "pyodide.js"; script.onload = resolve;
-      script.onerror = () => reject(new Error("Could not load Pyodide from " + base));
-      document.head.appendChild(script);
-    });
-    const pyodide = await loadPyodide({indexURL:base, stdout:text=>send("log",text), stderr:text=>send("error",text)});
-    for (const node of scripts) {
-      let code = node.textContent || "";
-      if (node.hasAttribute("src")) {
-        const url = new URL(node.getAttribute("src"), document.baseURI);
-        const response = await fetch(url.href);
-        if (!response.ok) throw new Error("Python source request failed (" + response.status + "): " + url.href);
-        code = await response.text();
-      }
-      send("info", "Running Python " + (node.getAttribute("src") || "(inline)"));
-      const result = await pyodide.runPythonAsync(code);
-      if (result !== undefined && result !== null) { try { send("result", result.toString()); } catch (_) {} try { result.destroy?.(); } catch (_) {} }
-    }
-    send("info", "Python execution complete");
-  } catch (error) { send("error", error?.stack || error?.message || String(error)); }
-})();`;
+  return [
+    "(async () => {",
+    "const scripts = Array.from(document.querySelectorAll('script[type=\"n3xn/pyodide\"]')); if (!scripts.length) return;",
+    "const send = (kind, text) => { try { parent.postMessage({__n3xnRuntime:true, token:" + JSON.stringify(token) + ", kind, text:String(text).slice(0,12000)}, '*'); } catch (_) {} };",
+    "try {",
+    "const mapped = !!document.querySelector('base[data-n3xn-vfs-base]');",
+    "const base = mapped ? new URL('/__pyodide__/v0.26.2/full/', document.baseURI).href : 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/';",
+    "send('info', 'Loading isolated Pyodide runtime…');",
+    "await new Promise((resolve, reject) => { if (window.loadPyodide) return resolve(); const script = document.createElement('script'); script.src = base + 'pyodide.js'; script.onload = resolve; script.onerror = () => reject(new Error('Could not load Pyodide from ' + base)); document.head.appendChild(script); });",
+    "const pyodide = await loadPyodide({indexURL:base, stdout:text=>send('log',text), stderr:text=>send('error',text)});",
+    "for (const node of scripts) { let code = node.textContent || ''; if (node.hasAttribute('src')) { const url = new URL(node.getAttribute('src'), document.baseURI); const response = await fetch(url.href); if (!response.ok) throw new Error('Python source request failed (' + response.status + '): ' + url.href); code = await response.text(); } send('info', 'Running Python ' + (node.getAttribute('src') || '(inline)')); const result = await pyodide.runPythonAsync(code); if (result !== undefined && result !== null) { try { send('result', result.toString()); } catch (_) {} try { result.destroy?.(); } catch (_) {} } }",
+    "send('info', 'Python execution complete');",
+    "} catch (error) { send('error', error?.stack || error?.message || String(error)); }",
+    "})();"
+  ].join("\n");
 }
 
 function injectRuntimeScript(source, scriptText, atEnd = false) {
-  const tag = "<script>" + scriptText.replace(/<\\/script/gi, "<\\\\/script") + "</script>";
-  if (atEnd) return /<\\/body\\s*>/i.test(source) ? source.replace(/<\\/body\\s*>/i, tag + "</body>") : source + tag;
-  return /<head\\b[^>]*>/i.test(source) ? source.replace(/(<head\\b[^>]*>)/i, "$1" + tag) : tag + source;
+  const tag = "<script>" + scriptText.replace(/<\/script/gi, "<\\/script") + "</script>";
+  if (atEnd) return /<\/body\s*>/i.test(source) ? source.replace(/<\/body\s*>/i, tag + "</body>") : source + tag;
+  return /<head\b[^>]*>/i.test(source) ? source.replace(/(<head\b[^>]*>)/i, "$1" + tag) : tag + source;
 }
 
 function normalizeRuntimeMarkup(source) {
-  return String(source).replace(/<stylesheet\\b([^>]*)\\/?\\s*>/gi, (_match, attrs) => '<link rel="stylesheet"' + attrs + ">").replace(/<\\/stylesheet\\s*>/gi, "");
+  return String(source)
+    .replace(/<stylesheet\b([^>]*)\/?\s*>/gi, (_match, attrs) => '<link rel="stylesheet"' + attrs + ">")
+    .replace(/<\/stylesheet\s*>/gi, "");
 }
 
 async function createRuntimePreview(path, source, title) {
   const token = runtimeToken();
   let html = normalizeRuntimeMarkup(String(source));
   if (path) html = await prepareVfsMappedHtml(path, html);
-  html = html.replace(/<html\\b([^>]*)>/i, (_match, attrs) => '<html' + attrs + ' data-n3xn-token="' + token + '">');
+  html = html.replace(/<html\b([^>]*)>/i, (_match, attrs) => '<html' + attrs + ' data-n3xn-token="' + token + '">');
   html = injectRuntimeScript(html, runtimeBridgeScript(token));
-  if (/type\\s*=\\s*["']?n3xn\\/pyodide["']?/i.test(html)) html = injectRuntimeScript(html, pythonRuntimeBootstrap(token), true);
+  if (/type\s*=\s*["']?n3xn\/pyodide["']?/i.test(html)) html = injectRuntimeScript(html, pythonRuntimeBootstrap(token), true);
   const { url } = createBlobFromText(html, "text/html", "runtime:" + (path || title));
   const frame = createVfsFrame({ src:url, title:"n3xn runtime: " + title, allow:IFRAME_ALLOW });
   frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation");
@@ -597,8 +571,10 @@ export async function evaluateJsRepl(code, log = termPrint) {
 /* ========== 3. JS → terminal REPL (+ optional blob window) ========== */
 export async function runJs(path) {
   const code = await readText(path);
-  const safeCode = code.replace(/<\\/script/gi, "<\\\\/script");
-  const page = `<!doctype html><html><head><meta charset="utf-8"><title>n3xn JS · ${escapeHtml(path)}</title></head><body><script type="module">\\n${safeCode}\\n</script></body></html>`;
+  const safeCode = code.replace(/<\/script/gi, "<\\/script");
+  const page = \`<!doctype html><html><head><meta charset="utf-8"><title>n3xn JS · \${escapeHtml(path)}</title></head><body><script type="module">
+\${safeCode}
+</script></body></html>\`;
   termPrint("Running JavaScript in isolated current-window preview: " + path, "out");
   return createRuntimePreview(path, page, "JavaScript · " + path);
 }
@@ -790,8 +766,10 @@ export async function runPython(path) {
   const code = await readText(path);
   const mayRun = await securityReview.reviewSource(code, path, { title: "Run Python: " + path });
   if (!mayRun) { const error = new Error("Run cancelled after security review"); error.code = "N3XN_RUN_CANCELLED"; throw error; }
-  const safeCode = code.replace(/<\\/script/gi, "<\\\\/script");
-  const page = `<!doctype html><html><head><meta charset="utf-8"><title>n3xn Python · ${escapeHtml(path)}</title></head><body><script type="n3xn/pyodide">\\n${safeCode}\\n</script></body></html>`;
+  const safeCode = code.replace(/<\/script/gi, "<\\/script");
+  const page = \`<!doctype html><html><head><meta charset="utf-8"><title>n3xn Python · \${escapeHtml(path)}</title></head><body><script type="n3xn/pyodide">
+\${safeCode}
+</script></body></html>\`;
   termPrint("Running Python in isolated current-window preview: " + path, "out");
   return createRuntimePreview(path, page, "Python · " + path);
 }
@@ -902,13 +880,17 @@ export async function runCodeInPlace(type, code, opts = {}) {
     return nm.runNmath(code, { log });
   }
   if (t === "js" || t === "javascript") {
-    const safeCode = String(code).replace(/<\\/script/gi, "<\\\\/script");
-    const page = `<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module">\\n${safeCode}\\n</script></body></html>`;
+    const safeCode = String(code).replace(/<\/script/gi, "<\\/script");
+    const page = \`<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module">
+\${safeCode}
+</script></body></html>\`;
     return createRuntimePreview(null, page, "Inline JavaScript");
   }
   if (t === "python" || t === "py") {
-    const safeCode = String(code).replace(/<\\/script/gi, "<\\\\/script");
-    const page = `<!doctype html><html><head><meta charset="utf-8"></head><body><script type="n3xn/pyodide">\\n${safeCode}\\n</script></body></html>`;
+    const safeCode = String(code).replace(/<\/script/gi, "<\\/script");
+    const page = \`<!doctype html><html><head><meta charset="utf-8"></head><body><script type="n3xn/pyodide">
+\${safeCode}
+</script></body></html>\`;
     return createRuntimePreview(null, page, "Inline Python");
   }
   if (t === "lua") {

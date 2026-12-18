@@ -100,12 +100,27 @@ function mapDiagnostics(diagnostics, content) {
 }
 const openDocuments = new Map();
 
+function applyEditBatches(source, batches) {
+  let text = String(source ?? "");
+  for (const batch of batches || []) {
+    const changes = Array.isArray(batch?.changes) ? [...batch.changes] : [];
+    // Monaco offsets in one event refer to the same pre-event snapshot.
+    // Apply from right to left so earlier offsets remain valid.
+    changes.sort((a, b) => (Number(b.rangeOffset) || 0) - (Number(a.rangeOffset) || 0));
+    for (const change of changes) {
+      const start = Math.max(0, Math.min(text.length, Number(change.rangeOffset) || 0));
+      const length = Math.max(0, Math.min(text.length - start, Number(change.rangeLength) || 0));
+      text = text.slice(0, start) + String(change.text ?? "") + text.slice(start + length);
+    }
+  }
+  return text;
+}
 function openSourceFile(workspace, projectKey, path, content, version) {
   const text = String(content ?? "");
   const nextVersion = Number(version) || 0;
   const previous = openDocuments.get(path);
   if (previous && previous.clientVersion === nextVersion) {
-    return { unchanged: true, version: previous.biomeVersion };
+    return { unchanged: true, version: previous.biomeVersion, content: previous.content };
   }
   let appliedVersion = nextVersion;
   if (previous) {
@@ -126,15 +141,20 @@ function openSourceFile(workspace, projectKey, path, content, version) {
       content: { type: "fromClient", content: text, version: appliedVersion }
     });
   }
-  // Keep only version/diagnostic metadata here; Biome owns the document text.
-  // Retaining a second copy of every large source file wastes Chromebook RAM.
-  openDocuments.set(path, { clientVersion: nextVersion, biomeVersion: appliedVersion });
-  return { unchanged: false, version: appliedVersion };
+  // This is the worker's single source copy. Monaco sends small edit batches
+  // after initial sync rather than cloning the entire document on each edit.
+  openDocuments.set(path, { clientVersion: nextVersion, biomeVersion: appliedVersion, content: text });
+  return { unchanged: false, version: appliedVersion, content: text };
 }
 async function analyze(message) {
   const { workspace, projectKey } = await ensureBiome(message.requestId);
   const path = normalizePath(message.path);
-  const content = String(message.content ?? "");
+  const previous = openDocuments.get(path);
+  const canApplyDeltas = previous && Number(message.baseVersion) === previous.clientVersion &&
+    Array.isArray(message.edits) && message.edits.length > 0;
+  const content = canApplyDeltas
+    ? applyEditBatches(previous.content, message.edits)
+    : String(message.content ?? "");
   const update = openSourceFile(workspace, projectKey, path, content, message.version);
   if (update.unchanged) {
     const previous = openDocuments.get(path);

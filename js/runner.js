@@ -745,7 +745,7 @@ ${safeCode}
     return createRuntimePreview(path, page, type.toUpperCase() + " · " + path);
   }
   if (["c","cpp","rust","go"].includes(type)) {
-    const normalized = String(path).replace(/\\\\/g, "/");
+    const normalized = String(path).replace(/\\/g, "/");
     const slash = normalized.lastIndexOf("/");
     const rootLevel = slash <= 0;
     const wasmPath = normalized.replace(/\\.[^/.]+$/, ".wasm");

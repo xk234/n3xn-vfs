@@ -326,24 +326,9 @@ async function prepareVfsMappedHtml(path, source, runSettings = {}) {
 
 /* ========== 1. HTML → new window (raw blob, correct type) ========== */
 export async function runHtmlWindow(path) {
-  const file = await fs.readFile(path);
-  if (!file) throw new Error("File not found: " + path);
-  let runSettings = {};
-  try { runSettings = await db.getFileRunSettings(path) || {}; }
-  catch (error) { console.warn("[n3xn] Run settings unavailable; using safe defaults:", error); }
-  let source = file.text();
-  try {
-    const gr = await import("./game-runner.js");
-    source = gr.rewriteCdnImports(source, runSettings);
-  } catch (error) {
-    console.warn("[n3xn] CDN offline rewrite skipped:", error);
-  }
-  source = await prepareVfsMappedHtml(path, source, runSettings);
-  const { url } = createBlobFromText(source, "text/html", "html:" + path);
-  const target = openBlobWindow(url, path);
-  if (!target) throw new Error("Popup blocked — allow popups for this site");
-  termPrint("Opened HTML window with existing Blob runtime: " + path, "ok");
-  return url;
+  // Keep HTML execution inside the application workspace so it can receive
+  // the same isolated runtime and permission policy as every other run mode.
+  return runHtml(path);
 }
 
 /* ========== 2. HTML → in-app fullscreen-capable iframe ========== */
@@ -363,6 +348,9 @@ export async function runHtml(path) {
   source = await prepareVfsMappedHtml(path, source, runSettings);
   const { url } = createBlobFromText(source, "text/html", "html:" + path);
   const frame = createVfsFrame({ src: url, title: `n3xn preview: ${path}`, allow: IFRAME_ALLOW });
+  // Untrusted project code must not share the VFS origin. In particular, an
+  // opaque sandbox prevents it from reading or modifying run-capability data.
+  frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation");
   showPreviewFrame(frame, `HTML · ${path}`, url);
   termPrint(`HTML preview (in-app): ${path}`, "ok");
   return url;

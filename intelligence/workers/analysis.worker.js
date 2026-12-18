@@ -21,8 +21,16 @@ async function ensureBiome() {
     const jsUrl = new URL(BIOME_ROOT + "biome_wasm.js", self.location.origin).href;
     const wasmUrl = new URL(BIOME_ROOT + "biome_wasm_bg.wasm", self.location.origin).href;
     for (const url of [jsUrl, wasmUrl]) {
-      const response = await fetch(url, { cache: "only-if-cached", mode: "same-origin" }).catch(() => null);
-      if (!response?.ok) throw new Error("Biome WASM " + BIOME_VERSION + " is not installed in the local service-worker cache");
+      const response = await fetch(url, { cache: "only-if-cached", mode: "same-origin", credentials: "same-origin" }).catch(() => null);
+      if (!response?.ok ||
+          response.headers.get("X-N3XN-Tool") !== "biome" ||
+          response.headers.get("X-N3XN-Tool-Version") !== BIOME_VERSION ||
+          !String(response.headers.get("X-N3XN-Tool-Integrity") || "").startsWith("sha512-")) {
+        throw new Error("Biome WASM " + BIOME_VERSION + " is missing or failed local cache verification");
+      }
+      if (url.endsWith(".wasm") && !(response.headers.get("Content-Type") || "").includes("application/wasm")) {
+        throw new Error("Biome WASM asset has an invalid MIME type");
+      }
     }
     const module = await import(jsUrl);
     if (typeof module.default === "function") await module.default({ module_or_path: wasmUrl });

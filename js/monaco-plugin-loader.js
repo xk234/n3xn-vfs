@@ -9,7 +9,7 @@ const registered = new Set();
 
 function assertLocalModule(value, baseUrl) {
   const url = new URL(String(value || ""), baseUrl);
-  if (url.origin !== location.origin || !url.pathname.startsWith("/plugins/") || !/\\.m?js$/i.test(url.pathname)) {
+  if (url.origin !== location.origin || !url.pathname.startsWith("/plugins/") || !(url.pathname.endsWith(".js") || url.pathname.endsWith(".mjs"))) {
     throw new Error("Monaco plugins must be JavaScript modules served locally from /plugins/");
   }
   return url;

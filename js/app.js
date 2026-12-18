@@ -168,6 +168,145 @@ async function bootApp() {
 
 let collabFsMode = false;
 
+const expandedVfsDirs = new Set(["/"]);
+let activeTreePath = null;
+let explorerFilterText = "";
+function fileIconData(name, isDir = false) {
+  if (isDir) return ["▱", "#dcb67a"];
+  const lower = String(name || "").toLowerCase();
+  if (lower === "package.json") return ["{}", "#cbcb41"];
+  if (lower === "tsconfig.json") return ["TS", "#519aba"];
+  if (lower === "readme.md") return ["M", "#519aba"];
+  const ext = lower.includes(".") ? lower.split(".").pop() : "";
+  const map = {
+    js:["JS","#e8c547"],mjs:["JS","#e8c547"],cjs:["JS","#e8c547"],jsx:["JS","#e8c547"],
+    ts:["TS","#519aba"],tsx:["TS","#519aba"],html:["5","#e44d26"],htm:["5","#e44d26"],
+    css:["#","#42a5f5"],scss:["S","#c6538c"],less:["L","#563d7c"],json:["{}","#dcb67a"],jsonc:["{}","#dcb67a"],
+    md:["M","#519aba"],mdx:["M","#519aba"],py:["Py","#4584b6"],lua:["Lu","#6b8ed6"],
+    rs:["Rs","#dea584"],go:["Go","#00add8"],wasm:["W","#654ff0"],svg:["◇","#ffb13b"],
+    png:["▧","#a074c4"],jpg:["▧","#a074c4"],jpeg:["▧","#a074c4"],webp:["▧","#a074c4"],gif:["▧","#a074c4"],
+    yml:["Y","#cb171e"],yaml:["Y","#cb171e"],toml:["T","#9c4221"],xml:["X","#e37933"],
+    sh:["$_","#89e051"],sql:["DB","#e38c00"],pdf:["PDF","#e44d26"],zip:["ZIP","#dcb67a"]
+  };
+  return map[ext] || ["·","#9da5b4"];
+}
+function nodeMatchesFilter(node, fullPath) {
+  if (!explorerFilterText) return true;
+  if (fullPath.toLowerCase().includes(explorerFilterText)) return true;
+  if (node?.type !== "dir") return false;
+  return Object.entries(node.children || {}).some(([name, child]) => nodeMatchesFilter(child, fullPath + "/" + name));
+}
+function renderOpenEditors() {
+  const host = document.getElementById("open-editors-list");
+  const count = document.getElementById("open-editors-count");
+  if (!host) return;
+  const tabs = ed.getOpenEditors?.() || [];
+  if (count) count.textContent = tabs.length ? String(tabs.length) : "";
+  host.replaceChildren();
+  for (const tab of tabs) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "open-editor-row" + (tab.path === tab.activePath ? " active" : "");
+    row.title = tab.path;
+    const [glyph,color] = fileIconData(tab.name || tab.path.split("/").pop());
+    const icon = document.createElement("span");
+    icon.className = "vscode-file-icon";
+    icon.style.setProperty("--file-icon-color", color);
+    icon.textContent = glyph;
+    const label = document.createElement("span");
+    label.className = "open-editor-name";
+    label.textContent = tab.name || tab.path.split("/").pop();
+    const dirty = document.createElement("span");
+    dirty.className = "open-editor-dirty";
+    dirty.textContent = tab.dirty ? "●" : "";
+    row.append(icon,label,dirty);
+    row.addEventListener("click", () => window.__n3xnOpenFile?.(tab.path));
+    host.appendChild(row);
+  }
+}
+function renderVfsTreeNode(container, node, path, depth) {
+  if (!node || node.type !== "dir") return;
+  const entries = Object.entries(node.children || {})
+    .filter(([name]) => ![".n3xn","collab",".n3xn-collab"].includes(name))
+    .sort((a,b) => a[1]?.type !== b[1]?.type ? (a[1]?.type === "dir" ? -1 : 1) : a[0].localeCompare(b[0]));
+  for (const [name, child] of entries) {
+    if (!child) continue;
+    const full = path === "/" ? "/" + name : path + "/" + name;
+    const isDir = child.type === "dir";
+    if (!nodeMatchesFilter(child, full)) continue;
+    const expanded = isDir && (expandedVfsDirs.has(full) || !!explorerFilterText);
+    const row = document.createElement("div");
+    row.className = "tree-item vscode-tree-item" + (!isDir && activeTreePath === full ? " active" : "");
+    row.setAttribute("role","treeitem");
+    row.setAttribute("aria-level",String(depth + 1));
+    if (isDir) row.setAttribute("aria-expanded",String(expanded));
+    row.dataset.path = full;
+    row.style.paddingLeft = (8 + depth * 14) + "px";
+    const chevron = document.createElement("span");
+    chevron.className = "tree-chevron";
+    chevron.textContent = isDir ? (expanded ? "▾" : "▸") : "";
+    const [glyph,color] = fileIconData(name,isDir);
+    const icon = document.createElement("span");
+    icon.className = "vscode-file-icon" + (isDir ? " folder-icon" : "");
+    icon.style.setProperty("--file-icon-color",isDir ? "#dcb67a" : color);
+    icon.textContent = isDir ? (expanded ? "▰" : "▱") : glyph;
+    const label = document.createElement("span");
+    label.className = "name";
+    label.textContent = name;
+    row.append(chevron,icon,label);
+    row.addEventListener("click", async () => {
+      if (isDir) {
+        if (expandedVfsDirs.has(full)) expandedVfsDirs.delete(full);
+        else expandedVfsDirs.add(full);
+        refreshTree();
+        return;
+      }
+      activeTreePath = full;
+      container.querySelectorAll(".tree-item.active").forEach(el => el.classList.remove("active"));
+      row.classList.add("active");
+      const current = document.getElementById("current-path");
+      if (current) current.textContent = full;
+      try {
+        setStatus("Opening " + full + "…");
+        if (/\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i.test(name)) {
+          const { openImageEditor } = await import("./jspaint-bridge.js");
+          await openImageEditor({ path: full });
+        } else await ed.openFile(full);
+        setStatus("Opened " + full);
+      } catch (error) {
+        console.error("[n3xn] File open failed:",full,error);
+        setStatus("Open failed: " + (error?.message || error));
+      }
+    });
+    row.addEventListener("contextmenu", async event => {
+      event.preventDefault();
+      const options = isDir
+        ? [{id:"new-file",title:"New file"},{id:"new-folder",title:"New folder"},{id:"delete",title:"Delete"}]
+        : [{id:"rename",title:"Rename"},{id:"delete",title:"Delete"},{id:"download",title:"Download"}];
+      const action = await modal.choose({title:"Explorer",message:full,options});
+      if (action === "new-file") document.getElementById("btn-new-file")?.click();
+      else if (action === "new-folder") document.getElementById("btn-new-folder")?.click();
+      else if (action === "download") downloadPath(full);
+      else if (action === "delete" && await modal.confirm("Delete " + full + "?",{title:"Delete item",danger:true,okText:"Delete"})) {
+        await fs.removeRecursive(full);
+        await refreshTree();
+      } else if (action === "rename" && !isDir) {
+        const next = await modal.prompt("Choose a new name:",name,{title:"Rename item",maxLength:255});
+        if (next && next !== name) {
+          const parent = full.split("/").slice(0,-1).join("/") || "/";
+          const dest = parent === "/" ? "/" + next : parent + "/" + next;
+          const file = await fs.readFile(full);
+          await fs.writeFile(dest,file.content,{mime:file.mime,fileId:file.fileId});
+          await fs.remove(full);
+          await refreshTree();
+        }
+      }
+    });
+    container.appendChild(row);
+    if (isDir && expanded) renderVfsTreeNode(container,child,full,depth + 1);
+  }
+}
+
 function renderCollabFsList(list) {
   const container = document.getElementById("file-tree");
   if (!container || !collabFsMode) return;
@@ -258,30 +397,20 @@ async function refreshTree() {
 
   const container = document.getElementById("file-tree");
   if (!container) return;
-  container.innerHTML = "";
+  container.replaceChildren();
   let root = fs.getTree();
-  if (!root || !root.children) {
-    root = { type: "dir", children: {} };
+  if (!root || !root.children) root = { type: "dir", children: {} };
+  if (!Object.keys(root.children || {}).some(name => name !== ".n3xn")) {
+    try { await fs.rebuildTreeFromFiles(); root = fs.getTree() || root; }
+    catch (error) { console.warn("[n3xn] Tree rebuild:",error); }
   }
-  const entries = Object.keys(root.children || {}).filter((name) => name !== ".n3xn");
-  if (entries.length === 0) {
-    // Try rebuild from IndexedDB in case meta drifted
-    try {
-      await fs.rebuildTreeFromFiles();
-      root = fs.getTree();
-    } catch (e) {
-      console.warn(e);
-    }
-  }
-  const stillEmpty = !root.children || Object.keys(root.children).length === 0;
-  if (stillEmpty) {
+  if (!root.children || !Object.keys(root.children).some(name => name !== ".n3xn")) {
     const empty = document.createElement("div");
     empty.className = "tree-empty";
-    empty.innerHTML = `<p>No files yet</p><p class="hint">New File · Import · Import FS</p>`;
+    empty.textContent = "No files yet — create or import a file to get started.";
     container.appendChild(empty);
-    return;
-  }
-  renderNode(container, root, "/", 0);
+  } else renderVfsTreeNode(container,root,"/",0);
+  renderOpenEditors();
 }
 
 function renderNode(container, node, path, depth) {
@@ -376,6 +505,18 @@ function escapeTree(s) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
+
+
+document.getElementById("explorer-filter")?.addEventListener("input", event => {
+  explorerFilterText = String(event.target.value || "").trim().toLowerCase();
+  refreshTree();
+});
+document.getElementById("btn-explorer-collapse")?.addEventListener("click", () => {
+  expandedVfsDirs.clear();
+  expandedVfsDirs.add("/");
+  refreshTree();
+});
+window.addEventListener("n3xn-editors-changed", renderOpenEditors);
 
 // ========== SIDEBAR ACTIONS ==========
 

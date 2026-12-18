@@ -16,6 +16,7 @@ import * as modal from "./modal.js";
 import * as offlineProxy from "./offline-proxy.js";
 import { installN3xnVfsBrowserBridge } from "./vfs-browser-bridge.js";
 import { setStatus } from "./workspace-notifications.js";
+import { loadFileIconTheme, applySetiIcon } from "./file-icon-theme.js";
 import { showAuth, showApp, refreshAccountList } from "./auth.js";
 import { installWorkspaceGlobal, installWorkspaceVfsBridge } from "./workspaces.js";
 import { installWorkspaceLauncher } from "./workspace-ui.js";
@@ -171,14 +172,13 @@ let collabFsMode = false;
 const expandedVfsDirs = new Set(["/"]);
 let activeTreePath = null;
 let explorerFilterText = "";
-function fileIconData(name, isDir = false) {
-  if (isDir) return ["▱", "#dcb67a"];
+function fileIconData(name, isDir = false, expanded = false, fullPath = "") {
+  const parent = fullPath.includes("/") ? fullPath.slice(0, fullPath.lastIndexOf("/")) : "";
+  const icon = window.__n3xnSetiReady ? window.__n3xnResolveSetiIcon?.(name,{isDir,expanded,parent,root:fullPath === "/"}) : null;
+  if (icon?.glyph) return [icon.glyph,icon.color,true];
+  if (isDir) return [expanded ? "▰" : "▱","#dcb67a",false];
   const lower = String(name || "").toLowerCase();
-  if (lower === "package.json") return ["{}", "#cbcb41"];
-  if (lower === "tsconfig.json") return ["TS", "#519aba"];
-  if (lower === "readme.md") return ["M", "#519aba"];
-  const ext = lower.includes(".") ? lower.split(".").pop() : "";
-  const map = {
+  const fallback = {
     js:["JS","#e8c547"],mjs:["JS","#e8c547"],cjs:["JS","#e8c547"],jsx:["JS","#e8c547"],
     ts:["TS","#519aba"],tsx:["TS","#519aba"],html:["5","#e44d26"],htm:["5","#e44d26"],
     css:["#","#42a5f5"],scss:["S","#c6538c"],less:["L","#563d7c"],json:["{}","#dcb67a"],jsonc:["{}","#dcb67a"],
@@ -188,8 +188,11 @@ function fileIconData(name, isDir = false) {
     yml:["Y","#cb171e"],yaml:["Y","#cb171e"],toml:["T","#9c4221"],xml:["X","#e37933"],
     sh:["$_","#89e051"],sql:["DB","#e38c00"],pdf:["PDF","#e44d26"],zip:["ZIP","#dcb67a"]
   };
-  return map[ext] || ["·","#9da5b4"];
+  const ext = lower.includes(".") ? lower.split(".").pop() : "";
+  const entry = fallback[ext] || ["·","#9da5b4"];
+  return [entry[0],entry[1],false];
 }
+
 function nodeMatchesFilter(node, fullPath) {
   if (!explorerFilterText) return true;
   if (fullPath.toLowerCase().includes(explorerFilterText)) return true;
@@ -211,11 +214,12 @@ function renderOpenEditors() {
     row.type = "button";
     row.className = "open-editor-row" + (tab.path === tab.activePath ? " active" : "");
     row.title = tab.path;
-    const [glyph,color] = fileIconData(tab.name || tab.path.split("/").pop());
+    const [glyph,color,isSeti] = fileIconData(tab.name || tab.path.split("/").pop());
     const icon = document.createElement("span");
     icon.className = "vscode-file-icon";
     icon.style.setProperty("--file-icon-color", color);
     icon.textContent = glyph;
+    if (isSeti) applySetiIcon(icon,tab.name || tab.path.split("/").pop());
     const label = document.createElement("span");
     label.className = "open-editor-name";
     label.textContent = tab.name || tab.path.split("/").pop();
@@ -262,11 +266,12 @@ function renderVfsTreeNode(container, node, path, depth) {
     const chevron = document.createElement("span");
     chevron.className = "tree-chevron";
     chevron.textContent = isDir ? (expanded ? "▾" : "▸") : "";
-    const [glyph,color] = fileIconData(name,isDir);
+    const [glyph,color,isSeti] = fileIconData(name,isDir,expanded,full);
     const icon = document.createElement("span");
     icon.className = "vscode-file-icon" + (isDir ? " folder-icon" : "");
     icon.style.setProperty("--file-icon-color",isDir ? "#dcb67a" : color);
     icon.textContent = isDir ? (expanded ? "▰" : "▱") : glyph;
+    if (isSeti || window.__n3xnSetiReady) applySetiIcon(icon,name,{isDir,expanded,parent:path,root:full === "/" });
     const label = document.createElement("span");
     label.className = "name";
     label.textContent = name;
@@ -1591,3 +1596,10 @@ try { vfsPicker.installApi?.(); } catch (_e) {}
   handle.addEventListener("mousedown", onDown);
   handle.addEventListener("touchstart", onDown, { passive: false });
 })();
+
+// Load the bundled Seti file icon theme once; keep the fallback usable if an asset is damaged.
+loadFileIconTheme().then(() => {
+  window.__n3xnSetiReady = true;
+  refreshTree();
+  renderOpenEditors();
+}).catch(() => { window.__n3xnSetiReady = false; });

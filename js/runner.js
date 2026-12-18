@@ -301,6 +301,7 @@ function injectVfsBaseHref(source, href) {
   return tag + source;
 }
 async function prepareVfsMappedHtml(path, source, runSettings = {}) {
+  if (/<base\\b[^>]*\\bhref\\s*=/i.test(String(source))) return source;
   const href = await createVfsRunBaseHref(path, runSettings).catch(error => {
     console.warn("[n3xn VFS run] Relative asset mapping unavailable:", error);
     return null;

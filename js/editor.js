@@ -669,6 +669,7 @@ export function initEditor() {
     isBiomeInstalled().then(async installed => {
       biomeInstalled = installed;
       if (installed) updateIntelligenceTool("biome", { status: "ready" });
+      if (!installed) updateIntelligenceTool("biome", { status: "installable" });
       setIntelligenceStatus(installed ? "Biome " + BIOME_VERSION + " cached locally" : "Biome not installed · offline-ready installer");
       if (installed) {
         try {

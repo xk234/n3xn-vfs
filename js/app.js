@@ -203,6 +203,7 @@ function renderOpenEditors() {
   const tabs = ed.getOpenEditors?.() || [];
   const active = tabs.find(tab => tab.path === tab.activePath);
   if (active) activeTreePath = active.path;
+  document.querySelectorAll(".vscode-tree-item").forEach(row => row.classList.toggle("active", row.dataset.path === activeTreePath));
   if (count) count.textContent = tabs.length ? String(tabs.length) : "";
   host.replaceChildren();
   for (const tab of tabs) {

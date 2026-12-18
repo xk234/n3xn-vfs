@@ -739,9 +739,9 @@ export async function runLangFile(path, lang) {
   if (["lua","sql","scheme","bf"].includes(type)) {
     const code = await readText(path);
     const safeCode = code.replace(/<\/script/gi, "<\\/script");
-    const page = \`<!doctype html><html><head><meta charset="utf-8"><title>n3xn \${type} · \${escapeHtml(path)}</title></head><body><script type="n3xn/\${type}">
-\${safeCode}
-</script></body></html>\`;
+    const page = `<!doctype html><html><head><meta charset="utf-8"><title>n3xn ${type} · ${escapeHtml(path)}</title></head><body><script type="n3xn/${type}">
+${safeCode}
+</script></body></html>`;
     return createRuntimePreview(path, page, type.toUpperCase() + " · " + path);
   }
   if (["c","cpp","rust","go"].includes(type)) {
@@ -753,9 +753,9 @@ export async function runLangFile(path, lang) {
     const wasmFile = rootLevel ? null : await fs.readFile(wasmPath).catch(() => null);
     let body;
     if (wasmFile) {
-      body = \`<script type="module">
+      body = `<script type="module">
 (async()=>{try{
- const response=await fetch(\${JSON.stringify("./" + wasmName)});
+ const response=await fetch(${JSON.stringify("./" + wasmName)});
  if(!response.ok)throw new Error("WASM request failed: "+response.status);
  const bytes=await response.arrayBuffer();
  const wasi=new Proxy({}, {get:()=>()=>0});
@@ -765,11 +765,11 @@ export async function runLangFile(path, lang) {
  else if(typeof exports._start==="function")exports._start();
  else console.log("WASM exports:",Object.keys(exports));
 }catch(error){console.error(error?.stack||error);}})();
-</script>\`;
+</script>`;
     } else {
-      body = \`<h2>\${type.toUpperCase()} project</h2><p>This static browser workspace does not include a native \${type} compiler.</p><p>Import a prebuilt <code>\${escapeHtml(wasmPath.split("/").pop())}</code> beside this file to run its WASM build. Root-level files intentionally cannot read sibling files.</p>\`;
+      body = `<h2>${type.toUpperCase()} project</h2><p>This static browser workspace does not include a native ${type} compiler.</p><p>Import a prebuilt <code>${escapeHtml(wasmPath.split("/").pop())}</code> beside this file to run its WASM build. Root-level files intentionally cannot read sibling files.</p>`;
     }
-    const page = \`<!doctype html><html><head><meta charset="utf-8"><title>n3xn \${type} · \${escapeHtml(path)}</title><style>body{background:#080b10;color:#dbeafe;font:14px ui-monospace,monospace;padding:20px}code{color:#8cf}</style></head><body>\${body}</body></html>\`;
+    const page = `<!doctype html><html><head><meta charset="utf-8"><title>n3xn ${type} · ${escapeHtml(path)}</title><style>body{background:#080b10;color:#dbeafe;font:14px ui-monospace,monospace;padding:20px}code{color:#8cf}</style></head><body>${body}</body></html>`;
     return createRuntimePreview(path, page, type.toUpperCase() + " · " + path);
   }
   const lr = await import("./lang-runner.js");
@@ -778,7 +778,7 @@ export async function runLangFile(path, lang) {
     lang: type,
     open: false,
   });
-  const page = \`<!doctype html><html><head><meta charset="utf-8"><title>n3xn \${type} · \${escapeHtml(path)}</title></head><body><pre>\${escapeHtml(JSON.stringify(result?.report || {message:"No browser runtime for this language."}, null, 2))}</pre></body></html>\`;
+  const page = `<!doctype html><html><head><meta charset="utf-8"><title>n3xn ${type} · ${escapeHtml(path)}</title></head><body><pre>${escapeHtml(JSON.stringify(result?.report || {message:"No browser runtime for this language."}, null, 2))}</pre></body></html>`;
   return createRuntimePreview(path, page, type.toUpperCase() + " · " + path);
 }
 
@@ -948,9 +948,9 @@ ${safeCode}
   if (["lua","sql","scheme","bf","brainfuck"].includes(t)) {
     const type = t === "brainfuck" ? "bf" : t;
     const safeCode = String(code).replace(/<\/script/gi, "<\\/script");
-    const page = \`<!doctype html><html><head><meta charset="utf-8"></head><body><script type="n3xn/\${type}">
-\${safeCode}
-</script></body></html>\`;
+    const page = `<!doctype html><html><head><meta charset="utf-8"></head><body><script type="n3xn/${type}">
+${safeCode}
+</script></body></html>`;
     return createRuntimePreview(null, page, "Inline " + type.toUpperCase());
   }
   // default: treat as nmath if looks English math else js

@@ -321,10 +321,35 @@ async function createRuntimePreview(path, source, title, runSettings = {}) {
   html = injectRuntimeScript(html, runtimeBridgeScript(token));
   if (/type\s*=\s*["']?n3xn\/pyodide["']?/i.test(html)) html = injectRuntimeScript(html, pythonRuntimeBootstrap(token), true);
   if (/type\s*=\s*["']?n3xn\/(?:lua|sql|scheme|bf)["']?/i.test(html)) html = injectRuntimeScript(html, languageRuntimeBootstrap(token), true);
-  const { url } = createBlobFromText(html, "text/html", "runtime:" + (path || title));
-  const target = openRuntimeWindow(url, title || "n3xn Runtime");
+  // If a VFS capability base was injected, publish the finished document
+  // at its same-origin run URL. This makes the runtime page service-worker
+  // controlled, so relative JS/CSS/images are served from the encrypted VFS
+  // instead of relying on fetches initiated by a blob: document.
+  const mappedBaseTag = html.match(/<base\\b[^>]*data-n3xn-vfs-base=["']1["'][^>]*>/i)?.[0] || "";
+  const mappedBaseHref = mappedBaseTag.match(/\\bhref=["']([^"']+)["']/i)?.[1] || "";
+  let url = "";
+  let targetUrl = "";
+  if (mappedBaseHref) {
+    const route = new URL(mappedBaseHref, location.href);
+    const parts = route.pathname.split("/").filter(Boolean);
+    const token = parts[2] || "";
+    if (/^[a-f0-9]{32}$/i.test(token)) {
+      const cache = await caches.open("n3xn-vfs-run-map-v2");
+      const documentKey = new URL("/__n3xn__/run-document/" + token, location.origin);
+      await cache.put(documentKey.href, new Response(html, {
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-N3XN-VFS-Run-Document": "1" }
+      }));
+      targetUrl = route.href;
+    }
+  }
+  if (!targetUrl) {
+    const blob = createBlobFromText(html, "text/html", "runtime:" + (path || title));
+    url = blob.url;
+    targetUrl = url;
+  }
+  const target = openRuntimeWindow(targetUrl, title || "n3xn Runtime");
   if (!target) {
-    revokeBlob(url);
+    if (url) revokeBlob(url);
     throw new Error("The n3xn runtime popout was blocked. Allow popups for this site and run again.");
   }
   if (activeRuntimeBridgeCleanup) activeRuntimeBridgeCleanup();

@@ -106,13 +106,20 @@ function applyEditBatches(source, batches) {
   for (const batch of batches || []) {
     const changes = Array.isArray(batch?.changes) ? [...batch.changes] : [];
     // Monaco offsets in one event refer to the same pre-event snapshot.
-    // Apply from right to left so earlier offsets remain valid.
-    changes.sort((a, b) => (Number(b.rangeOffset) || 0) - (Number(a.rangeOffset) || 0));
+    // Rebuild each event in one pass instead of repeatedly copying a huge
+    // source string once per keystroke/edit in the same transaction.
+    changes.sort((a, b) => (Number(a.rangeOffset) || 0) - (Number(b.rangeOffset) || 0));
+    const parts = [];
+    let cursor = 0;
     for (const change of changes) {
       const start = Math.max(0, Math.min(text.length, Number(change.rangeOffset) || 0));
       const length = Math.max(0, Math.min(text.length - start, Number(change.rangeLength) || 0));
-      text = text.slice(0, start) + String(change.text ?? "") + text.slice(start + length);
+      if (start < cursor) throw new Error("Overlapping Monaco edit ranges; requesting a full source resync.");
+      parts.push(text.slice(cursor, start), String(change.text ?? ""));
+      cursor = start + length;
     }
+    parts.push(text.slice(cursor));
+    text = parts.join("");
   }
   return text;
 }

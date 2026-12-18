@@ -926,8 +926,12 @@ async function warmMonacoPlugins() {
   const manifestUrl = new URL("/plugins/monaco/manifest.json", self.location.origin);
   try {
     let manifestResponse = await cache.match(manifestUrl.href);
-    if (!manifestResponse) manifestResponse = await fetch(manifestUrl.href, { cache: "no-store" });
+    if (!manifestResponse) manifestResponse = await caches.match(manifestUrl.href);
+    if (!manifestResponse) {
+      try { manifestResponse = await fetch(manifestUrl.href, { cache: "no-store" }); } catch (_) {}
+    }
     if (!manifestResponse?.ok) return;
+    await cache.put(manifestUrl.href, manifestResponse.clone());
     const manifest = await manifestResponse.json();
     if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.plugins)) return;
     for (const plugin of manifest.plugins) {
@@ -959,9 +963,30 @@ async function bootPause(ms=60){return new Promise(resolve=>setTimeout(resolve,m
 self.addEventListener("install",(event)=>{event.waitUntil((async()=>{
  await saveFlags();const cache=await caches.open(SHELL);let done=0,bytesDone=0;
  for(const url of SHELL_URLS){
+  const absoluteUrl = new URL(url, self.location.href).href;
   try{
-   await cache.add(url);
-   const cached=await cache.match(url);
+   try { await cache.add(absoluteUrl); }
+   catch(networkError) {
+    const previous = await caches.match(absoluteUrl);
+    if (previous) await cache.put(absoluteUrl, previous.clone());
+    else throw networkError;
+   }
+   let cached = await cache.match(absoluteUrl);
+   const assetPath = new URL(absoluteUrl).pathname;
+   const type = (cached?.headers?.get("content-type") || "").toLowerCase();
+   const expectsCode = /\\.(?:js|mjs|css|json|wasm)$/i.test(assetPath);
+   if (cached && expectsCode && type.includes("text/html")) {
+    await cache.delete(absoluteUrl);
+    const previous = await caches.match(absoluteUrl);
+    const previousType = (previous?.headers?.get("content-type") || "").toLowerCase();
+    if (previous && !previousType.includes("text/html")) {
+     await cache.put(absoluteUrl, previous.clone());
+     cached = previous;
+    } else {
+     cached = null;
+     console.warn("[n3xn boot] rejected HTML fallback for code asset:", assetPath);
+    }
+   }
    const bytes=Number(cached?.headers?.get("content-length"))||0;
    const byteSample=cached?await readBootByteSample(cached):"";
    if(bytes>0){bytesDone+=bytes;await reportBootProgress(5+Math.round((done+1)/Math.max(1,SHELL_URLS.length)*30),"CORE SHELL","Cached "+url.split("/").pop(),done+1,SHELL_URLS.length,{bytes,resource:url,byteSample,stageIndex:0});}

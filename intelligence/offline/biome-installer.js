@@ -1,4 +1,4 @@
-import { idbPut } from "./database.js";
+import { idbGet, idbPut } from "./database.js";
 
 export const BIOME_VERSION = "2.6.11";
 export const BIOME_TOOL_CACHE = "n3xn-intelligence-tools-v1";
@@ -72,10 +72,19 @@ async function fetchVerifiedPackage(onProgress) {
 
 export async function isBiomeInstalled() {
   try {
+    const installed = await idbGet("tools", "biome");
+    if (!installed || installed.status !== "installed" || installed.version !== BIOME_VERSION ||
+        installed.package !== PACKAGE_NAME || !String(installed.integrity || "").startsWith("sha512-")) return false;
     const cache = await caches.open(BIOME_TOOL_CACHE);
-    const record = await cache.match(location.origin + LOCAL_ROOT + "biome_wasm.js");
-    const wasm = await cache.match(location.origin + LOCAL_ROOT + "biome_wasm_bg.wasm");
-    return !!(record && wasm);
+    for (const file of PACKAGE_FILES) {
+      const response = await cache.match(new URL(LOCAL_ROOT + file.name, location.origin).href);
+      if (!response || !response.ok ||
+          response.headers.get("X-N3XN-Tool") !== "biome" ||
+          response.headers.get("X-N3XN-Tool-Version") !== BIOME_VERSION ||
+          response.headers.get("X-N3XN-Tool-Integrity") !== installed.integrity) return false;
+      if (file.name.endsWith(".wasm") && !(response.headers.get("Content-Type") || "").includes("application/wasm")) return false;
+    }
+    return true;
   } catch (_) { return false; }
 }
 
@@ -109,16 +118,17 @@ export async function installBiomeWasm({ force = false, onProgress } = {}) {
           "Content-Type": file.type,
           "Cache-Control": "public, max-age=31536000, immutable",
           "X-N3XN-Tool": "biome",
-          "X-N3XN-Tool-Version": BIOME_VERSION
+          "X-N3XN-Tool-Version": BIOME_VERSION,
+          "X-N3XN-Tool-Integrity": integrity
         }
       }));
       written.push(url.href);
       report(onProgress, "asset-cached", { asset: file.name, bytes: bytes.byteLength });
     }
-    for (const file of PACKAGE_FILES.slice(0, 2)) {
+    for (const file of PACKAGE_FILES) {
       const url = new URL(LOCAL_ROOT + file.name, location.origin);
       const response = await fetch(url.href, { cache: "no-store", mode: "same-origin" });
-      if (!response.ok) throw new Error("Service worker could not serve installed Biome asset " + file.name + " (HTTP " + response.status + ")");
+      if (!response.ok || response.headers.get("X-N3XN-Tool-Version") !== BIOME_VERSION || response.headers.get("X-N3XN-Tool-Integrity") !== integrity) throw new Error("Service worker could not verify installed Biome asset " + file.name + " (HTTP " + response.status + ")");
     }
     const record = {
       id: "biome",

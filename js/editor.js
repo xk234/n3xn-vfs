@@ -383,6 +383,14 @@ if (typeof navigator !== "undefined" && navigator.serviceWorker) {
 
 let monacoBasicLanguageManifestPromise = null;
 const monacoBasicLanguageModules = new Map();
+const monacoBasicLanguageMetadata = new Map();
+
+async function ensureMonacoLanguageDefinition(languageId) {
+  const meta = monacoBasicLanguageMetadata.get(languageId);
+  if (!meta) return false;
+  await loadMonacoBasicLanguage(meta);
+  return true;
+}
 
 async function loadMonacoBasicLanguage(meta) {
   // Language modules are loaded on demand. The Service Worker checks the
@@ -426,6 +434,7 @@ async function installMonacoBasicLanguages() {
     const byExtension = new Map();
     const byFilename = new Map();
     for (const meta of manifest.languages) {
+      monacoBasicLanguageMetadata.set(meta.id, meta);
       try {
         window.monaco.languages.register({
           id: meta.id,
@@ -823,14 +832,23 @@ export async function openFile(path) {
   }
   const text = decodeText(bytes, detectedEncoding.encoding);
   const lang = detectLanguage(path);
-  const model = monaco.editor.createModel(text, lang);
+  // Explicitly load the selected Monarch tokenizer/configuration before the
+  // model is attached. Relying only on onLanguage() can leave a model in
+  // plaintext when the language is first activated before its AMD module is ready.
   try {
-    monaco.editor.setModelLanguage(model, lang);
-  } catch (_) {
-    try {
-      monaco.editor.setModelLanguage(model, "plaintext");
-    } catch (__) {}
+    await ensureMonacoLanguageDefinition(lang);
+  } catch (error) {
+    console.warn("[n3xn Monaco] Tokenizer load failed for", lang, "at", path, error);
   }
+  const knownLanguage = window.monaco.languages.getLanguages().some(item => item.id === lang);
+  const resolvedLanguage = knownLanguage ? lang : "plaintext";
+  const model = monaco.editor.createModel(text, resolvedLanguage);
+  try {
+    monaco.editor.setModelLanguage(model, resolvedLanguage);
+  } catch (error) {
+    console.warn("[n3xn Monaco] Could not apply language", resolvedLanguage, "to", path, error);
+  }
+  console.info("[n3xn Monaco] Opened", path, "as", resolvedLanguage);
   // Register this Monaco model with the new diagnostics/language tooling
   // lifecycle. Existing Monaco JS/TS services remain untouched.
   attachModel(model, { path, language: lang });
@@ -1185,28 +1203,21 @@ export async function openMemoryFile(path, bytes, mime) {
       : new TextDecoder().decode(bytes);
   window.__n3xnActivePath = path;
   if (editor) {
-    const model = monaco.editor.createModel(
-      text,
-      (mime || "").includes("json")
-        ? "json"
-        : path.endsWith(".js")
-          ? "javascript"
-          : path.endsWith(".css")
-            ? "css"
-            : path.endsWith(".html")
-              ? "html"
-              : "plaintext"
-    );
+    const lang = detectLanguage(path) || ((mime || "").includes("json") ? "json" : "plaintext");
+    try { await ensureMonacoLanguageDefinition(lang); }
+    catch (error) { console.warn("[n3xn Monaco] Tokenizer load failed for memory file", path, error); }
+    const knownLanguage = window.monaco.languages.getLanguages().some(item => item.id === lang);
+    const model = monaco.editor.createModel(text, knownLanguage ? lang : "plaintext");
     editor.setModel(model);
     editor.updateOptions({ readOnly: false });
-  try {
-    const _sz = (typeof text === "string" ? new TextEncoder().encode(text).length : (file?.size || 0));
-    applySizeAwareEditorOptions(_sz);
-    if (_sz > 70 * 1024 * 1024) {
-      try { monaco.editor.setModelLanguage(editor.getModel(), "plaintext"); } catch (_) {}
-    }
-  } catch (_) {}
-
+    try {
+      const size = typeof text === "string" ? new TextEncoder().encode(text).length : 0;
+      applySizeAwareEditorOptions(size);
+      if (size > 70 * 1024 * 1024) {
+        monaco.editor.setModelLanguage(model, "plaintext");
+      }
+    } catch (_) {}
+    console.info("[n3xn Monaco] Opened memory file", path, "as", model.getLanguageId());
   }
   try {
     document.getElementById("current-path").textContent = path;

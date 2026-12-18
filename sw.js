@@ -726,6 +726,8 @@ const SHELL_URLS = [
   "./js/plugin-system.js",
   "./plugins/crt-visual.js",
   "./plugins/monaco-workbench.js",
+  "./plugins/monaco/manifest.json",
+  "./js/monaco-plugin-loader.js",
   "./plugins/p5-runtime.js",
   "./js/version.js",
   "./js/compress.js",

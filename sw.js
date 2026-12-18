@@ -908,6 +908,15 @@ const EXTERNAL_CORE = [
   "https://esm.sh/dreamland/router",
 ];
 
+async function readBootByteSample(response) {
+  try {
+    const reader = response?.clone?.().body?.getReader();
+    if (!reader) return "";
+    const result = await reader.read();
+    try { await reader.cancel(); } catch (_) {}
+    return Array.from((result.value || new Uint8Array(0)).subarray(0, 16), value => value.toString(16).padStart(2, "0")).join(" ");
+  } catch (_) { return ""; }
+}
 async function reportBootProgress(progress,stage,detail,completed,total,extra={}) {
  const message={type:"N3XN_BOOT_PROGRESS",progress,stage,detail,completed,total,...extra};
  try{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});for(const client of clients)client.postMessage(message);}catch(_){}
@@ -920,7 +929,8 @@ self.addEventListener("install",(event)=>{event.waitUntil((async()=>{
    await cache.add(url);
    const cached=await cache.match(url);
    const bytes=Number(cached?.headers?.get("content-length"))||0;
-   if(bytes>0){bytesDone+=bytes;await reportBootProgress(5+Math.round((done+1)/Math.max(1,SHELL_URLS.length)*30),"CORE SHELL","Cached "+url.split("/").pop(),done+1,SHELL_URLS.length,{bytes,resource:url,stageIndex:0});}
+   const byteSample=cached?await readBootByteSample(cached):"";
+   if(bytes>0){bytesDone+=bytes;await reportBootProgress(5+Math.round((done+1)/Math.max(1,SHELL_URLS.length)*30),"CORE SHELL","Cached "+url.split("/").pop(),done+1,SHELL_URLS.length,{bytes,resource:url,byteSample,stageIndex:0});}
   }catch(error){console.warn("[n3xn boot] shell asset skipped:",url,error);}
   done++;await reportBootProgress(5+Math.round(done/Math.max(1,SHELL_URLS.length)*30),"CORE SHELL","Caching "+url.split("/").pop(),done,SHELL_URLS.length,{stageIndex:0});await bootPause(42);
  }

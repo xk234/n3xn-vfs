@@ -2221,7 +2221,7 @@ async function vfsRunResponse(event, url) {
     channel.port1.onmessage = message => { clearTimeout(timer); channel.port1.close(); resolve(message.data || {}); };
   });
   try {
-    host.postMessage({ type: "N3XN_VFS_BRIDGE", path, method, trailingSlash: false, contentType: "" }, [channel.port2]);
+    host.postMessage({ type: "N3XN_VFS_BRIDGE", path, method, trailingSlash: false, contentType: "", runRedirect: url.pathname.endsWith("/") ? "" : url.pathname + "/" }, [channel.port2]);
     const result = await answer;
     if (!result.ok) return new Response(result.error || "VFS file not found: " + path, {
       status: result.status || 404,

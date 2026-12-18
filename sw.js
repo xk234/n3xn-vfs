@@ -3159,7 +3159,18 @@ self.addEventListener("message", (event) => {
     if (!port) return;
     event.waitUntil((async () => {
       try {
-        let target = new URL(String(data.url || ""));
+        let target;
+        if (data.href && data.documentUrl) {
+          let documentUrl = new URL(String(data.documentUrl));
+          if (documentUrl.origin === self.location.origin && isDexxProxyPath(documentUrl)) {
+            const decodedDocument = dexxTargetUrlFromRoute(documentUrl.href);
+            if (decodedDocument) documentUrl = new URL(decodedDocument);
+          }
+          const effectiveBase = data.baseHref ? new URL(String(data.baseHref), documentUrl) : documentUrl;
+          target = new URL(String(data.href), effectiveBase);
+        } else {
+          target = new URL(String(data.url || ""));
+        }
         if (target.origin === self.location.origin && isDexxProxyPath(target)) {
           const decoded = dexxTargetUrlFromRoute(target.href);
           if (decoded) target = new URL(decoded);

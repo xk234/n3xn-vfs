@@ -157,8 +157,8 @@ function scheduleBiomeAnalysis(model, delay = 420) {
       const state = biomeEditState.get(model) || { syncedVersion: 0, batches: [] };
       const capturedBatches = state.batches.slice();
       const canSendDeltas = state.syncedVersion > 0 && capturedBatches.length > 0 &&
-        capturedBatches[0].version > state.syncedVersion &&
-        capturedBatches[capturedBatches.length - 1].version === version;
+        capturedBatches.length === version - state.syncedVersion &&
+        capturedBatches.every((batch, index) => batch.version === state.syncedVersion + index + 1);
       const payload = canSendDeltas
         ? { path, version, baseVersion: state.syncedVersion, edits: capturedBatches, contentLength }
         : { path, version, content: model.getValue(), contentLength };

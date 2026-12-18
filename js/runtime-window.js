@@ -6,6 +6,8 @@
  * The controller is intentionally not a Blob or HTTPS document. Its frame has
  * no sandbox attribute, and the user's HTML is never rewritten here.
  */
+let sharedRuntimeWindow = null;
+
 const FRAME_ALLOW = [
   "accelerometer", "ambient-light-sensor", "autoplay", "battery", "bluetooth",
   "camera", "clipboard-read", "clipboard-write", "display-capture",
@@ -45,7 +47,14 @@ var icon=document.createElement("link");icon.id="n3xn-runtime-favicon";icon.rel=
 var observer=null,lastTitle="",lastIcon="";
 window.addEventListener("message",function(event){
  var data=event&&event.data;
- if(!data||data.type!=="N3XN_FRAME_CONSOLE"||!data.record||event.source!==frame.contentWindow)return;
+ if(!data||event.source!==frame.contentWindow)return;
+ // The shared runner bridge is relayed through this controller because the
+ // actual project document lives one frame below the popout window.
+ if(data.__n3xnRuntime===true){
+  try{if(window.opener&&!window.opener.closed)window.opener.postMessage(data,"*");}catch(_){}
+  return;
+ }
+ if(data.type!=="N3XN_FRAME_CONSOLE"||!data.record)return;
  try{if(window.opener&&!window.opener.closed)window.opener.postMessage(data,"*");}catch(_){}
  try{var level=["log","info","warn","error","debug","trace"].includes(data.record.level)?data.record.level:"log";console[level]("[runtime iframe]",...(data.record.args||[]));}catch(_){}
 });
@@ -128,10 +137,21 @@ export function writeN3xnRuntimeWindow(target, url, label = "Runtime") {
 /** Open about:blank synchronously, then directly write its controller shell. */
 export function openN3xnRuntimeWindow(url, label = "Runtime", features) {
   if (!url) return null;
-  // Match DexX's ChromeOS/Chromium popup request instead of silently asking
-  // for a normal tab. The controller remains an inherited-origin about:blank.
-  const popupFeatures = features || "popup=yes,width=1100,height=800,resizable=yes";
-  const target = window.open("about:blank#N3XN_Runtime", "_blank", popupFeatures);
-  if (!target) return null;
-  return writeN3xnRuntimeWindow(target, url, label);
+  // All execution modes share one persistent popout. Re-running another file
+  // replaces its child document instead of spawning a second runtime window.
+  let target = sharedRuntimeWindow;
+  try { if (!target || target.closed) target = null; } catch (_) { target = null; }
+  if (!target) {
+    // Match DexX's ChromeOS/Chromium popup request instead of silently asking
+    // for a normal tab. The controller remains an inherited-origin about:blank.
+    const popupFeatures = features || "popup=yes,width=1100,height=800,resizable=yes";
+    target = window.open("about:blank#N3XN_Runtime", "_blank", popupFeatures);
+    if (!target) return null;
+    sharedRuntimeWindow = target;
+  }
+  const written = writeN3xnRuntimeWindow(target, url, label);
+  if (!written) {
+    try { if (target.closed) sharedRuntimeWindow = null; } catch (_) { sharedRuntimeWindow = null; }
+  }
+  return written;
 }

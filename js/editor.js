@@ -160,8 +160,8 @@ function scheduleBiomeAnalysis(model, delay = 420) {
         capturedBatches[0].version > state.syncedVersion &&
         capturedBatches[capturedBatches.length - 1].version === version;
       const payload = canSendDeltas
-        ? { path, version, baseVersion: state.syncedVersion, edits: capturedBatches }
-        : { path, version, content: model.getValue() };
+        ? { path, version, baseVersion: state.syncedVersion, edits: capturedBatches, contentLength }
+        : { path, version, content: model.getValue(), contentLength };
       if (model.isDisposed?.()) return;
       setEditorProgress("loading", "Biome · " + (canSendDeltas ? "applying " + capturedBatches.length + " edit batches" : "syncing") + " " + path + " (" + Math.round(contentLength / 1024) + " KB)", null);
       setIntelligenceStatus("Biome · checking " + path);
@@ -1430,7 +1430,9 @@ export async function openMemoryFile(path, bytes, mime) {
       : new TextDecoder().decode(bytes);
   window.__n3xnActivePath = path;
   if (editor) {
-    const detected = detectLanguage(path);
+    let languagePath = path;
+    try { if (/^https?:\\/\\//i.test(path)) languagePath = new URL(path).pathname; } catch (_) {}
+    const detected = detectLanguage(languagePath);
     const lang = detected !== "plaintext" ? detected : ((mime || "").toLowerCase().includes("json") ? "json" : detected);
     try { await ensureMonacoLanguageDefinition(lang); }
     catch (error) { console.warn("[n3xn Monaco] Tokenizer load failed for memory file", path, error); }

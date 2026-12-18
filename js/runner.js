@@ -321,8 +321,17 @@ async function createRuntimePreview(path, source, title, runSettings = {}) {
   if (/type\s*=\s*["']?n3xn\/pyodide["']?/i.test(html)) html = injectRuntimeScript(html, pythonRuntimeBootstrap(token), true);
   if (/type\s*=\s*["']?n3xn\/(?:lua|sql|scheme|bf)["']?/i.test(html)) html = injectRuntimeScript(html, languageRuntimeBootstrap(token), true);
   const { url } = createBlobFromText(html, "text/html", "runtime:" + (path || title));
-  const frame = createVfsFrame({ src:url, title:"n3xn runtime: " + title, allow:IFRAME_ALLOW });
-  frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation");
+  // Apply the opaque-origin sandbox BEFORE assigning src so project code
+  // never gets an unsandboxed first navigation.
+  const frame = document.createElement("iframe");
+  frame.className = "preview-iframe";
+  frame.title = "n3xn runtime: " + title;
+  frame.referrerPolicy = "no-referrer";
+  frame.loading = "eager";
+  frame.allow = IFRAME_ALLOW;
+  frame.allowFullscreen = true;
+  frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation");
+  frame.src = url;
   showPreviewFrame(frame, title, null);
   if (activeRuntimeBridgeCleanup) activeRuntimeBridgeCleanup();
   const listener = event => {

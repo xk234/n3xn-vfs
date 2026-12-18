@@ -487,15 +487,48 @@ export function initEditor() {
 
   setMonacoBootState("loading", "Waiting for the service worker and local editor assets…");
   monacoLoading = (async () => {
-    // Monaco is loaded on demand from the pinned local 0.52.0 package. Do not
-    // hold editor creation on SW readiness or bulk-cache completion: both can
-    // already be satisfied while a stale acknowledgement is still pending.
+    // A fresh-origin visit has no controlling service worker yet. The Pages
+    // fallback returns index.html for /monaco/*, which Chromium then executes
+    // as loader.js ("Unexpected token '<'"). Wait for the app's SW bootstrap
+    // before using the local virtual path; use the exact pinned CDN package
+    // only as a bounded first-visit fallback if control cannot be established.
     window.__n3xnWarmMonacoOfflinePackage = requestMonacoOfflineWarm;
     window.__n3xnMonacoPackageReady = Promise.resolve({phase:"on-demand",version:"0.52.0"});
-    setMonacoBootState("loading", "Starting the pinned Monaco 0.52.0 runtime…");
+    setMonacoBootState("loading", "Waiting for the local Monaco runtime…");
+    let monacoSwControlled = !!navigator.serviceWorker?.controller;
+    if (!monacoSwControlled && "serviceWorker" in navigator) {
+      try {
+        const bootstrap = window.__n3xnSwReady;
+        if (bootstrap && typeof bootstrap.then === "function") {
+          await Promise.race([
+            bootstrap,
+            new Promise((_, reject) => setTimeout(() => reject(new Error("Service worker bootstrap timed out")), 20000))
+          ]);
+        } else {
+          await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise((_, reject) => setTimeout(() => reject(new Error("Service worker activation timed out")), 20000))
+          ]);
+        }
+      } catch (error) {
+        console.warn("[n3xn Monaco] Service worker bootstrap did not complete in time:", error);
+      }
+      monacoSwControlled = !!navigator.serviceWorker.controller;
+      if (!monacoSwControlled) {
+        await Promise.race([
+          new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once:true })),
+          new Promise(resolve => setTimeout(resolve, 2500))
+        ]);
+        monacoSwControlled = !!navigator.serviceWorker.controller;
+      }
+    }
+    const MONACO_MIN = monacoSwControlled
+      ? new URL("/monaco/min/", window.location.origin).href
+      : "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/";
+    if (!monacoSwControlled) {
+      console.warn("[n3xn Monaco] No controlling service worker; using pinned 0.52.0 CDN for this session. Reload after SW activation for offline-local mode.");
+    }
     // Full package caching is opt-in via window.__n3xnWarmMonacoOfflinePackage.
-    // Required editor modules load locally; any missing dependency is filled from the exact pinned version by the SW.
-    const MONACO_MIN = new URL("/monaco/min/", window.location.origin).href;
     const MONACO_VS = MONACO_MIN + "vs";
 
     // CRITICAL: never point the worker at htmlWorker.js directly — those files need AMD `define`.

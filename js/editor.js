@@ -832,14 +832,15 @@ export async function openFile(path) {
   }
   const text = decodeText(bytes, detectedEncoding.encoding);
   const lang = detectLanguage(path);
-  // Explicitly load the selected Monarch tokenizer/configuration before the
-  // model is attached. Relying only on onLanguage() can leave a model in
-  // plaintext when the language is first activated before its AMD module is ready.
-  try {
-    await ensureMonacoLanguageDefinition(lang);
-  } catch (error) {
+  // Never block opening a file on an optional language tokenizer. Monaco's
+  // AMD loader can report a syntax error globally (without rejecting its
+  // require() callback) when a proxy/CDN returns an HTML fallback as html.js.
+  // Create and attach the model immediately; registering the Monarch provider
+  // afterward re-tokenizes the already-open model.
+  const tokenizerLoad = ensureMonacoLanguageDefinition(lang).catch(error => {
     console.warn("[n3xn Monaco] Tokenizer load failed for", lang, "at", path, error);
-  }
+    setStatus("Opened " + path + " · syntax highlighting unavailable for " + lang);
+  });
   const knownLanguage = window.monaco.languages.getLanguages().some(item => item.id === lang);
   const resolvedLanguage = knownLanguage ? lang : "plaintext";
   const model = monaco.editor.createModel(text, resolvedLanguage);
@@ -849,6 +850,9 @@ export async function openFile(path) {
     console.warn("[n3xn Monaco] Could not apply language", resolvedLanguage, "to", path, error);
   }
   console.info("[n3xn Monaco] Opened", path, "as", resolvedLanguage);
+  // Keep the promise observed without delaying the UI or producing an
+  // unhandled rejection if an AMD module fails to load.
+  void tokenizerLoad;
   // Register this Monaco model with the new diagnostics/language tooling
   // lifecycle. Existing Monaco JS/TS services remain untouched.
   attachModel(model, { path, language: lang });

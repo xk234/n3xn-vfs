@@ -233,13 +233,115 @@ function showPreview(innerHtml, title, blobUrl) {
   });
 }
 
+let activeRuntimeBridgeCleanup = null;
+
 function showPreviewFrame(frame, title, blobUrl) {
   showPreview("", title, blobUrl);
   const body = document.querySelector("#preview-container .preview-body");
   if (body) body.replaceChildren(frame);
 }
 
+function runtimeToken() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function runtimeBridgeScript(token) {
+  return `
+(() => {
+  const token = ${JSON.stringify(token)};
+  const send = (kind, values) => {
+    try {
+      const text = (values || []).map(value => {
+        if (typeof value === "string") return value;
+        try { return JSON.stringify(value, (_key, item) => typeof item === "bigint" ? String(item) + "n" : item instanceof Error ? {name:item.name,message:item.message,stack:item.stack} : item, 2); }
+        catch (_) { return String(value); }
+      }).join(" ");
+      parent.postMessage({__n3xnRuntime:true, token, kind, text:String(text).slice(0,12000)}, "*");
+    } catch (_) {}
+  };
+  ["log","info","warn","error","debug","dir","table"].forEach(method => {
+    const original = console[method]?.bind(console);
+    console[method] = (...args) => { send(method, args); try { original?.(...args); } catch (_) {} };
+  });
+  addEventListener("error", event => send("error", [event.message || "Runtime error", event.filename, event.lineno ? event.lineno + ":" + event.colno : ""]));
+  addEventListener("unhandledrejection", event => send("error", ["Unhandled promise rejection", event.reason?.stack || event.reason]));
+  send("info", ["Runtime bridge connected"]);
+})();`;
+}
+
+function pythonRuntimeBootstrap(token) {
+  return `
+(async () => {
+  const scripts = Array.from(document.querySelectorAll('script[type="n3xn/pyodide"]'));
+  if (!scripts.length) return;
+  const send = (kind, text) => { try { parent.postMessage({__n3xnRuntime:true, token:${JSON.stringify(token)}, kind, text:String(text).slice(0,12000)}, "*"); } catch (_) {} };
+  try {
+    const mapped = !!document.querySelector('base[data-n3xn-vfs-base]');
+    const base = mapped ? new URL("/__pyodide__/v0.26.2/full/", document.baseURI).href : "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/";
+    send("info", "Loading isolated Pyodide runtime…");
+    await new Promise((resolve, reject) => {
+      if (window.loadPyodide) return resolve();
+      const script = document.createElement("script");
+      script.src = base + "pyodide.js"; script.onload = resolve;
+      script.onerror = () => reject(new Error("Could not load Pyodide from " + base));
+      document.head.appendChild(script);
+    });
+    const pyodide = await loadPyodide({indexURL:base, stdout:text=>send("log",text), stderr:text=>send("error",text)});
+    for (const node of scripts) {
+      let code = node.textContent || "";
+      if (node.hasAttribute("src")) {
+        const url = new URL(node.getAttribute("src"), document.baseURI);
+        const response = await fetch(url.href);
+        if (!response.ok) throw new Error("Python source request failed (" + response.status + "): " + url.href);
+        code = await response.text();
+      }
+      send("info", "Running Python " + (node.getAttribute("src") || "(inline)"));
+      const result = await pyodide.runPythonAsync(code);
+      if (result !== undefined && result !== null) { try { send("result", result.toString()); } catch (_) {} try { result.destroy?.(); } catch (_) {} }
+    }
+    send("info", "Python execution complete");
+  } catch (error) { send("error", error?.stack || error?.message || String(error)); }
+})();`;
+}
+
+function injectRuntimeScript(source, scriptText, atEnd = false) {
+  const tag = "<script>" + scriptText.replace(/<\\/script/gi, "<\\\\/script") + "</script>";
+  if (atEnd) return /<\\/body\\s*>/i.test(source) ? source.replace(/<\\/body\\s*>/i, tag + "</body>") : source + tag;
+  return /<head\\b[^>]*>/i.test(source) ? source.replace(/(<head\\b[^>]*>)/i, "$1" + tag) : tag + source;
+}
+
+function normalizeRuntimeMarkup(source) {
+  return String(source).replace(/<stylesheet\\b([^>]*)\\/?\\s*>/gi, (_match, attrs) => '<link rel="stylesheet"' + attrs + ">").replace(/<\\/stylesheet\\s*>/gi, "");
+}
+
+async function createRuntimePreview(path, source, title) {
+  const token = runtimeToken();
+  let html = normalizeRuntimeMarkup(String(source));
+  if (path) html = await prepareVfsMappedHtml(path, html);
+  html = html.replace(/<html\\b([^>]*)>/i, (_match, attrs) => '<html' + attrs + ' data-n3xn-token="' + token + '">');
+  html = injectRuntimeScript(html, runtimeBridgeScript(token));
+  if (/type\\s*=\\s*["']?n3xn\\/pyodide["']?/i.test(html)) html = injectRuntimeScript(html, pythonRuntimeBootstrap(token), true);
+  const { url } = createBlobFromText(html, "text/html", "runtime:" + (path || title));
+  const frame = createVfsFrame({ src:url, title:"n3xn runtime: " + title, allow:IFRAME_ALLOW });
+  frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation");
+  showPreviewFrame(frame, title, url);
+  if (activeRuntimeBridgeCleanup) activeRuntimeBridgeCleanup();
+  const listener = event => {
+    if (event.source !== frame.contentWindow || !event.data || event.data.__n3xnRuntime !== true || event.data.token !== token) return;
+    const kind = String(event.data.kind || "log");
+    const cls = kind === "error" ? "err" : kind === "info" || kind === "result" ? "ok" : "out";
+    termPrint("[" + kind + "] " + String(event.data.text || ""), cls);
+  };
+  window.addEventListener("message", listener);
+  activeRuntimeBridgeCleanup = () => window.removeEventListener("message", listener);
+  window.__n3xnRuntimeMonitor?.registerStandaloneTarget(title || "n3xn-preview", frame.contentWindow);
+  return url;
+}
+
 export function hidePreview() {
+  if (activeRuntimeBridgeCleanup) { activeRuntimeBridgeCleanup(); activeRuntimeBridgeCleanup = null; }
   const container = document.getElementById("preview-container");
   const monaco = document.getElementById("monaco-container");
   const split = document.getElementById("editor-split");
@@ -345,13 +447,7 @@ export async function runHtml(path) {
   } catch (error) {
     console.warn("[n3xn] CDN offline rewrite skipped:", error);
   }
-  source = await prepareVfsMappedHtml(path, source, runSettings);
-  const { url } = createBlobFromText(source, "text/html", "html:" + path);
-  const frame = createVfsFrame({ src: url, title: `n3xn preview: ${path}`, allow: IFRAME_ALLOW });
-  // Untrusted project code must not share the VFS origin. In particular, an
-  // opaque sandbox prevents it from reading or modifying run-capability data.
-  frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation");
-  showPreviewFrame(frame, `HTML · ${path}`, url);
+  const url = await createRuntimePreview(path, source, `HTML · ${path}`);
   termPrint(`HTML preview (in-app): ${path}`, "ok");
   return url;
 }
@@ -501,90 +597,10 @@ export async function evaluateJsRepl(code, log = termPrint) {
 /* ========== 3. JS → terminal REPL (+ optional blob window) ========== */
 export async function runJs(path) {
   const code = await readText(path);
-  termPrint(`Running JS (REPL) ${path}…`, "out");
-  try {
-    await evaluateJsRepl(code, termPrint);
-  } catch (_) {
-    /* errors already printed */
-  }
-  termPrint("Done", "ok");
-
-  // Also open a blob runner window with the same pretty console (optional second view)
-  const name = path.split("/").pop();
-  const page = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8"/>
-  <title>n3xn JS · ${escapeHtml(name)}</title>
-  <style>
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{background:#0a0a0f;color:#e8e8f0;font-family:ui-monospace,monospace;font-size:13px}
-    #bar{padding:10px 14px;background:#111;border-bottom:1px solid #222;display:flex;gap:12px;align-items:center}
-    #bar strong{color:#fff;text-shadow:0 0 8px #fff}
-    #log{padding:12px 14px;white-space:pre-wrap;word-break:break-all;min-height:50vh}
-    .log-log{color:#aaa}.log-info{color:#8af}.log-warn{color:#fa0}
-    .log-error{color:#f66}.log-result{color:#4f8;margin-top:8px;border-top:1px solid #222;padding-top:8px}
-    .log-dir{color:#c4b5fd}.log-debug{color:#64748b}
-  </style>
-</head>
-<body>
-  <div id="bar"><strong>n3xn</strong><span>JS REPL</span><span style="opacity:.5">${escapeHtml(path)}</span></div>
-  <div id="log"></div>
-  <script>
-    const logEl = document.getElementById('log');
-    function inspect(val) {
-      if (val === undefined) return 'undefined';
-      if (val === null) return 'null';
-      if (typeof val === 'function') return Function.prototype.toString.call(val).slice(0, 200);
-      if (typeof val === 'string') return JSON.stringify(val);
-      if (typeof val !== 'object') return String(val);
-      try { return JSON.stringify(val, null, 2); } catch { return String(val); }
-    }
-    function append(cls, args) {
-      const line = document.createElement('div');
-      line.className = cls;
-      line.textContent = args.map(a => typeof a === 'string' ? a : inspect(a)).join(' ');
-      logEl.appendChild(line);
-    }
-    const methods = ['log','info','warn','error','dir','debug'];
-    const orig = {};
-    methods.forEach(m => {
-      orig[m] = console[m];
-      console[m] = (...a) => {
-        append('log-' + (m === 'log' ? 'log' : m), m === 'log' ? a : ['[' + m + ']', ...a]);
-        orig[m].apply(console, a);
-      };
-    });
-    window.onerror = (msg, s, line, col) => append('log-error', [msg + (line ? ' @ ' + line + ':' + col : '')]);
-    window.addEventListener('unhandledrejection', e => append('log-error', ['Unhandled: ' + e.reason]));
-    (async () => {
-      try {
-        const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
-        const src = ${JSON.stringify(code)};
-        // same wrap as host REPL (simplified: try return (expr))
-        let result;
-        try {
-          result = await new AsyncFunction('return (async () => {\n' + src + '\n})()')();
-        } catch {
-          result = await new AsyncFunction(src)();
-        }
-        if (result !== undefined) append('log-result', ['=>', result]);
-      } catch (e) {
-        append('log-error', [e && e.stack ? e.stack : String(e)]);
-      }
-    })();
-  <\/script>
-</body>
-</html>`;
-  try {
-    const { url } = createBlobFromText(page, "text/html", `js-runner:${path}`);
-    openRuntimeWindow(url, `js-runner:${path}`);
-    termPrintLink("[blob window]", url);
-    return url;
-  } catch (e) {
-    termPrint("Blob window skipped: " + (e.message || e), "out");
-    return null;
-  }
+  const safeCode = code.replace(/<\\/script/gi, "<\\\\/script");
+  const page = `<!doctype html><html><head><meta charset="utf-8"><title>n3xn JS · ${escapeHtml(path)}</title></head><body><script type="module">\\n${safeCode}\\n</script></body></html>`;
+  termPrint("Running JavaScript in isolated current-window preview: " + path, "out");
+  return createRuntimePreview(path, page, "JavaScript · " + path);
 }
 
 /* ========== 4. Image ========== */
@@ -771,19 +787,13 @@ export async function runN3SiteFile(path) {
 
 /* ========== Python (Pyodide) ========== */
 export async function runPython(path) {
-  const py = await import("./python.js");
-  py.setPythonLogger((msg, cls) => {
-    const el = document.getElementById("terminal-output");
-    if (el) {
-      const line = document.createElement("div");
-      line.className = cls || "out";
-      line.textContent = msg;
-      el.appendChild(line);
-      el.scrollTop = el.scrollHeight;
-    }
-  });
-  await py.runPythonFile(path, (p) => import("./fs.js").then((fs) => fs.readFile(p)));
-  termPrint(`Python finished: ${path}`, "ok");
+  const code = await readText(path);
+  const mayRun = await securityReview.reviewSource(code, path, { title: "Run Python: " + path });
+  if (!mayRun) { const error = new Error("Run cancelled after security review"); error.code = "N3XN_RUN_CANCELLED"; throw error; }
+  const safeCode = code.replace(/<\\/script/gi, "<\\\\/script");
+  const page = `<!doctype html><html><head><meta charset="utf-8"><title>n3xn Python · ${escapeHtml(path)}</title></head><body><script type="n3xn/pyodide">\\n${safeCode}\\n</script></body></html>`;
+  termPrint("Running Python in isolated current-window preview: " + path, "out");
+  return createRuntimePreview(path, page, "Python · " + path);
 }
 
 /* ========== Dispatcher ========== */
@@ -892,18 +902,14 @@ export async function runCodeInPlace(type, code, opts = {}) {
     return nm.runNmath(code, { log });
   }
   if (t === "js" || t === "javascript") {
-    return evaluateJsRepl(code, log);
+    const safeCode = String(code).replace(/<\\/script/gi, "<\\\\/script");
+    const page = `<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module">\\n${safeCode}\\n</script></body></html>`;
+    return createRuntimePreview(null, page, "Inline JavaScript");
   }
   if (t === "python" || t === "py") {
-    const { runPythonCode } = await import("./python.js").catch(() => ({}));
-    if (typeof runPythonCode === "function") return runPythonCode(code);
-    // fallback: temp not used — call pyodide if global
-    if (window.__n3xnPyodide) {
-      const r = await window.__n3xnPyodide.runPythonAsync(code);
-      log(String(r ?? "ok"), "ok");
-      return r;
-    }
-    throw new Error("Python runtime not ready");
+    const safeCode = String(code).replace(/<\\/script/gi, "<\\\\/script");
+    const page = `<!doctype html><html><head><meta charset="utf-8"></head><body><script type="n3xn/pyodide">\\n${safeCode}\\n</script></body></html>`;
+    return createRuntimePreview(null, page, "Inline Python");
   }
   if (t === "lua") {
     const lr = await import("./lang-runner.js");

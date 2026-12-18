@@ -132,14 +132,20 @@ async function analyze(message) {
   const path = normalizePath(message.path);
   const content = String(message.content ?? "");
   const update = openSourceFile(workspace, projectKey, path, content, message.version);
-  if (update.unchanged) return { diagnostics: [], errorCount: 0, unchanged: true };
+  if (update.unchanged) {
+    const previous = openDocuments.get(path);
+    return previous?.analysis || { diagnostics: [], errorCount: 0, unchanged: true };
+  }
   const result = workspace.pullDiagnostics({
     projectKey,
     path,
     categories: ["syntax", "lint", "action"],
     pullCodeActions: false
   });
-  return { diagnostics: mapDiagnostics(result.diagnostics, content), errorCount: Number(result.errors) || 0 };
+  const analysis = { diagnostics: mapDiagnostics(result.diagnostics, content), errorCount: Number(result.errors) || 0 };
+  const previous = openDocuments.get(path);
+  if (previous) previous.analysis = analysis;
+  return analysis;
 }
 async function format(message, safeFixes = false) {
   const { workspace, projectKey } = await ensureBiome(message.requestId);

@@ -3061,15 +3061,17 @@ async function genericCdnProxy(req, url) {
 
   const cache = await caches.open(CDN_CACHE);
   const hit = (await cache.match(req)) || (await cache.match(remote));
-  if (hit) return hit;
+  if (hit) return pyodideRuntimeCors(hit, req.method);
   try {
     const res = await fetch(remote, { mode: "cors", credentials: "omit", redirect: "follow" });
-    if (!res.ok) return res;
+    if (!res.ok) return pyodideRuntimeCors(res, req.method);
     const buf = await res.arrayBuffer();
     const ct = res.headers.get("Content-Type") || mimeFor(remote);
-    return putBoth(cache, req.url, remote, buf, ct);
+    const cached = await putBoth(cache, req.url, remote, buf, ct);
+    return pyodideRuntimeCors(cached, req.method);
   } catch {
-    return (await cache.match(req)) || new Response("/* cdn offline */", { status: 503 });
+    const fallback = await cache.match(req);
+    return pyodideRuntimeCors(fallback || new Response("/* cdn offline */", { status: 503 }), req.method);
   }
 }
 

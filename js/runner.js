@@ -287,7 +287,9 @@ function injectRuntimeScript(source, scriptText, atEnd = false) {
 function normalizeRuntimeMarkup(source) {
   return String(source)
     .replace(/<stylesheet\b([^>]*)\/?\s*>/gi, (_match, attrs) => '<link rel="stylesheet"' + attrs + ">")
-    .replace(/<\/stylesheet\s*>/gi, "");
+    .replace(/<\/stylesheet\s*>/gi, "")
+    // Be forgiving of the common XML-style self-closing external script form.
+    .replace(/<script\b([^>]*?\bsrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)[^>]*?)\s*\/>/gi, "<script$1></script>");
 }
 
 async function createRuntimePreview(path, source, title) {

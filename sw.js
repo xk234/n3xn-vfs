@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.182-beta — isolated shared runtime, VFS mapping, offline Intelligence and CRT byte-rain */
-const SHELL = "n3xn-shell-v4-0-182";
+/* n3xn VFS SW v4.0.183-beta — isolated shared runtime, VFS mapping, offline Intelligence and CRT byte-rain */
+const SHELL = "n3xn-shell-v4-0-183";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

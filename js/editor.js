@@ -107,7 +107,10 @@ async function requestBiome(type, payload = {}) {
   const worker = await ensureBiomeWorker();
   const requestId = "biome-" + (++biomeRequestSequence);
   return new Promise((resolve, reject) => {
-    const timeoutMs = type === "initialize" ? 25000 : 15000;
+    const contentLength = typeof payload.content === "string" ? payload.content.length : 0;
+    const timeoutMs = type === "initialize" ? 25000 :
+      contentLength >= 2_000_000 ? 120000 :
+      contentLength >= 500_000 ? 60000 : 30000;
     const timer = setTimeout(() => {
       biomePending.delete(requestId);
       reject(new Error("Biome " + type + " request timed out after " + Math.round(timeoutMs / 1000) + " seconds"));
@@ -131,11 +134,8 @@ function scheduleBiomeAnalysis(model, delay = 420) {
       if (!biomeInstalled || model.isDisposed?.()) return;
       const version = model.getVersionId?.() || 0;
       const content = model.getValue();
-      if (content.length > 1500000) {
-        setIntelligenceStatus("Biome skipped · file exceeds 1.5 MB safety limit");
-        return;
-      }
-      setEditorProgress("loading", "Biome · preparing " + path, null);
+      if (model.isDisposed?.()) return;
+      setEditorProgress("loading", "Biome · preparing " + path + " (" + Math.round(content.length / 1024) + " KB)", null);
       setIntelligenceStatus("Biome · checking " + path);
       const result = await requestBiome("analyze", { path, content, version });
       if (model.isDisposed?.() || (model.getVersionId?.() || 0) !== version) {
@@ -158,7 +158,13 @@ function scheduleBiomeAnalysis(model, delay = 420) {
       setEditorProgress("error", "Biome · " + (error.message || error), 100);
       setIntelligenceStatus("Biome unavailable · " + (error.message || error));
     }
-  }, delay);
+  }, (() => {
+    const length = Number(model.getValueLength?.() || 0);
+    // Larger documents get a longer quiet window so rapid edits collapse into
+    // one worker update instead of repeatedly parsing the entire file.
+    const adaptiveDelay = length >= 2_000_000 ? 1800 : length >= 750_000 ? 1200 : length >= 250_000 ? 800 : delay;
+    return Math.max(delay, adaptiveDelay);
+  })());
   biomeTimers.set(model, timer);
 }
 function bindIntelligenceControls() {
@@ -179,7 +185,8 @@ function bindIntelligenceControls() {
         await ensureBiomeWorker();
         setEditorProgress("complete", "Biome · installed and ready", 100);
         setIntelligenceStatus("Biome " + BIOME_VERSION + " installed locally");
-        for (const tab of openTabs) if (tab.model) scheduleBiomeAnalysis(tab.model, 0);
+        const activeTab = openTabs.find(tab => tab.path === activePath);
+        if (activeTab?.model) scheduleBiomeAnalysis(activeTab.model, 650);
       } catch (error) {
         setIntelligenceStatus("install failed · " + (error.message || error));
         console.error("[n3xn Intelligence] Biome installation failed:", error);

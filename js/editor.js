@@ -7,6 +7,7 @@ import * as fs from "./fs.js";
 import * as modal from "./modal.js";
 import { decodeText, detectTextEncoding, encodeText, isProbablyText } from "./encoding.js";
 import { attachModel, detachModel, getModelRecord, onDiagnostics, publishDiagnostics } from "../intelligence/core/editor-manager.js";
+import { detectLanguage as detectIntelligenceLanguage } from "../intelligence/core/detect.js";
 import { loadManifest as loadIntelligenceManifest, updateTool as updateIntelligenceTool } from "../intelligence/core/registry.js";
 import { createIntelligenceWorker } from "../intelligence/offline/worker-loader.js";
 import { installBiomeWasm, isBiomeInstalled, BIOME_VERSION } from "../intelligence/offline/biome-installer.js";
@@ -1132,6 +1133,10 @@ function detectLanguage(path) {
   try {
     const builtin = window.__n3xnResolveBuiltinLanguage?.(path);
     if (builtin) return builtin;
+  } catch (_) {}
+  try {
+    const detected = detectIntelligenceLanguage(path);
+    if (detected?.language && detected.language !== "plaintext") return detected.language;
   } catch (_) {}
   const ext = lower.includes(".") ? lower.split(".").pop() : "";
   const map = {

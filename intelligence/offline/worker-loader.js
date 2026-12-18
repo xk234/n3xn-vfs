@@ -9,10 +9,19 @@ export function resolveWorkerUrl(relativePath) {
 async function waitForController(timeoutMs = 6000) {
   if (navigator.serviceWorker?.controller) return true;
   if (!("serviceWorker" in navigator)) return false;
-  return Promise.race([
-    new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", () => resolve(true), { once: true })),
-    new Promise(resolve => setTimeout(() => resolve(false), Math.max(250, timeoutMs)))
-  ]).then(controlled => !!(controlled && navigator.serviceWorker.controller));
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      navigator.serviceWorker.removeEventListener("controllerchange", onChange);
+      resolve(!!(value && navigator.serviceWorker.controller));
+    };
+    const onChange = () => finish(true);
+    const timer = setTimeout(() => finish(false), Math.max(250, timeoutMs));
+    navigator.serviceWorker.addEventListener("controllerchange", onChange);
+  });
 }
 export async function verifyWorkerAsset(url) {
   const target = new URL(url);

@@ -448,7 +448,7 @@ export async function runHtml(path) {
   } catch (error) {
     console.warn("[n3xn] CDN offline rewrite skipped:", error);
   }
-  const url = await createRuntimePreview(path, source, `HTML · ${path}`);
+  const url = await createRuntimePreview(path, source, `HTML · ${path}`, runSettings);
   termPrint(`HTML preview (in-app): ${path}`, "ok");
   return url;
 }

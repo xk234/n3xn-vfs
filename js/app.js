@@ -201,6 +201,8 @@ function renderOpenEditors() {
   const count = document.getElementById("open-editors-count");
   if (!host) return;
   const tabs = ed.getOpenEditors?.() || [];
+  const active = tabs.find(tab => tab.path === tab.activePath);
+  if (active) activeTreePath = active.path;
   if (count) count.textContent = tabs.length ? String(tabs.length) : "";
   host.replaceChildren();
   for (const tab of tabs) {

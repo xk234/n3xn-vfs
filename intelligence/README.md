@@ -32,7 +32,7 @@ The editor loads the Intelligence manifest and attaches opened Monaco models to 
 
 | Engine | Role | Runtime |
 |---|---|---|
-| Biome WASM 2.6.11 | First real lint/format engine for JS/TS/JSX/TSX, JSON, CSS, HTML, GraphQL, YAML and Markdown | Dedicated worker + locally installed WASM |
+| Biome WASM 2.6.11 | First real lint/format engine for JS/TS/JSX/TSX, JSON, CSS, HTML, GraphQL, YAML, Markdown and MDX | Dedicated worker + locally installed WASM |
 | ESLint | Compatibility for ESLint-specific rules and plugins | Dedicated worker; JavaScript runtime exception |
 | Tree-sitter | Incremental syntax trees, structural parsing and symbol queries | Dedicated worker + pinned WASM runtime and grammars |
 | Monaco native JS/TS | Existing language services | Retained; no duplicate provider registration |

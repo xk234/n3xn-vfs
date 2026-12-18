@@ -98,19 +98,41 @@ function mapDiagnostics(diagnostics, content) {
     };
   });
 }
+const openDocuments = new Map();
+
 function openSourceFile(workspace, projectKey, path, content, version) {
-  try { workspace.closeFile({ projectKey, path }); } catch (_) {}
-  workspace.openFile({
-    projectKey,
-    path,
-    content: { type: "fromClient", content: String(content ?? ""), version: Number(version) || 0 }
-  });
+  const text = String(content ?? "");
+  const nextVersion = Number(version) || 0;
+  const previous = openDocuments.get(path);
+  if (previous && previous.content === text) {
+    return { unchanged: true, version: previous.version };
+  }
+  if (previous) {
+    // Keep the document open so Biome can reuse its syntax-node cache and
+    // incrementally reparse the changed version instead of starting from zero.
+    workspace.changeFile({
+      projectKey,
+      path,
+      content: text,
+      version: Math.max(nextVersion, previous.version + 1)
+    });
+  } else {
+    workspace.openFile({
+      projectKey,
+      path,
+      persistNodeCache: true,
+      content: { type: "fromClient", content: text, version: nextVersion }
+    });
+  }
+  openDocuments.set(path, { content: text, version: nextVersion });
+  return { unchanged: false, version: nextVersion };
 }
 async function analyze(message) {
   const { workspace, projectKey } = await ensureBiome(message.requestId);
   const path = normalizePath(message.path);
   const content = String(message.content ?? "");
-  openSourceFile(workspace, projectKey, path, content, message.version);
+  const update = openSourceFile(workspace, projectKey, path, content, message.version);
+  if (update.unchanged) return { diagnostics: [], errorCount: 0, unchanged: true };
   const result = workspace.pullDiagnostics({
     projectKey,
     path,

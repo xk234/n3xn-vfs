@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "system": "n3xn-monaco-plugins",
+  "plugins": [
+    {
+      "id": "monaco-workbench",
+      "version": "1.0.0",
+      "module": "../monaco-workbench.js",
+      "enabled": true
+    }
+  ]
+}

@@ -29,7 +29,8 @@
         "html",
         "graphql",
         "yaml",
-        "markdown"
+        "markdown",
+        "mdx"
       ],
       "targetVersion": "2.6.11"
     },

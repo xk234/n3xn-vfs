@@ -1431,7 +1431,7 @@ export async function openMemoryFile(path, bytes, mime) {
   window.__n3xnActivePath = path;
   if (editor) {
     let languagePath = path;
-    try { if (/^https?:\\/\\//i.test(path)) languagePath = new URL(path).pathname; } catch (_) {}
+    try { if (/^https?:\/\//i.test(path)) languagePath = new URL(path).pathname; } catch (_) {}
     const detected = detectLanguage(languagePath);
     const lang = detected !== "plaintext" ? detected : ((mime || "").toLowerCase().includes("json") ? "json" : detected);
     try { await ensureMonacoLanguageDefinition(lang); }
@@ -1442,7 +1442,7 @@ export async function openMemoryFile(path, bytes, mime) {
       switchTo(path);
       return path;
     }
-    const modelUri = /^https?:\\/\\//i.test(path) ? monaco.Uri.parse(path) : undefined;
+    const modelUri = /^https?:\/\//i.test(path) ? monaco.Uri.parse(path) : undefined;
     const model = monaco.editor.createModel(text, knownLanguage ? lang : "plaintext", modelUri);
     attachModel(model, { path, language: lang });
     const tab = { path, model, media: false, dirty: false, viewState: null, language: lang, encoding: "utf-8", bom: false, mime: mime || "text/plain", originalBytes: typeof bytes === "string" ? new TextEncoder().encode(bytes) : new Uint8Array(bytes), external: /^https?:\/\//i.test(path), readOnly: /^https?:\/\//i.test(path) };

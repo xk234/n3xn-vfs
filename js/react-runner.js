@@ -120,8 +120,12 @@ const IMPORT_RE =
 async function collectGraph(entryPath, log = () => {}) {
   const Babel = await ensureBabel();
   const modules = new Map(); // path -> { code, css? }
-  const queue = [normalize(entryPath)];
+  const entry = normalize(entryPath);
+  const root = dirname(entry);
+  const selfOnly = root === "/";
+  const queue = [entry];
   const seen = new Set();
+  const allowed = path => !selfOnly && (path === root || path.startsWith(root.replace(/\/$/, "") + "/"));
 
   while (queue.length) {
     const path = queue.shift();
@@ -177,6 +181,10 @@ async function collectGraph(entryPath, log = () => {}) {
     for (const spec of deps) {
       const r = resolveImport(spec, real);
       if (r.type === "vfs") {
+        if (!allowed(r.path)) {
+          log("blocked import outside permitted run folder: " + spec, "err");
+          continue;
+        }
         queue.push(r.path);
       }
     }

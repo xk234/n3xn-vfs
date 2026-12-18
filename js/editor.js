@@ -171,7 +171,7 @@ function bindIntelligenceControls() {
     install.addEventListener("click", async () => {
       install.disabled = true;
       try {
-        await installBiomeWasm({ onProgress: progress => setIntelligenceStatus(progress.message || progress.phase || "installing") });
+        await installBiomeWasm({ onProgress: progress => { const message = progress.message || progress.phase || "installing"; setIntelligenceStatus(message); setEditorProgress("loading", message, progress.phase === "complete" || progress.phase === "already-installed" || progress.phase === "cache-recovered" ? 100 : null); } });
         biomeInstalled = true;
         updateIntelligenceTool("biome", { status: "ready" });
         biomeWorker = null;

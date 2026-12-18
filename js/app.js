@@ -224,6 +224,20 @@ function renderOpenEditors() {
     host.appendChild(row);
   }
 }
+async function createChildInFolder(parentPath, type) {
+  const name = await modal.prompt(type === "dir" ? "New folder name:" : "New file name:", type === "dir" ? "folder" : "untitled.txt", {title:type === "dir" ? "New folder" : "New file",maxLength:255});
+  if (!name || !name.trim() || name.includes("/") || name.includes("\\")) return;
+  const target = parentPath === "/" ? "/" + name.trim() : parentPath + "/" + name.trim();
+  try {
+    if (type === "dir") await fs.mkdir(target,{parents:true});
+    else await fs.writeFile(target,new TextEncoder().encode(""),{mime:"text/plain"});
+    if (type === "dir") expandedVfsDirs.add(target);
+    await refreshTree();
+    if (type === "file") await ed.openFile(target);
+  } catch (error) {
+    await modal.alert(String(error.message || error),{title:"Explorer"});
+  }
+}
 function renderVfsTreeNode(container, node, path, depth) {
   if (!node || node.type !== "dir") return;
   const entries = Object.entries(node.children || {})
@@ -284,8 +298,8 @@ function renderVfsTreeNode(container, node, path, depth) {
         ? [{id:"new-file",title:"New file"},{id:"new-folder",title:"New folder"},{id:"delete",title:"Delete"}]
         : [{id:"rename",title:"Rename"},{id:"delete",title:"Delete"},{id:"download",title:"Download"}];
       const action = await modal.choose({title:"Explorer",message:full,options});
-      if (action === "new-file") document.getElementById("btn-new-file")?.click();
-      else if (action === "new-folder") document.getElementById("btn-new-folder")?.click();
+      if (action === "new-file") await createChildInFolder(full,"file");
+      else if (action === "new-folder") await createChildInFolder(full,"dir");
       else if (action === "download") downloadPath(full);
       else if (action === "delete" && await modal.confirm("Delete " + full + "?",{title:"Delete item",danger:true,okText:"Delete"})) {
         await fs.removeRecursive(full);

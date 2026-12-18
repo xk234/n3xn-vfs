@@ -574,9 +574,9 @@ export async function evaluateJsRepl(code, log = termPrint) {
 export async function runJs(path) {
   const code = await readText(path);
   const safeCode = code.replace(/<\/script/gi, "<\\/script");
-  const page = \`<!doctype html><html><head><meta charset="utf-8"><title>n3xn JS · \${escapeHtml(path)}</title></head><body><script type="module">
-\${safeCode}
-</script></body></html>\`;
+  const page = `<!doctype html><html><head><meta charset="utf-8"><title>n3xn JS · ${escapeHtml(path)}</title></head><body><script type="module">
+${safeCode}
+</script></body></html>`;
   termPrint("Running JavaScript in isolated current-window preview: " + path, "out");
   return createRuntimePreview(path, page, "JavaScript · " + path);
 }
@@ -769,9 +769,9 @@ export async function runPython(path) {
   const mayRun = await securityReview.reviewSource(code, path, { title: "Run Python: " + path });
   if (!mayRun) { const error = new Error("Run cancelled after security review"); error.code = "N3XN_RUN_CANCELLED"; throw error; }
   const safeCode = code.replace(/<\/script/gi, "<\\/script");
-  const page = \`<!doctype html><html><head><meta charset="utf-8"><title>n3xn Python · \${escapeHtml(path)}</title></head><body><script type="n3xn/pyodide">
-\${safeCode}
-</script></body></html>\`;
+  const page = `<!doctype html><html><head><meta charset="utf-8"><title>n3xn Python · ${escapeHtml(path)}</title></head><body><script type="n3xn/pyodide">
+${safeCode}
+</script></body></html>`;
   termPrint("Running Python in isolated current-window preview: " + path, "out");
   return createRuntimePreview(path, page, "Python · " + path);
 }
@@ -883,16 +883,16 @@ export async function runCodeInPlace(type, code, opts = {}) {
   }
   if (t === "js" || t === "javascript") {
     const safeCode = String(code).replace(/<\/script/gi, "<\\/script");
-    const page = \`<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module">
-\${safeCode}
-</script></body></html>\`;
+    const page = `<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module">
+${safeCode}
+</script></body></html>`;
     return createRuntimePreview(null, page, "Inline JavaScript");
   }
   if (t === "python" || t === "py") {
     const safeCode = String(code).replace(/<\/script/gi, "<\\/script");
-    const page = \`<!doctype html><html><head><meta charset="utf-8"></head><body><script type="n3xn/pyodide">
-\${safeCode}
-</script></body></html>\`;
+    const page = `<!doctype html><html><head><meta charset="utf-8"></head><body><script type="n3xn/pyodide">
+${safeCode}
+</script></body></html>`;
     return createRuntimePreview(null, page, "Inline Python");
   }
   if (t === "lua") {

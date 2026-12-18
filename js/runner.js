@@ -292,10 +292,10 @@ function normalizeRuntimeMarkup(source) {
     .replace(/<script\b([^>]*?\bsrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)[^>]*?)\s*\/>/gi, "<script$1></script>");
 }
 
-async function createRuntimePreview(path, source, title) {
+async function createRuntimePreview(path, source, title, runSettings = {}) {
   const token = runtimeToken();
   let html = normalizeRuntimeMarkup(String(source));
-  if (path) html = await prepareVfsMappedHtml(path, html);
+  if (path) html = await prepareVfsMappedHtml(path, html, runSettings);
   html = html.replace(/<html\b([^>]*)>/i, (_match, attrs) => '<html' + attrs + ' data-n3xn-token="' + token + '">');
   html = injectRuntimeScript(html, runtimeBridgeScript(token));
   if (/type\s*=\s*["']?n3xn\/pyodide["']?/i.test(html)) html = injectRuntimeScript(html, pythonRuntimeBootstrap(token), true);

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "system": "n3xn-intelligence",
-  "systemVersion": "0.2.0",
+  "systemVersion": "0.3.0",
   "monacoVersion": "0.52.0",
   "execution": {
     "networkAtRuntime": false,

@@ -531,6 +531,15 @@ document.getElementById("btn-explorer-collapse")?.addEventListener("click", () =
   refreshTree();
 });
 window.addEventListener("n3xn-editors-changed", renderOpenEditors);
+document.querySelector('[data-explorer-section="open-editors"]')?.addEventListener("click", event => {
+  const button = event.currentTarget;
+  const list = document.getElementById("open-editors-list");
+  const expanded = button.getAttribute("aria-expanded") !== "true";
+  button.setAttribute("aria-expanded",String(expanded));
+  if (list) list.hidden = !expanded;
+  const chevron = button.querySelector(".section-chevron");
+  if (chevron) chevron.textContent = expanded ? "▾" : "▸";
+});
 
 // ========== SIDEBAR ACTIONS ==========
 

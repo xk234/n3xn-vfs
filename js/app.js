@@ -219,7 +219,7 @@ function renderOpenEditors() {
     icon.className = "vscode-file-icon";
     icon.style.setProperty("--file-icon-color", color);
     icon.textContent = glyph;
-    if (isSeti) applySetiIcon(icon,tab.name || tab.path.split("/").pop());
+    if (isSeti || window.__n3xnSetiReady) applySetiIcon(icon,tab.name || tab.path.split("/").pop(),{isDir:false,parent:tab.path.split("/").slice(-2,-1)[0] || ""});
     const label = document.createElement("span");
     label.className = "open-editor-name";
     label.textContent = tab.name || tab.path.split("/").pop();

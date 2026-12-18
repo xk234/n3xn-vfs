@@ -55,8 +55,8 @@ export function createBootEffects(canvas, onBytes = () => {}) {
       for (let y = (tick * 2) % 8; y < height; y += 8) {
         ctx.fillStyle = "rgba(255,255,255,.025)"; ctx.fillRect(0, y, width, 1);
       }
-      for (const column of columns) {
-        const tapeLength = Math.max(1, byteTape.length);
+      if (byteTape.length) for (const column of columns) {
+        const tapeLength = byteTape.length;
         for (let trail = 0; trail < column.trail; trail++) {
           const index = (column.offset + tick + trail * 3 + column.phase) % tapeLength;
           const glyph = byteTape[index] || "0";
@@ -82,7 +82,7 @@ export function createBootEffects(canvas, onBytes = () => {}) {
       ctx.font = "9px ui-monospace, monospace"; ctx.fillStyle = "#32d982";
       ctx.fillText("CACHE BYTES  " + byteTotal.toLocaleString(), 16, 32);
       ctx.fillStyle = "#6fa0ff"; ctx.fillText(String(resource).slice(0, 56), 16, 46);
-      ctx.fillStyle = "#ff6478"; ctx.fillText("BYTE SAMPLE STREAM  //  VERIFIED CACHE RESPONSE", 16, 60);
+      ctx.fillStyle = "#ff6478"; ctx.fillText("BYTE STREAM  //  CACHE RESPONSE TELEMETRY", 16, 60);
       ctx.globalAlpha = 1;
     }
     raf = requestAnimationFrame(draw);

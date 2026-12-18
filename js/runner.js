@@ -298,10 +298,11 @@ function injectVfsBaseHref(source, href) {
   const tag = '<base href="' + htmlEscapeAttribute(href) + '" data-n3xn-vfs-base="1">';
   if (/<head\b[^>]*>/i.test(source)) return source.replace(/<head\b[^>]*>/i, match => match + tag);
   if (/<html\b[^>]*>/i.test(source)) return source.replace(/<html\b[^>]*>/i, match => match + "<head>" + tag + "</head>");
-  return tag + source;
+  if (/^\s*<!doctype\b[^>]*>/i.test(source)) return source.replace(/^\s*<!doctype\b[^>]*>/i, match => match + "<head>" + tag + "</head>");
+  return "<head>" + tag + "</head>" + source;
 }
 async function prepareVfsMappedHtml(path, source, runSettings = {}) {
-  if (/<base\\b[^>]*\\bhref\\s*=/i.test(String(source))) return source;
+  if (/<base\b[^>]*\bhref\s*=/i.test(String(source))) return source;
   const href = await createVfsRunBaseHref(path, runSettings).catch(error => {
     console.warn("[n3xn VFS run] Relative asset mapping unavailable:", error);
     return null;

@@ -191,6 +191,7 @@ async function readText(path) {
 
 /* ========== In-app preview panel (side, fixed layout) ========== */
 function showPreview(innerHtml, title, blobUrl) {
+  if (activeRuntimeBridgeCleanup) { activeRuntimeBridgeCleanup(); activeRuntimeBridgeCleanup = null; }
   const container = document.getElementById("preview-container");
   const monaco = document.getElementById("monaco-container");
   const split = document.getElementById("editor-split");

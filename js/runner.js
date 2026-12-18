@@ -278,6 +278,26 @@ function pythonRuntimeBootstrap(token) {
   ].join("\n");
 }
 
+function languageRuntimeBootstrap(token) {
+  return [
+    "(async () => {",
+    "const nodes = ['lua','sql','scheme','bf'].flatMap(lang => Array.from(document.querySelectorAll('script[type=\"n3xn/' + lang + '\"]')).map(node => ({lang,node}))); if (!nodes.length) return;",
+    "const send = (kind, text) => { try { parent.postMessage({__n3xnRuntime:true, token:" + JSON.stringify(token) + ", kind, text:String(text).slice(0,12000)}, '*'); } catch (_) {} };",
+    "const mapped = !!document.querySelector('base[data-n3xn-vfs-base]');",
+    "const asset = (path, remote) => mapped ? new URL('/__cdn__/jsdelivr/' + path, document.baseURI).href : remote;",
+    "const load = src => new Promise((resolve,reject) => { const old = Array.from(document.scripts).find(s => s.src === src); if (old) { if (old.dataset.loaded === '1') return resolve(); old.addEventListener('load',resolve,{once:true}); old.addEventListener('error',reject,{once:true}); return; } const s=document.createElement('script'); s.src=src; s.onload=()=>{s.dataset.loaded='1';resolve();}; s.onerror=()=>reject(new Error('Runtime dependency failed: '+src)); document.head.appendChild(s); });",
+    "try {",
+    "for (const item of nodes) { const code=item.node.textContent || '';",
+    "if (item.lang === 'lua') { const src=asset('npm/wasmoon@1.16.0/dist/index.js','https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/index.js'); await load(src); const LuaFactory=window.Wasmoon?.LuaFactory || window.wasmoon?.LuaFactory || window.LuaFactory; if (!LuaFactory) throw new Error('Wasmoon LuaFactory unavailable'); const lua=await (new LuaFactory()).createEngine(); lua.global.set('print',(...args)=>send('log',args.join('\\t'))); await lua.doString(code); }",
+    "else if (item.lang === 'sql') { const base=asset('npm/sql.js@1.11.0/dist/','https://cdn.jsdelivr.net/npm/sql.js@1.11.0/dist/'); await load(base+'sql-wasm.js'); const SQL=await window.initSqlJs({locateFile:file=>base+file}); const db=new SQL.Database(); try { const rows=db.exec(code); if (!rows.length) send('log','(no result sets)'); for (const result of rows) { send('info',(result.columns||[]).join('\\t')); for (const row of result.values||[]) send('log',row.join('\\t')); } } finally { db.close(); } }",
+    "else if (item.lang === 'scheme') { const src=asset('npm/biwascheme@0.8.0/release/biwascheme-min.js','https://cdn.jsdelivr.net/npm/biwascheme@0.8.0/release/biwascheme-min.js'); await load(src); const Biwa=window.BiwaScheme; if (!Biwa) throw new Error('BiwaScheme unavailable'); const interpreter=new Biwa.Interpreter(value=>send('log',String(value))); await new Promise((resolve,reject)=>{ try { interpreter.evaluate(code,resolve); } catch(error) { reject(error); } }); }",
+    "else if (item.lang === 'bf') { const ops=code.replace(/[^<>+\\-.,\\[\\]]/g,''); const jumps=new Map(), stack=[]; for(let i=0;i<ops.length;i++){if(ops[i]==='[')stack.push(i);else if(ops[i]===']'){const j=stack.pop();if(j===undefined)throw new Error('Unmatched ] at '+i);jumps.set(i,j);jumps.set(j,i);} } if(stack.length)throw new Error('Unmatched [ at '+stack.pop()); const tape=new Uint8Array(30000);let p=0,pc=0,steps=0,out='';while(pc<ops.length){if(++steps>10000000)throw new Error('Brainfuck step limit reached');const op=ops[pc];if(op==='>')p=(p+1)%tape.length;else if(op==='<')p=(p+tape.length-1)%tape.length;else if(op==='+')tape[p]=(tape[p]+1)&255;else if(op==='-')tape[p]=(tape[p]-1)&255;else if(op==='.')out+=String.fromCharCode(tape[p]);else if(op==='['&&tape[p]===0)pc=jumps.get(pc);else if(op===']'&&tape[p]!==0)pc=jumps.get(pc);pc++;} send('log',out); }",
+    "send('info',item.lang.toUpperCase()+' execution complete'); }",
+    "} catch(error) { send('error',error?.stack || error?.message || String(error)); }",
+    "})();"
+  ].join("\n");
+}
+
 function injectRuntimeScript(source, scriptText, atEnd = false) {
   const tag = "<script>" + scriptText.replace(/<\/script/gi, "<\\/script") + "</script>";
   if (atEnd) return /<\/body\s*>/i.test(source) ? source.replace(/<\/body\s*>/i, tag + "</body>") : source + tag;
@@ -299,10 +319,11 @@ async function createRuntimePreview(path, source, title, runSettings = {}) {
   html = html.replace(/<html\b([^>]*)>/i, (_match, attrs) => '<html' + attrs + ' data-n3xn-token="' + token + '">');
   html = injectRuntimeScript(html, runtimeBridgeScript(token));
   if (/type\s*=\s*["']?n3xn\/pyodide["']?/i.test(html)) html = injectRuntimeScript(html, pythonRuntimeBootstrap(token), true);
+  if (/type\s*=\s*["']?n3xn\/(?:lua|sql|scheme|bf)["']?/i.test(html)) html = injectRuntimeScript(html, languageRuntimeBootstrap(token), true);
   const { url } = createBlobFromText(html, "text/html", "runtime:" + (path || title));
   const frame = createVfsFrame({ src:url, title:"n3xn runtime: " + title, allow:IFRAME_ALLOW });
   frame.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation");
-  showPreviewFrame(frame, title, url);
+  showPreviewFrame(frame, title, null);
   if (activeRuntimeBridgeCleanup) activeRuntimeBridgeCleanup();
   const listener = event => {
     if (event.source !== frame.contentWindow || !event.data || event.data.__n3xnRuntime !== true || event.data.token !== token) return;

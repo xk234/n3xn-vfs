@@ -332,7 +332,9 @@ async function prepareVfsMappedHtml(path, source, runSettings = {}) {
 export async function runHtmlWindow(path) {
   const file = await fs.readFile(path);
   if (!file) throw new Error("File not found: " + path);
-  const runSettings = await db.getFileRunSettings(path);
+  let runSettings = {};
+  try { runSettings = await db.getFileRunSettings(path) || {}; }
+  catch (error) { console.warn("[n3xn] Run settings unavailable; using safe defaults:", error); }
   let source = file.text();
   try {
     const gr = await import("./game-runner.js");
@@ -352,7 +354,9 @@ export async function runHtmlWindow(path) {
 export async function runHtml(path) {
   const file = await fs.readFile(path);
   if (!file) throw new Error("File not found: " + path);
-  const runSettings = await db.getFileRunSettings(path);
+  let runSettings = {};
+  try { runSettings = await db.getFileRunSettings(path) || {}; }
+  catch (error) { console.warn("[n3xn] Run settings unavailable; using safe defaults:", error); }
   let source = file.text();
   try {
     const gr = await import("./game-runner.js");

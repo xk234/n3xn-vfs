@@ -2165,7 +2165,7 @@ async function vfsRunResponse(event, url) {
   let relative;
   try {
     const segments = parts.slice(4).filter(Boolean).map(decodeURIComponent);
-    if (segments.some(part => part === "." || part === ".." || /[\\/\\\\\\u0000-\\u001f]/.test(part))) throw new Error("unsafe path");
+    if (segments.some(part => part === "." || part === ".." || (part.includes("/") || part.includes("\\\\") || /[\\u0000-\\u001f]/.test(part)))) throw new Error("unsafe path");
     relative = segments.join("/");
   } catch (_) { return new Response("Invalid VFS run path", { status: 400 }); }
   const root = mapping.rootPath.replace(/\\/+$/, "") || "/";

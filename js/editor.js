@@ -108,7 +108,7 @@ async function requestBiome(type, payload = {}) {
   const worker = await ensureBiomeWorker();
   const requestId = "biome-" + (++biomeRequestSequence);
   return new Promise((resolve, reject) => {
-    const contentLength = typeof payload.content === "string" ? payload.content.length : 0;
+    const contentLength = Number(payload.contentLength) || (typeof payload.content === "string" ? payload.content.length : 0);
     const timeoutMs = type === "initialize" ? 25000 :
       contentLength >= 2_000_000 ? 120000 :
       contentLength >= 500_000 ? 60000 : 30000;
@@ -776,8 +776,8 @@ export function initEditor() {
         if (!selected || /^(?:javascript:|data:|mailto:|tel:|#)/i.test(selected)) return;
         // Resource hints are connection optimizations, not source navigation.
         // Only a stylesheet link is a useful <link href> target for Monaco.
-        if (/<link\\b/i.test(line)) {
-          const rel = (line.match(/\\brel\\s*=\\s*["']([^"']+)["']/i)?.[1] || "").toLowerCase().split(/\\s+/);
+        if (/<link\b/i.test(line)) {
+          const rel = (line.match(/\brel\s*=\s*["']([^"']+)["']/i)?.[1] || "").toLowerCase().split(/\s+/);
           if (rel.some(value => ["preconnect", "dns-prefetch", "prefetch", "modulepreload", "preload"].includes(value))) return;
           if (!rel.includes("stylesheet")) return;
         }

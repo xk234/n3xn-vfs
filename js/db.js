@@ -171,16 +171,19 @@ async function encryptBlobToOPFS(path, blob, password) {
 async function decryptEncryptedPayload(encrypted, password) {
   const format = getChunkFormat(encrypted);
   if (!format) return decompressFromStorage(await decrypt(encrypted, password));
+  if (encrypted.length < 28) throw new Error("Truncated OPFS encrypted header");
   const salt = encrypted.slice(8, 24);
   const key = await deriveKey(password, salt);
   const chunks = [];
   let total = 0;
   let chunkIndex = 0;
   let offset = 24;
+  let terminated = false;
   while (offset + 4 <= encrypted.length) {
     const size = new DataView(encrypted.buffer, encrypted.byteOffset + offset, 4).getUint32(0, false);
     offset += 4;
-    if (size === 0) break;
+    if (size === 0) { terminated = true; break; }
+    if (size > OPFS_CHUNK_SIZE) throw new Error("OPFS encrypted chunk exceeds the supported size limit");
     if (offset + 12 + size + 16 > encrypted.length) throw new Error("Truncated OPFS encrypted chunk");
     const iv = encrypted.slice(offset, offset + 12);
     offset += 12;
@@ -198,6 +201,8 @@ async function decryptEncryptedPayload(encrypted, password) {
     chunks.push(plain);
     total += plain.length;
   }
+  if (!terminated) throw new Error("OPFS encrypted file is missing its final marker");
+  if (offset !== encrypted.length) throw new Error("Unexpected data after OPFS encrypted file terminator");
   const out = new Uint8Array(total);
   let cursor = 0;
   for (const chunk of chunks) { out.set(chunk, cursor); cursor += chunk.length; }
@@ -210,6 +215,9 @@ async function* decryptChunkedStream(stream, password) {
   let buffered = 0;
   let firstOffset = 0;
   async function readExact(length) {
+    if (!Number.isSafeInteger(length) || length < 0 || length > OPFS_CHUNK_SIZE + 16) {
+      throw new Error("Invalid encrypted OPFS chunk length");
+    }
     while (buffered < length) {
       const { value, done } = await reader.read();
       if (done) throw new Error("Unexpected end of encrypted OPFS stream");
@@ -240,6 +248,7 @@ async function* decryptChunkedStream(stream, password) {
       const sizeBytes = await readExact(4);
       const size = new DataView(sizeBytes.buffer, sizeBytes.byteOffset, 4).getUint32(0, false);
       if (size === 0) break;
+      if (size > OPFS_CHUNK_SIZE) throw new Error("OPFS encrypted chunk exceeds the supported size limit");
       const iv = await readExact(12);
       const cipher = await readExact(size + 16);
       const aad = new Uint8Array(format === 2 ? 9 : 4);
@@ -253,11 +262,16 @@ async function* decryptChunkedStream(stream, password) {
       if (format === 2) plain = await decompressFromStorage(plain);
       yield plain;
     }
+    if (buffered !== 0) throw new Error("Unexpected data after OPFS encrypted file terminator");
+    while (true) {
+      const tail = await reader.read();
+      if (tail.done) break;
+      if (tail.value && tail.value.byteLength) throw new Error("Unexpected data after OPFS encrypted file terminator");
+    }
   } finally {
     try { reader.releaseLock(); } catch (_) {}
   }
 }
-
 async function removeFromOPFS(path) {
   const parts = String(path).split("/").filter(Boolean);
   if (!parts.length) return;

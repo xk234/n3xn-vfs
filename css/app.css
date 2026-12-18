@@ -1469,6 +1469,9 @@
   text-shadow:0 0 7px color-mix(in srgb,var(--file-icon-color,#9da5b4) 35%,transparent);
 }
 .vscode-file-icon.folder-icon { font-size:15px; }
+.vscode-file-icon.seti-file-icon { font:normal 16px/1 "N3XN Seti",sans-serif;letter-spacing:0;text-shadow:none; }
+.open-editor-row .vscode-file-icon.seti-file-icon { font-size:15px; }
+.vscode-tree-item .vscode-file-icon.seti-file-icon { width:16px;height:16px;flex-basis:16px; }
 .tree-item.vscode-tree-item .name { min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .tree-empty { padding:14px 16px;color:#78879b;font:11px/1.5 var(--font-ui,system-ui,sans-serif); }
 .editor-progress {

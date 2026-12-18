@@ -41,7 +41,7 @@ Biome 2.6.11 is the first engine target. Use the editor toolbar's **Install tool
 
 ## Monaco plugin host
 
-The editor also loads local Monaco API plugins from `/plugins/monaco/manifest.json`. Add a manifest entry with an ID, version and module path under `/plugins/`; the module must export a default activation function (or `activate(api)`). The host exposes the Monaco namespace, active editor, editor-action registration, theme registration, disposable tracking and typed language-provider registration (completion, hover, definition, references, code actions, formatting, symbols, folding, rename, inlay hints and related providers).
+The editor also loads local Monaco API plugins from `/plugins/monaco/manifest.json`. Add a manifest entry with an ID, version and module path under `/plugins/` (list relative-import dependencies or other required files in its optional `assets` array); the module must export a default activation function (or `activate(api)`). The host exposes the Monaco namespace, active editor, editor-action registration, theme registration, disposable tracking and typed language-provider registration (completion, hover, definition, references, code actions, formatting, symbols, folding, rename, inlay hints and related providers).
 
 Plugins are same-origin JavaScript modules and are cached by the service worker for offline startup. This is a Monaco API plugin host, not a complete VS Code extension host: VS Code extensions that depend on the VS Code extension API, Node.js, remote extension hosts or unsupported services must be adapted rather than loaded unchanged. Only install modules you trust; a plugin runs with the page's origin privileges.
 

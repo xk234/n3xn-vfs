@@ -27,7 +27,7 @@ const FILENAMES = new Map([
   [".gitignore", "plaintext"], [".dockerignore", "plaintext"], [".gitattributes", "plaintext"],
   [".prettierrc", "json"], [".eslintrc", "json"], [".babelrc", "json"],
   [".editorconfig", "ini"], ["tsconfig.json", "json"], ["jsconfig.json", "json"],
-  ["package.json", "json"], ["biome.json", "json"], ["biome.jsonc", "jsonc"],
+  ["package.json", "json"], ["biome.json", "json"], ["biome.jsonc", "json"],
   ["readme", "markdown"], ["license", "plaintext"]
 ]);
 const SHEBANGS = [

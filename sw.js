@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.170-beta — VFS runtime mapping, offline Intelligence, Monaco plugins and CRT byte-rain */
-const SHELL = "n3xn-shell-v4-0-170";
+const SHELL = "n3xn-shell-v4-0-171";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -20,7 +20,7 @@ const MONACO_PACKAGE_COMPLETE_KEY = self.location.origin + "/monaco/__package_co
 let monacoPackageWarmPromise = null;
 const OFFLINE_ASSET_CACHE = "n3xn-offline-assets-v1";
 const INTELLIGENCE_TOOL_CACHE = "n3xn-intelligence-tools-v1";
-const VFS_RUN_MAP_CACHE = "n3xn-vfs-run-map-v1";
+const VFS_RUN_MAP_CACHE = "n3xn-vfs-run-map-v2";
 const DEXX_CACHE = "n3xn-dexx-proxy-offline-v56";
 const DEXX_PREFIX = "/dexx/";
 const SCRAMJET_PREFIX = "/scramjet/";
@@ -2220,9 +2220,15 @@ async function vfsRunResponse(event, url) {
     if (!record) return new Response("VFS run reference expired or unavailable", { status: 404, headers: { "Cache-Control": "no-store" } });
     mapping = await record.json();
   } catch (_) { return new Response("VFS run mapping is unavailable", { status: 503 }); }
-  if (!mapping || typeof mapping.rootPath !== "string" || !mapping.rootPath.startsWith("/") ||
-      mapping.rootPath.split("/").some(part => part === "." || part === "..") ||
-      !Number.isFinite(mapping.expiresAt) || mapping.expiresAt < Date.now()) {
+  const safePath = value => typeof value === "string" && value.startsWith("/") &&
+    !value.includes("\\") && !/[\u0000-\u001f\u007f]/.test(value) &&
+    value.split("/").filter(Boolean).every(part => part !== "." && part !== ".." && !part.includes("/"));
+  if (!mapping || !safePath(mapping.rootPath) || !safePath(mapping.entryPath) ||
+      !Number.isFinite(mapping.expiresAt) || mapping.expiresAt < Date.now() ||
+      (mapping.selfOnly === true
+        ? (mapping.rootPath !== "/" || mapping.entryPath.split("/").filter(Boolean).length !== 1)
+        : (mapping.rootPath === "/" || !mapping.entryPath.startsWith(mapping.rootPath.replace(/\/$/, "") + "/"))) ||
+      (mapping.selfOnly !== true && mapping.selfOnly !== false)) {
     return new Response("VFS run reference is invalid or expired", { status: 410, headers: { "Cache-Control": "no-store" } });
   }
   let relative;
@@ -2234,16 +2240,22 @@ async function vfsRunResponse(event, url) {
     }
     relative = segments.join("/");
   } catch (_) { return new Response("Invalid VFS run path", { status: 400 }); }
-  let root = mapping.rootPath || "/";
-  while (root.length > 1 && root.endsWith("/")) root = root.slice(0, -1);
-  let path = (root === "/" ? "" : root) + (relative ? "/" + relative : "");
-  if (!path) path = "/";
-  // Directory URLs resolve to index.html without escaping the run's root.
-  if (url.pathname.endsWith("/") || !relative) {
-    while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
-    path = (path === "/" ? "" : path) + "/index.html";
+  let path;
+  if (mapping.selfOnly === true) {
+    if (relative !== "") return new Response("Root-level run files cannot access sibling VFS files", { status: 403, headers: { "Cache-Control": "no-store" } });
+    path = mapping.entryPath;
+  } else {
+    let root = mapping.rootPath;
+    while (root.length > 1 && root.endsWith("/")) root = root.slice(0, -1);
+    path = root + (relative ? "/" + relative : "");
+    if (url.pathname.endsWith("/") || !relative) {
+      while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
+      path = path + "/index.html";
+    }
+    if (!path.startsWith(root + "/") || path.split("/").some(part => part === "." || part === "..")) {
+      return new Response("VFS run path is outside its permitted folder", { status: 403, headers: { "Cache-Control": "no-store" } });
+    }
   }
-  if (!path.startsWith("/") || path.split("/").some(part => part === "." || part === "..")) return new Response("Invalid VFS run path", { status: 400 });
   const hosts = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const host = hosts.find(client => {
     try { const u = new URL(client.url); return u.origin === self.location.origin && (u.pathname === "/" || u.pathname === "/index.html"); }
@@ -2270,10 +2282,9 @@ async function vfsRunResponse(event, url) {
     headers.set("X-N3XN-VFS-Path", path);
     return new Response(method === "HEAD" ? null : (result.body || null), { status: result.status || 200, headers });
   } catch (error) {
-    return new Response("VFS run bridge failed: " + (error?.message || error), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-VFS-Error": "bridge-failed", "Cache-Control": "no-store" } });
+    return new Response("VFS run bridge failed: " + (error?.message || error), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-VFS-Error": "bridge-failed" } });
   }
 }
-
 async function workspaceVfsResponse(event, url) {
   const routeParts = url.pathname.split("/");
   if (routeParts[1] !== "__n3xn__" || routeParts[2] !== "workspace" || !routeParts[3]) return new Response("Bad workspace URL", { status: 400 });

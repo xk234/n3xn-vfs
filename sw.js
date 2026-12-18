@@ -3154,6 +3154,45 @@ self.addEventListener("message", (event) => {
     }
     return;
   }
+  if (data.type === "N3XN_PROXY_FETCH_SOURCE") {
+    const port = event.ports && event.ports[0];
+    if (!port) return;
+    event.waitUntil((async () => {
+      try {
+        const target = new URL(String(data.url || ""));
+        if (!["http:","https:"].includes(target.protocol) || target.username || target.password) {
+          throw new Error("Only public HTTP(S) source URLs can be opened.");
+        }
+        const worker = dexxWorker || await dexxWorkerReady;
+        if (!worker?.client?.fetch) throw new Error("Dexx/Wisp is not connected. Open the Dexx proxy once, then retry.");
+        const response = await worker.client.fetch(target.href, {
+          method: "GET", cache: "no-store", redirect: "follow",
+          headers: { "Accept": "text/*, application/json, application/javascript, application/xml, image/svg+xml;q=0.8, */*;q=0.1" }
+        });
+        const contentType = response.headers.get("content-type") || "application/octet-stream";
+        if (!response.ok) throw new Error("Source request returned HTTP " + response.status);
+        if (!/^(?:text\/|application\/(?:json|javascript|xml|xhtml\+xml)|image\/svg\+xml)/i.test(contentType)) {
+          throw new Error("The response is not a supported text/source resource (" + contentType + ").");
+        }
+        const declaredLength = Number(response.headers.get("content-length") || 0);
+        if (declaredLength > 8 * 1024 * 1024) {
+          try { await response.body?.cancel(); } catch (_) {}
+          throw new Error("Source is larger than the 8 MiB editor import limit.");
+        }
+        const bytes = await response.arrayBuffer();
+        if (bytes.byteLength > 8 * 1024 * 1024) throw new Error("Source exceeded the 8 MiB editor import limit.");
+        port.postMessage({
+          ok: true, url: response.url || target.href, status: response.status,
+          contentType, bytes
+        }, [bytes]);
+      } catch (error) {
+        port.postMessage({ ok: false, error: error?.message || String(error) });
+      } finally {
+        try { port.close(); } catch (_) {}
+      }
+    })());
+    return;
+  }
   if (data.type === "N3XN_WORKSPACE_AUTH") {
     try {
       const sourceUrl = new URL(event.source && event.source.url || "");

@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.183-beta — isolated shared runtime, VFS mapping, offline Intelligence and CRT byte-rain */
-const SHELL = "n3xn-shell-v4-0-183";
+/* n3xn VFS SW v4.0.184-beta — isolated shared runtime, VFS mapping, offline Intelligence and CRT byte-rain */
+const SHELL = "n3xn-shell-v4-0-184";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -2256,6 +2256,22 @@ async function vfsRunResponse(event, url) {
     }
     relative = segments.join("/");
   } catch (_) { return new Response("Invalid VFS run path", { status: 400 }); }
+  // A mapped runtime document is cached separately from its VFS assets.
+  // Serving it from this same-origin route gives the page an active SW
+  // controller; its relative requests then pass through this handler too.
+  if (relative === "" && url.pathname.endsWith("/")) {
+    try {
+      const cache = await caches.open(VFS_RUN_MAP_CACHE);
+      const documentUrl = new URL("/__n3xn__/run-document/" + token, self.location.origin).href;
+      const document = await cache.match(documentUrl);
+      if (document) {
+        if (method === "HEAD") return new Response(null, { status: document.status, statusText: document.statusText, headers: document.headers });
+        return document;
+      }
+    } catch (error) {
+      console.warn("[n3xn VFS run] Runtime document cache lookup failed:", error);
+    }
+  }
   let path;
   if (mapping.selfOnly === true) {
     if (relative !== "") return new Response("Root-level run files cannot access sibling VFS files", { status: 403, headers: { "Cache-Control": "no-store" } });

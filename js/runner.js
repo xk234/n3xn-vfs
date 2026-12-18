@@ -729,38 +729,27 @@ export async function runReactFile(path) {
   const entry = await rr.detectReactEntry(path);
   termPrint("React entry: " + entry, "out");
   const result = await rr.runReact(entry, {
+    open: false,
     log: (m, c) => termPrint(m, c || "out"),
   });
   termPrint(`React modules: ${result.moduleCount}, css: ${result.cssCount}`, "ok");
-  termPrint(result.url, "out");
-  try {
-    showPreview(
-      `<iframe src="${result.url}" style="width:100%;height:100%;border:0;background:#0a0a0f" allow="fullscreen" allowfullscreen></iframe>`,
-      path,
-      result.url
-    );
-  } catch (_) {}
-  return result.url;
+  const response = await fetch(result.url);
+  if (!response.ok) throw new Error("React preview document unavailable");
+  return createRuntimePreview(path, await response.text(), "React · " + path);
 }
 
 /* ========== .n3-site multi-file HTML ========== */
 export async function runN3SiteFile(path) {
   const site = await import("./n3-site.js");
-  const { url, assets, errors } = await site.runN3Site(path);
+  const { url, assets } = await site.runN3Site(path);
   termPrint(`n3-site expanded ${assets.length} asset(s)`, "ok");
   assets.forEach((a) => {
     if (a.error) termPrint(`  ! ${a.path}: ${a.error}`, "err");
     else termPrint(`  ${a.method} ${a.path} → ${a.url}`, "out");
   });
-  openRuntimeWindow(url, "lang:" + path);
-  try {
-    showPreview(
-      `<iframe src="${url}" style="width:100%;height:100%;border:0;background:#fff" allow="fullscreen" allowfullscreen></iframe>`,
-      path,
-      url
-    );
-  } catch (_) {}
-  return url;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("n3-site preview document unavailable");
+  return createRuntimePreview(path, await response.text(), "n3-site · " + path);
 }
 
 /* ========== Python (Pyodide) ========== */
@@ -823,8 +812,10 @@ export async function run(path, mode) {
     case "game":
       return (async () => {
         const gr = await import("./game-runner.js");
-        if (m === "game") return gr.runGameAuto(path);
-        return gr.runGamePack(path, m);
+        const result = m === "game" ? await gr.runGameAuto(path, { open: false }) : await gr.runGamePack(path, m, { open: false });
+        const response = await fetch(result.url);
+        if (!response.ok) throw new Error("Game preview document unavailable");
+        return createRuntimePreview(path, await response.text(), "Game · " + path);
       })();
     case "nmath":
     case "ecalc":

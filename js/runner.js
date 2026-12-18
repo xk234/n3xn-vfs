@@ -272,42 +272,81 @@ function iframeHtml(src) {
   ></iframe>`;
 }
 
+function htmlEscapeAttribute(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+async function createVfsRunBaseHref(path, runSettings = {}) {
+  if (runSettings.vfsMapping === false || !navigator.serviceWorker?.controller || !globalThis.caches) return null;
+  const normalized = "/" + String(path || "").replace(/\\/g, "/").replace(/^\/+/, "");
+  const slash = normalized.lastIndexOf("/");
+  const rootPath = slash <= 0 ? "/" : normalized.slice(0, slash);
+  const random = new Uint8Array(16);
+  try { crypto.getRandomValues(random); } catch (_) { return null; }
+  const token = Array.from(random, value => value.toString(16).padStart(2, "0")).join("");
+  const cache = await caches.open("n3xn-vfs-run-map-v1");
+  const key = new URL("/__n3xn__/run-map/" + token, location.origin);
+  await cache.put(key.href, new Response(JSON.stringify({
+    rootPath,
+    createdAt: Date.now(),
+    expiresAt: Date.now() + 12 * 60 * 60 * 1000
+  }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }));
+  return new URL("/__n3xn__/run/" + token + "/", location.origin).href;
+}
+function injectVfsBaseHref(source, href) {
+  if (!href) return source;
+  if (/<base\b[^>]*\bhref\s*=/i.test(source)) return source;
+  const tag = '<base href="' + htmlEscapeAttribute(href) + '" data-n3xn-vfs-base="1">';
+  if (/<head\b[^>]*>/i.test(source)) return source.replace(/<head\b[^>]*>/i, match => match + tag);
+  if (/<html\b[^>]*>/i.test(source)) return source.replace(/<html\b[^>]*>/i, match => match + "<head>" + tag + "</head>");
+  return tag + source;
+}
+async function prepareVfsMappedHtml(path, source, runSettings = {}) {
+  const href = await createVfsRunBaseHref(path, runSettings).catch(error => {
+    console.warn("[n3xn VFS run] Relative asset mapping unavailable:", error);
+    return null;
+  });
+  if (href) {
+    const mapped = injectVfsBaseHref(String(source), href);
+    if (mapped !== source) termPrint("VFS relative asset mapping enabled: " + path, "ok");
+    return mapped;
+  }
+  return source;
+}
+
 /* ========== 1. HTML → new window (raw blob, correct type) ========== */
 export async function runHtmlWindow(path) {
+  const file = await fs.readFile(path);
+  if (!file) throw new Error("File not found: " + path);
+  const runSettings = await db.getFileRunSettings(path);
+  let source = file.text();
   try {
     const gr = await import("./game-runner.js");
-    const f = await fs.readFile(path);
-    if (f) {
-      const runSettings = await db.getFileRunSettings(path);
-      const rewritten = gr.rewriteCdnImports(f.text(), runSettings);
-      if (rewritten !== f.text()) {
-        const { url } = createBlobFromText(rewritten, "text/html", "html-offline:" + path);
-        const opened = openBlobWindow(url, "html-offline:" + path);
-        termPrint(`Opened HTML window (CDN→offline rewrite): ${path}`, "ok");
-        return url;
-      }
-    }
-  } catch (_) {}
-  const { url } = await createBlobFromPath(path, "text/html");
-  const w = openRuntimeWindow(url, path);
-  if (!w) throw new Error("Popup blocked — allow popups for this site");
-  termPrint(`Opened HTML window: ${path}`, "ok");
+    source = gr.rewriteCdnImports(source, runSettings);
+  } catch (error) {
+    console.warn("[n3xn] CDN offline rewrite skipped:", error);
+  }
+  source = await prepareVfsMappedHtml(path, source, runSettings);
+  const { url } = createBlobFromText(source, "text/html", "html:" + path);
+  const target = openBlobWindow(url, path);
+  if (!target) throw new Error("Popup blocked — allow popups for this site");
+  termPrint("Opened HTML window with existing Blob runtime: " + path, "ok");
   return url;
 }
 
 /* ========== 2. HTML → in-app fullscreen-capable iframe ========== */
 export async function runHtml(path) {
-  const f = await fs.readFile(path);
-  if (!f) throw new Error("File not found: " + path);
-  let source = f.text();
+  const file = await fs.readFile(path);
+  if (!file) throw new Error("File not found: " + path);
+  const runSettings = await db.getFileRunSettings(path);
+  let source = file.text();
   try {
     const gr = await import("./game-runner.js");
-    const runSettings = await db.getFileRunSettings(path);
     source = gr.rewriteCdnImports(source, runSettings);
   } catch (error) {
     console.warn("[n3xn] CDN offline rewrite skipped:", error);
   }
-  const { url } = createBlobFromText(source, "text/html", "html-offline:" + path);
+  source = await prepareVfsMappedHtml(path, source, runSettings);
+  const { url } = createBlobFromText(source, "text/html", "html:" + path);
   const frame = createVfsFrame({ src: url, title: `n3xn preview: ${path}`, allow: IFRAME_ALLOW });
   showPreviewFrame(frame, `HTML · ${path}`, url);
   termPrint(`HTML preview (in-app): ${path}`, "ok");

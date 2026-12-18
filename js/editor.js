@@ -26,6 +26,7 @@ let biomeWorkerPromise = null;
 let biomeRequestSequence = 0;
 const biomePending = new Map();
 const biomeTimers = new WeakMap();
+const biomeEditState = new WeakMap();
 const BIOME_EXTENSIONS = /\.(?:[cm]?js|jsx|[cm]?ts|tsx|jsonc?|css|html|graphql|gql|ya?ml|md|mdx)$/i;
 
 function setIntelligenceStatus(message) {
@@ -120,6 +121,25 @@ async function requestBiome(type, payload = {}) {
     catch (error) { clearTimeout(timer); biomePending.delete(requestId); reject(error); }
   });
 }
+function queueBiomeEdits(model, event) {
+  if (!model || !event || event.isFlush || !Array.isArray(event.changes) || !event.changes.length) {
+    if (model && event?.isFlush) biomeEditState.delete(model);
+    return;
+  }
+  let state = biomeEditState.get(model);
+  if (!state) {
+    state = { syncedVersion: 0, batches: [], inFlight: false };
+    biomeEditState.set(model, state);
+  }
+  state.batches.push({
+    version: Number(event.versionId) || model.getVersionId?.() || 0,
+    changes: event.changes.map(change => ({
+      rangeOffset: Number(change.rangeOffset) || 0,
+      rangeLength: Number(change.rangeLength) || 0,
+      text: String(change.text ?? "")
+    }))
+  });
+}
 function scheduleBiomeAnalysis(model, delay = 420) {
   if (!model) return;
   const record = getModelRecord(model);
@@ -133,15 +153,27 @@ function scheduleBiomeAnalysis(model, delay = 420) {
       if (biomeInstalledCheckPromise) await biomeInstalledCheckPromise;
       if (!biomeInstalled || model.isDisposed?.()) return;
       const version = model.getVersionId?.() || 0;
-      const content = model.getValue();
+      const contentLength = model.getValueLength?.() || 0;
+      const state = biomeEditState.get(model) || { syncedVersion: 0, batches: [] };
+      const capturedBatches = state.batches.slice();
+      const canSendDeltas = state.syncedVersion > 0 && capturedBatches.length > 0 &&
+        capturedBatches[0].version > state.syncedVersion &&
+        capturedBatches[capturedBatches.length - 1].version === version;
+      const payload = canSendDeltas
+        ? { path, version, baseVersion: state.syncedVersion, edits: capturedBatches }
+        : { path, version, content: model.getValue() };
       if (model.isDisposed?.()) return;
-      setEditorProgress("loading", "Biome · preparing " + path + " (" + Math.round(content.length / 1024) + " KB)", null);
+      setEditorProgress("loading", "Biome · " + (canSendDeltas ? "applying " + capturedBatches.length + " edit batches" : "syncing") + " " + path + " (" + Math.round(contentLength / 1024) + " KB)", null);
       setIntelligenceStatus("Biome · checking " + path);
-      const result = await requestBiome("analyze", { path, content, version });
+      const result = await requestBiome("analyze", payload);
       if (model.isDisposed?.() || (model.getVersionId?.() || 0) !== version) {
         setEditorProgress("idle");
         return;
       }
+      const synced = biomeEditState.get(model) || { syncedVersion: 0, batches: [] };
+      synced.syncedVersion = version;
+      if (capturedBatches.length) synced.batches.splice(0, capturedBatches.length);
+      biomeEditState.set(model, synced);
       const diagnostics = publishDiagnostics(model, "biome", result.diagnostics || []);
       const severity = window.monaco?.MarkerSeverity || {};
       const markers = diagnostics.map(item => ({
@@ -682,9 +714,14 @@ export function initEditor() {
         largeFileOptimizations: true,
       });
 
-      editor.onDidChangeModelContent(() => {
-        const tab = openTabs.find((t) => t.path === activePath);
+      editor.onDidChangeModelContent(event => {
+        const model = editor.getModel();
+        const tab = openTabs.find((t) => t.model === model);
         if (tab) tab.dirty = true;
+        if (model) {
+          queueBiomeEdits(model, event);
+          scheduleBiomeAnalysis(model);
+        }
         updateTabUI();
       });
       editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveActive());

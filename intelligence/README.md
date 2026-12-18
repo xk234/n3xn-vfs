@@ -39,6 +39,16 @@ The editor loads the Intelligence manifest and attaches opened Monaco models to 
 
 Biome 2.6.11 is the first engine target. Use the editor toolbar's **Install tools** action while online; the installer verifies the npm tarball's SHA-512 integrity and caches `biome_wasm.js` and `biome_wasm_bg.wasm` under a same-origin virtual URL. The worker imports only those local assets afterward. See the [package](https://www.npmjs.com/package/@biomejs/wasm-web) and [Biome documentation](https://biomejs.dev/).
 
+## Monaco plugin host
+
+The editor also loads local Monaco API plugins from `/plugins/monaco/manifest.json`. Add a manifest entry with an ID, version and module path under `/plugins/`; the module must export a default activation function (or `activate(api)`). The host exposes the Monaco namespace, active editor, editor-action registration, theme registration, disposable tracking and typed language-provider registration (completion, hover, definition, references, code actions, formatting, symbols, folding, rename, inlay hints and related providers).
+
+Plugins are same-origin JavaScript modules and are cached by the service worker for offline startup. This is a Monaco API plugin host, not a complete VS Code extension host: VS Code extensions that depend on the VS Code extension API, Node.js, remote extension hosts or unsupported services must be adapted rather than loaded unchanged. Only install modules you trust; a plugin runs with the page's origin privileges.
+
+## Filetype coverage
+
+Language detection now maps common web, config, scripting, systems and JVM-family extensions to IDs present in the pinned Monaco 0.52.0 language registry. JSX and TSX intentionally use Monaco's native `javascript` and `typescript` IDs, so editor services and Biome receive the same language identifiers. Unsupported or binary formats remain plaintext/blob-open rather than being assigned a nonexistent language ID.
+
 ## Diagnostic contract
 
 All engines publish normalized diagnostics through `core/editor-manager.js`:

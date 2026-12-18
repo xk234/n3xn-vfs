@@ -40,9 +40,7 @@
       "runtime": "dedicated-worker",
       "languages": [
         "javascript",
-        "javascriptreact",
-        "typescript",
-        "typescriptreact"
+        "typescript"
       ]
     },
     {

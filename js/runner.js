@@ -278,8 +278,19 @@ function htmlEscapeAttribute(value) {
 async function createVfsRunBaseHref(path, runSettings = {}) {
   if (runSettings.vfsMapping === false || !navigator.serviceWorker?.controller || !globalThis.caches) return null;
   const normalized = "/" + String(path || "").replace(/\\/g, "/").replace(/^\/+/, "");
-  const slash = normalized.lastIndexOf("/");
-  const rootPath = slash <= 0 ? "/" : normalized.slice(0, slash);
+  const segments = normalized.split("/").filter(Boolean);
+  if (segments.length) segments.pop(); // The HTML file itself is not part of the base directory.
+  const configuredRoot = typeof runSettings.vfsRoot === "string" ? runSettings.vfsRoot.replace(/\\/g, "/").replace(/\/+$/, "") : "";
+  let rootPath = "/";
+  let relativeSegments = segments;
+  if (configuredRoot.startsWith("/") && (normalized === configuredRoot || normalized.startsWith(configuredRoot + "/"))) {
+    rootPath = configuredRoot || "/";
+    relativeSegments = normalized.slice(rootPath === "/" ? 1 : rootPath.length + 1).split("/").filter(Boolean);
+    relativeSegments.pop();
+  } else if (segments.length) {
+    rootPath = "/" + segments[0];
+    relativeSegments = segments.slice(1);
+  }
   const random = new Uint8Array(16);
   try { crypto.getRandomValues(random); } catch (_) { return null; }
   const token = Array.from(random, value => value.toString(16).padStart(2, "0")).join("");
@@ -288,9 +299,10 @@ async function createVfsRunBaseHref(path, runSettings = {}) {
   await cache.put(key.href, new Response(JSON.stringify({
     rootPath,
     createdAt: Date.now(),
-    expiresAt: Date.now() + 12 * 60 * 60 * 1000
+    expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000
   }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }));
-  return new URL("/__n3xn__/run/" + token + "/", location.origin).href;
+  const basePath = relativeSegments.map(part => encodeURIComponent(part)).join("/");
+  return new URL("/__n3xn__/run/" + token + "/" + (basePath ? basePath + "/" : ""), location.origin).href;
 }
 function injectVfsBaseHref(source, href) {
   if (!href) return source;

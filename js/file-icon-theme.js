@@ -65,7 +65,8 @@ export async function loadFileIconTheme() {
 function normalizeName(value) { return String(value || "").toLowerCase(); }
 function pickAssociation(map, name, parent) {
   if (!map) return null;
-  const directParent = parent ? normalizeName(parent) + "/" + normalizeName(name) : "";
+  const parentSegment = parent ? normalizeName(parent).replace(/\\/+$/, "").split("/").pop() : "";
+  const directParent = parentSegment ? parentSegment + "/" + normalizeName(name) : "";
   if (directParent && Object.prototype.hasOwnProperty.call(map, directParent)) return map[directParent];
   const key = Object.keys(map).find(candidate => !candidate.includes("/") && normalizeName(candidate) === normalizeName(name));
   return key ? map[key] : null;
@@ -73,7 +74,7 @@ function pickAssociation(map, name, parent) {
 function extensionAssociation(map, name, parent) {
   if (!map) return null;
   const lower = normalizeName(name);
-  const parentName = parent ? normalizeName(parent) + "/" : "";
+  const parentName = parent ? normalizeName(parent).replace(/\\/+$/, "").split("/").pop() + "/" : "";
   const keys = Object.keys(map).sort((a,b) => b.length-a.length);
   for (const key of keys) {
     const normalized = normalizeName(key);

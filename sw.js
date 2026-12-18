@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.172-beta — VFS runtime mapping, offline Intelligence, Monaco plugins and CRT byte-rain */
-const SHELL = "n3xn-shell-v4-0-172";
+/* n3xn VFS SW v4.0.173-beta — isolated shared runtime, VFS mapping, offline Intelligence and CRT byte-rain */
+const SHELL = "n3xn-shell-v4-0-173";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -2965,26 +2965,41 @@ async function monacoProxy(req, url) {
   return monacoAssetProxy(localRequest, localUrl, rel);
 }
 
+function pyodideRuntimeCors(response, method = "GET") {
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", "*");
+  headers.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  headers.set("Access-Control-Allow-Headers", "Content-Type");
+  headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+  headers.set("Cache-Control", headers.get("Cache-Control") || "no-store");
+  return new Response(method === "HEAD" ? null : response.body, {
+    status: response.status, statusText: response.statusText, headers
+  });
+}
+
 async function pyodideProxy(req, url) {
+  const method = req.method;
+  if (method === "OPTIONS") return new Response(null, {status:204, headers:{
+    "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Methods":"GET, HEAD, OPTIONS",
+    "Access-Control-Allow-Headers":"Content-Type", "Access-Control-Max-Age":"600"
+  }});
+  if (method !== "GET" && method !== "HEAD") return new Response("Method not allowed", {status:405, headers:{Allow:"GET, HEAD, OPTIONS"}});
   const rel = url.pathname.slice(PY_PREFIX.length);
   const remote = "https://cdn.jsdelivr.net/pyodide/" + rel + url.search;
   const cache = await caches.open(PYODIDE_CACHE);
   const hit = (await cache.match(req)) || (await cache.match(remote));
-  if (hit) return hit;
+  if (hit) return pyodideRuntimeCors(hit, method);
   try {
     const res = await fetch(remote, { mode: "cors", credentials: "omit" });
-    if (!res.ok) return res;
+    if (!res.ok) return pyodideRuntimeCors(res, method);
     const buf = await res.arrayBuffer();
     const out = await putBoth(cache, req.url, remote, buf, mimeFor(rel));
-    return out;
+    return pyodideRuntimeCors(out, method);
   } catch {
-    return (
-      (await cache.match(req)) ||
-      new Response("/* pyodide offline miss */", {
-        status: 503,
-        headers: { "Content-Type": "application/javascript" },
-      })
-    );
+    const fallback = await cache.match(req);
+    return pyodideRuntimeCors(fallback || new Response("/* pyodide offline miss */", {
+      status: 503, headers: {"Content-Type":"application/javascript"}
+    }), method);
   }
 }
 

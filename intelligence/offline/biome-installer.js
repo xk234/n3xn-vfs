@@ -52,18 +52,16 @@ async function fetchWithRetry(url, options, label, onProgress) {
   let lastError = null;
   const waits = [500, 1200, 2400];
   for (let attempt = 0; attempt < waits.length; attempt++) {
-    try {
-      report(onProgress, "network-retry", { attempt: attempt + 1, totalAttempts: waits.length, message: label + " · attempt " + (attempt + 1) + "/" + waits.length });
-      const response = await fetch(url, options);
-      if (response.ok) return response;
-      const error = new Error(label + " failed: HTTP " + response.status);
-      if (![408,429,500,502,503,504].includes(response.status)) throw error;
-      lastError = error;
-    } catch (error) {
-      lastError = error;
-      if (attempt === waits.length - 1) break;
+    report(onProgress, "network-retry", { attempt:attempt + 1, totalAttempts:waits.length, message:label + " · attempt " + (attempt + 1) + "/" + waits.length });
+    let response = null;
+    try { response = await fetch(url, options); }
+    catch (error) { lastError = error; }
+    if (response?.ok) return response;
+    if (response) {
+      lastError = new Error(label + " failed: HTTP " + response.status);
+      if (![408,429,500,502,503,504].includes(response.status)) throw lastError;
     }
-    await new Promise(resolve => setTimeout(resolve, waits[attempt]));
+    if (attempt < waits.length - 1) await new Promise(resolve => setTimeout(resolve, waits[attempt]));
   }
   throw lastError || new Error(label + " failed after retries");
 }

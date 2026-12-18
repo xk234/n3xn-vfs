@@ -2003,7 +2003,7 @@ async function fetchDexxOfflineInternal(event) {
   const vfsOverride = findDexxVfsOverride(policyTarget, policy);
   if (vfsOverride && ["GET","HEAD"].includes(event.request.method)) {
     const vfsUrl = new URL("/__n3xn__/vfs/" + vfsOverride.split("/").filter(Boolean).map(encodeURIComponent).join("/"), self.location.origin);
-    const response = await vfsBridgeResponse(event, vfsUrl);
+    const response = await vfsBridgeResponse(event, vfsUrl, true);
     try { response.headers.set("X-N3XN-VFS-Override", vfsOverride); } catch (_) {}
     return response;
   }
@@ -2161,7 +2161,18 @@ async function fetchDexxOffline(event) {
  * The SW never reads/decrypts OPFS itself. It asks the controlled shell page
  * to read a VFS file and returns the bytes as a normal same-origin response.
  */
-async function vfsBridgeResponse(event, url) {
+async function vfsBridgeResponse(event, url, allowConfiguredDexxRoute = false) {
+  // The public bridge is not a general VFS API. Direct requests are accepted
+  // only from the trusted shell page; Dexx can reach it only through a
+  // user-configured VFS route handled internally by this service worker.
+  const requester = event.clientId ? await self.clients.get(event.clientId) : null;
+  if (!requester) return new Response("VFS bridge requester is unavailable", { status: 403, headers: { "Cache-Control": "no-store" } });
+  let requesterUrl;
+  try { requesterUrl = new URL(requester.url); } catch (_) { return new Response("Invalid VFS bridge requester", { status: 403 }); }
+  const isShell = requesterUrl.origin === self.location.origin && (requesterUrl.pathname === "/" || requesterUrl.pathname === "/index.html");
+  if (!isShell && !allowConfiguredDexxRoute) {
+    return new Response("Direct VFS bridge access is restricted to the N3XN shell", { status: 403, headers: { "Cache-Control": "no-store", "X-N3XN-VFS-Error": "unauthorized-client" } });
+  }
   const prefix = "/__n3xn__/vfs/";
   let relative;
   try { relative = url.pathname.slice(prefix.length).split("/").map(decodeURIComponent).join("/"); }

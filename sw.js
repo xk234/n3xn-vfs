@@ -2209,7 +2209,12 @@ async function vfsBridgeResponse(event, url) {
 }
 async function vfsRunResponse(event, url) {
   const method = event.request.method;
-  if (method !== "GET" && method !== "HEAD") return new Response("VFS run mappings are read-only", { status: 405, headers: { "Allow": "GET, HEAD", "Cache-Control": "no-store" } });
+  if (method === "OPTIONS") return new Response(null, { status: 204, headers: {
+    "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600",
+    "Cache-Control": "no-store"
+  } });
+  if (method !== "GET" && method !== "HEAD") return new Response("VFS run mappings are read-only", { status: 405, headers: { "Allow": "GET, HEAD, OPTIONS", "Cache-Control": "no-store" } });
   const parts = url.pathname.split("/");
   const token = parts[3] || "";
   if (!/^[a-f0-9]{32}$/i.test(token)) return new Response("Invalid VFS run reference", { status: 404 });
@@ -2278,6 +2283,8 @@ async function vfsRunResponse(event, url) {
     headers.set("Content-Type", result.mime || "application/octet-stream");
     headers.set("Cache-Control", "no-store");
     headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("Access-Control-Allow-Origin", "*");
+    headers.set("Cross-Origin-Resource-Policy", "cross-origin");
     headers.set("X-N3XN-VFS-Run", "1");
     headers.set("X-N3XN-VFS-Path", path);
     return new Response(method === "HEAD" ? null : (result.body || null), { status: result.status || 200, headers });

@@ -1203,7 +1203,8 @@ export async function openMemoryFile(path, bytes, mime) {
       : new TextDecoder().decode(bytes);
   window.__n3xnActivePath = path;
   if (editor) {
-    const lang = detectLanguage(path) || ((mime || "").includes("json") ? "json" : "plaintext");
+    const detected = detectLanguage(path);
+    const lang = detected !== "plaintext" ? detected : ((mime || "").toLowerCase().includes("json") ? "json" : detected);
     try { await ensureMonacoLanguageDefinition(lang); }
     catch (error) { console.warn("[n3xn Monaco] Tokenizer load failed for memory file", path, error); }
     const knownLanguage = window.monaco.languages.getLanguages().some(item => item.id === lang);

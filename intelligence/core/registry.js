@@ -42,7 +42,8 @@ export async function loadManifest(url = "/intelligence/manifest.json") {
   for (const item of manifest.tools) {
     const installed = await idbGet("tools", item.id).catch(() => null);
     const expectedVersion = item.targetVersion || item.version;
-    const ready = installed?.status === "installed" && installed.version === expectedVersion;
+    const ready = installed?.status === "installed" && installed.version === expectedVersion &&
+      (item.id !== "biome" || String(installed.integrity || "").startsWith("sha512-"));
     const hydrated = { ...item, status: ready ? "ready" : item.status };
     const existing = getTool(item.id);
     if (existing) updateTool(item.id, hydrated);

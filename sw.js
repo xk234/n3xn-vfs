@@ -974,7 +974,8 @@ self.addEventListener("install",(event)=>{event.waitUntil((async()=>{
    let cached = await cache.match(absoluteUrl);
    const assetPath = new URL(absoluteUrl).pathname;
    const type = (cached?.headers?.get("content-type") || "").toLowerCase();
-   const expectsCode = /\\.(?:js|mjs|css|json|wasm)$/i.test(assetPath);
+   const lowerAssetPath = assetPath.toLowerCase();
+   const expectsCode = [".js", ".mjs", ".css", ".json", ".wasm"].some(extension => lowerAssetPath.endsWith(extension));
    if (cached && expectsCode && type.includes("text/html")) {
     await cache.delete(absoluteUrl);
     const previous = await caches.match(absoluteUrl);

@@ -921,6 +921,34 @@ async function reportBootProgress(progress,stage,detail,completed,total,extra={}
  const message={type:"N3XN_BOOT_PROGRESS",progress,stage,detail,completed,total,...extra};
  try{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});for(const client of clients)client.postMessage(message);}catch(_){}
 }
+async function warmMonacoPlugins() {
+  const cache = await caches.open(SHELL);
+  const manifestUrl = new URL("/plugins/monaco/manifest.json", self.location.origin);
+  try {
+    let manifestResponse = await cache.match(manifestUrl.href);
+    if (!manifestResponse) manifestResponse = await fetch(manifestUrl.href, { cache: "no-store" });
+    if (!manifestResponse?.ok) return;
+    const manifest = await manifestResponse.json();
+    if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.plugins)) return;
+    for (const plugin of manifest.plugins) {
+      if (!plugin || plugin.enabled === false) continue;
+      const assets = [plugin.module, ...(Array.isArray(plugin.assets) ? plugin.assets : [])].filter(Boolean);
+      for (const asset of assets) {
+        try {
+          const url = new URL(String(asset), manifestUrl);
+          if (url.origin !== self.location.origin || !url.pathname.startsWith("/plugins/")) continue;
+          const response = await fetch(url.href, { cache: "no-store", credentials: "same-origin" });
+          const type = (response.headers.get("content-type") || "").toLowerCase();
+          if (!response.ok || (url.pathname.endsWith(".js") || url.pathname.endsWith(".mjs")) && type.includes("text/html")) {
+            console.warn("[n3xn Monaco] Plugin asset skipped:", url.pathname, response.status, type);
+            continue;
+          }
+          await cache.put(url.href, response.clone());
+        } catch (error) { console.warn("[n3xn Monaco] Plugin asset cache failed:", asset, error); }
+      }
+    }
+  } catch (error) { console.warn("[n3xn Monaco] Plugin manifest cache pass skipped:", error); }
+}
 async function bootPause(ms=60){return new Promise(resolve=>setTimeout(resolve,ms));}
 self.addEventListener("install",(event)=>{event.waitUntil((async()=>{
  await saveFlags();const cache=await caches.open(SHELL);let done=0,bytesDone=0;
@@ -935,7 +963,7 @@ self.addEventListener("install",(event)=>{event.waitUntil((async()=>{
   done++;await reportBootProgress(5+Math.round(done/Math.max(1,SHELL_URLS.length)*30),"CORE SHELL","Caching "+url.split("/").pop(),done,SHELL_URLS.length,{stageIndex:0});await bootPause(42);
  }
  const stages=[
-  ["MONACO CORE","Preparing pinned Monaco 0.52.0 editor runtime",()=>warmMonaco(),1],
+  ["MONACO CORE","Preparing pinned Monaco 0.52.0 editor runtime and local plugins",async()=>{await warmMonaco();await warmMonacoPlugins();},1],
   ["ERUDA CORE","Preparing local Eruda developer tools",()=>warmEruda(),2],
   ["ERUDA MODULES","Loading DexX tools and Eruda extensions",async()=>{await warmErudaIntegration();await warmErudaPlugins();},2],
   ["UTILITY ASSETS","Preparing archive and utility libraries",async()=>{await warmJsZip();await warmJQuery();},2]

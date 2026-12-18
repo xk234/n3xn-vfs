@@ -271,6 +271,27 @@
   min-width: 0;
 }
 
+.editor-tabs-bar {
+  display: flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+  min-height: 34px;
+  max-height: 42px;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+.editor-tabs-bar .tabs {
+  flex: 1 1 auto;
+  min-height: 34px;
+}
+.editor-tabs-bar .tab {
+  min-height: 34px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
 .run-bar-viewport {
   flex: 0 1 auto; min-width: 0; max-width: min(68vw, 980px);
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;

@@ -173,7 +173,15 @@
               <button id="btn-rebuild-tree" class="icon-btn" title="Rebuild tree from storage">🔄</button>
             </div>
           </div>
-          <div id="file-tree" class="file-tree"></div>
+          <section class="explorer-open-editors" aria-label="Open editors">
+            <button type="button" class="explorer-section-title" aria-expanded="true" data-explorer-section="open-editors"><span class="section-chevron">▾</span> OPEN EDITORS <span id="open-editors-count" class="section-count"></span></button>
+            <div id="open-editors-list" class="open-editors-list"></div>
+          </section>
+          <section class="explorer-workspace" aria-label="Workspace files">
+            <div class="explorer-workspace-title"><span class="section-chevron">▾</span><span>N3XN VFS</span><span class="workspace-root-actions"><button type="button" class="icon-btn" id="btn-explorer-collapse" title="Collapse all folders">⊟</button></span></div>
+            <input id="explorer-filter" class="explorer-filter" type="search" placeholder="Filter files by name…" autocomplete="off" spellcheck="false" aria-label="Filter workspace files">
+            <div id="file-tree" class="file-tree" role="tree" aria-label="Workspace files"></div>
+          </section>
         </aside>
 
         <main class="editor-area" id="editor-area">

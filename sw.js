@@ -2165,14 +2165,21 @@ async function vfsRunResponse(event, url) {
   let relative;
   try {
     const segments = parts.slice(4).filter(Boolean).map(decodeURIComponent);
-    if (segments.some(part => part === "." || part === ".." || (part.includes("/") || part.includes("\\\\") || /[\\u0000-\\u001f]/.test(part)))) throw new Error("unsafe path");
+    if (segments.some(part => part === "." || part === ".." || part.includes("/") ||
+        part.includes(String.fromCharCode(92)) || Array.from(part).some(ch => ch.charCodeAt(0) < 32))) {
+      throw new Error("unsafe path");
+    }
     relative = segments.join("/");
   } catch (_) { return new Response("Invalid VFS run path", { status: 400 }); }
-  const root = mapping.rootPath.replace(/\\/+$/, "") || "/";
+  let root = mapping.rootPath || "/";
+  while (root.length > 1 && root.endsWith("/")) root = root.slice(0, -1);
   let path = (root === "/" ? "" : root) + (relative ? "/" + relative : "");
   if (!path) path = "/";
   // Directory URLs resolve to index.html without escaping the run's root.
-  if (url.pathname.endsWith("/") || !relative) path = (path === "/" ? "" : path.replace(/\\/+$/, "")) + "/index.html";
+  if (url.pathname.endsWith("/") || !relative) {
+    while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
+    path = (path === "/" ? "" : path) + "/index.html";
+  }
   if (!path.startsWith("/") || path.split("/").some(part => part === "." || part === "..")) return new Response("Invalid VFS run path", { status: 400 });
   const hosts = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const host = hosts.find(client => {

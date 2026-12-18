@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.168-beta — VFS runtime mapping, offline Intelligence, Monaco plugins and CRT byte-rain */
-const SHELL = "n3xn-shell-v4-0-168";
+/* n3xn VFS SW v4.0.169-beta — VFS runtime mapping, offline Intelligence, Monaco plugins and CRT byte-rain */
+const SHELL = "n3xn-shell-v4-0-169";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -667,6 +667,9 @@ const SHELL_URLS = [
   "./d3xx/", "./d3xx/index.html", "./d3xx/styles.css",
   "./d3xx/js/app.js", "./d3xx/js/crypto.js", "./d3xx/js/ciphers.js", "./d3xx/js/codecs.js", "./d3xx/sw.js",
   "./js/boot-loader.js",
+  "./js/file-icon-theme.js",
+  "./icons/vs-seti-icon-theme.json",
+  "./icons/seti.woff.b64",
   "./css/boot-loader.css",
   "./js/boot-effects.js",
   "./js/performance-matrix-eruda.js",

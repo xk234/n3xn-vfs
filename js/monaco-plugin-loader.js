@@ -98,7 +98,7 @@ export async function loadMonacoPlugins(monaco, editor, options = {}) {
     try {
       const moduleUrl = assertLocalModule(item.module, manifestUrl);
       const module = await import(moduleUrl.href);
-      const activate = module.default || module.activate;
+      const activate = typeof module.default === "function" ? module.default : module.activate;
       if (typeof activate !== "function") throw new Error("Plugin must export a default function or activate(api)");
       await activate(api);
       loaded.set(id, { id, version: String(item.version || "0"), module: moduleUrl.pathname, loadedAt: Date.now() });

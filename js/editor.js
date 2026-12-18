@@ -724,6 +724,47 @@ export function initEditor() {
         }
         updateTabUI();
       });
+      editor.onMouseDown(event => {
+        const browserEvent = event.event?.browserEvent;
+        if (!browserEvent || !(browserEvent.ctrlKey || browserEvent.metaKey) || !event.target?.position) return;
+        const model = editor.getModel();
+        if (!model) return;
+        const position = event.target.position;
+        const line = model.getLineContent(position.lineNumber);
+        const column = position.column - 1;
+        const patterns = [
+          /(?:href|src|action|poster|data|cite|manifest|formaction)\\s*=\\s*["']([^"']+)["']/gi,
+          /(?:import|export)\\s+(?:[^"'\\n]*?\\s+from\\s+)?["']([^"']+)["']/g,
+          /url\\(\\s*["']?([^"'\\)]+)["']?\\s*\\)/gi,
+          /https?:\\/\\/[^\\s"'<>]+/gi
+        ];
+        let selected = null;
+        for (const pattern of patterns) {
+          let match;
+          while ((match = pattern.exec(line))) {
+            const value = match[1] || match[0];
+            const start = match.index + (match[0].lastIndexOf(value));
+            if (column >= start && column <= start + value.length) { selected = value.trim(); break; }
+          }
+          if (selected) break;
+        }
+        if (!selected || /^(?:javascript:|data:|mailto:|tel:|#)/i.test(selected)) return;
+        try {
+          const current = /^https?:\\/\\//i.test(model.uri?.path || "") ? model.uri.path : new URL(model.uri?.path || "/", location.origin).href;
+          let base = current;
+          if (model.getLanguageId?.() === "html") {
+            const head = model.getValue().slice(0, 65536);
+            const baseMatch = head.match(/<base\\b[^>]*?href\\s*=\\s*(["'])(.*?)\\1/i);
+            if (baseMatch) base = new URL(baseMatch[2], current).href;
+          }
+          const resolved = new URL(selected, base).href;
+          browserEvent.preventDefault();
+          browserEvent.stopPropagation();
+          openExternalSource(resolved).catch(error => setStatus("Could not open source link · " + (error.message || error)));
+        } catch (error) {
+          setStatus("Invalid source link · " + (error.message || error));
+        }
+      });
       editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveActive());
       editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
         if (window.__n3xnRunActive) window.__n3xnRunActive();
@@ -1339,6 +1380,42 @@ function setStatus(msg) {
   if (el) el.textContent = msg;
 }
 
+function requestWispSource(url) {
+  return new Promise((resolve, reject) => {
+    const controller = navigator.serviceWorker?.controller;
+    if (!controller) return reject(new Error("The n3xn service worker is not controlling this page yet."));
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => {
+      try { channel.port1.close(); } catch (_) {}
+      reject(new Error("Wisp source request timed out."));
+    }, 30000);
+    channel.port1.onmessage = event => {
+      clearTimeout(timer);
+      const result = event.data || {};
+      try { channel.port1.close(); } catch (_) {}
+      if (!result.ok) return reject(new Error(result.error || "Wisp source request failed."));
+      resolve({ bytes: new Uint8Array(result.bytes), url: result.url || url, mime: result.contentType || "text/plain" });
+    };
+    controller.postMessage({ type: "N3XN_PROXY_FETCH_SOURCE", url }, [channel.port2]);
+  });
+}
+
+async function openExternalSource(url) {
+  const target = new URL(url);
+  if (!["http:","https:"].includes(target.protocol)) throw new Error("Only HTTP(S) source links can be opened.");
+  if (target.origin === location.origin && !/^\/(?:dexx|scramjet)\//i.test(target.pathname)) {
+    const localPath = decodeURIComponent(target.pathname);
+    await openFile(localPath);
+    return;
+  }
+  const proxy = window.n3xnOfflineProxy || window.n3xn?.proxy;
+  if (!proxy?.initialize) throw new Error("Dexx/Wisp source transport is unavailable.");
+  await proxy.initialize();
+  const result = await requestWispSource(target.href);
+  const finalUrl = result.url || target.href;
+  await openMemoryFile(finalUrl, result.bytes, result.mime);
+  setStatus("Opened external source via Wisp · " + finalUrl);
+}
 
 /** Open bytes in Monaco without requiring a VFS path write */
 export async function openMemoryFile(path, bytes, mime) {
@@ -1354,9 +1431,18 @@ export async function openMemoryFile(path, bytes, mime) {
     try { await ensureMonacoLanguageDefinition(lang); }
     catch (error) { console.warn("[n3xn Monaco] Tokenizer load failed for memory file", path, error); }
     const knownLanguage = window.monaco.languages.getLanguages().some(item => item.id === lang);
+    const existing = openTabs.find(tab => tab.path === path);
+    if (existing) {
+      switchTo(path);
+      return path;
+    }
     const model = monaco.editor.createModel(text, knownLanguage ? lang : "plaintext");
-    editor.setModel(model);
-    editor.updateOptions({ readOnly: false });
+    attachModel(model, { path, language: lang });
+    const tab = { path, model, media: false, dirty: false, viewState: null, language: lang, encoding: "utf-8", bom: false, mime: mime || "text/plain", originalBytes: typeof bytes === "string" ? new TextEncoder().encode(bytes) : new Uint8Array(bytes), external: /^https?:\/\//i.test(path), readOnly: /^https?:\/\//i.test(path) };
+    openTabs.push(tab);
+    switchTo(path);
+    updateTabUI();
+    editor.updateOptions({ readOnly: !!tab.readOnly });
     try {
       const size = typeof text === "string" ? new TextEncoder().encode(text).length : 0;
       applySizeAwareEditorOptions(size);
@@ -1368,6 +1454,9 @@ export async function openMemoryFile(path, bytes, mime) {
   }
   try {
     document.getElementById("current-path").textContent = path;
+    document.getElementById("empty-editor")?.classList.add("hidden");
+    showMonacoView();
+    setEditingMode(true);
   } catch {}
   return path;
 }

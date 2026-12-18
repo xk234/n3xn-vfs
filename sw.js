@@ -3194,12 +3194,28 @@ self.addEventListener("message", (event) => {
           try { await response.body?.cancel(); } catch (_) {}
           throw new Error("Source is larger than the 8 MiB editor import limit.");
         }
-        const bytes = await response.arrayBuffer();
-        if (bytes.byteLength > 8 * 1024 * 1024) throw new Error("Source exceeded the 8 MiB editor import limit.");
+        const reader = response.body?.getReader();
+        if (!reader) throw new Error("The source response has no readable body.");
+        const chunks = [];
+        let total = 0;
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          total += part.value.byteLength;
+          if (total > 8 * 1024 * 1024) {
+            try { await reader.cancel(); } catch (_) {}
+            throw new Error("Source exceeded the 8 MiB editor import limit.");
+          }
+          chunks.push(part.value);
+        }
+        const bytes = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+        const buffer = bytes.buffer;
         port.postMessage({
           ok: true, url: response.url || target.href, status: response.status,
-          contentType, bytes
-        }, [bytes]);
+          contentType, bytes: buffer
+        }, [buffer]);
       } catch (error) {
         port.postMessage({ ok: false, error: error?.message || String(error) });
       } finally {

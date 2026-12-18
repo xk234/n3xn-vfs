@@ -280,10 +280,11 @@ async function createVfsRunBaseHref(path, runSettings = {}) {
   const normalized = "/" + String(path || "").replace(/\\/g, "/").replace(/^\/+/, "");
   const segments = normalized.split("/").filter(Boolean);
   if (segments.length) segments.pop(); // The HTML file itself is not part of the base directory.
-  const configuredRoot = typeof runSettings.vfsRoot === "string" ? runSettings.vfsRoot.replace(/\\/g, "/").replace(/\/+$/, "") : "";
+  const configuredRootRaw = typeof runSettings.vfsRoot === "string" ? runSettings.vfsRoot.replace(/\\/g, "/") : "";
+  const configuredRoot = configuredRootRaw === "/" ? "/" : configuredRootRaw.replace(/\/+$/, "");
   let rootPath = "/";
   let relativeSegments = segments;
-  if (configuredRoot.startsWith("/") && (normalized === configuredRoot || normalized.startsWith(configuredRoot + "/"))) {
+  if (configuredRoot.startsWith("/") && (configuredRoot === "/" || normalized === configuredRoot || normalized.startsWith(configuredRoot + "/"))) {
     rootPath = configuredRoot || "/";
     relativeSegments = normalized.slice(rootPath === "/" ? 1 : rootPath.length + 1).split("/").filter(Boolean);
     relativeSegments.pop();

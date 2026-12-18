@@ -104,28 +104,32 @@ function openSourceFile(workspace, projectKey, path, content, version) {
   const text = String(content ?? "");
   const nextVersion = Number(version) || 0;
   const previous = openDocuments.get(path);
-  if (previous && previous.content === text) {
+  if (previous && previous.version === nextVersion) {
     return { unchanged: true, version: previous.version };
   }
+  let appliedVersion = nextVersion;
   if (previous) {
     // Keep the document open so Biome can reuse its syntax-node cache and
     // incrementally reparse the changed version instead of starting from zero.
+    appliedVersion = Math.max(nextVersion, previous.version + 1);
     workspace.changeFile({
       projectKey,
       path,
       content: text,
-      version: Math.max(nextVersion, previous.version + 1)
+      version: appliedVersion
     });
   } else {
     workspace.openFile({
       projectKey,
       path,
       persistNodeCache: true,
-      content: { type: "fromClient", content: text, version: nextVersion }
+      content: { type: "fromClient", content: text, version: appliedVersion }
     });
   }
-  openDocuments.set(path, { content: text, version: nextVersion });
-  return { unchanged: false, version: nextVersion };
+  // Keep only version/diagnostic metadata here; Biome owns the document text.
+  // Retaining a second copy of every large source file wastes Chromebook RAM.
+  openDocuments.set(path, { version: appliedVersion });
+  return { unchanged: false, version: appliedVersion };
 }
 async function analyze(message) {
   const { workspace, projectKey } = await ensureBiome(message.requestId);

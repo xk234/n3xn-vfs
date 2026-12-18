@@ -158,8 +158,8 @@ async function analyze(message) {
     : String(message.content ?? "");
   const update = openSourceFile(workspace, projectKey, path, content, message.version);
   if (update.unchanged) {
-    const previous = openDocuments.get(path);
-    return previous?.analysis || { diagnostics: [], errorCount: 0, unchanged: true };
+    const cachedDocument = openDocuments.get(path);
+    return cachedDocument?.analysis || { diagnostics: [], errorCount: 0, unchanged: true };
   }
   const result = workspace.pullDiagnostics({
     projectKey,
@@ -168,8 +168,8 @@ async function analyze(message) {
     pullCodeActions: false
   });
   const analysis = { diagnostics: mapDiagnostics(result.diagnostics, content), errorCount: Number(result.errors) || 0 };
-  const previous = openDocuments.get(path);
-  if (previous) previous.analysis = analysis;
+  const updatedDocument = openDocuments.get(path);
+  if (updatedDocument) updatedDocument.analysis = analysis;
   return analysis;
 }
 async function format(message, safeFixes = false) {

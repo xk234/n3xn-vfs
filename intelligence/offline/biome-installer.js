@@ -47,10 +47,62 @@ function extractTarFiles(bytes) {
   for (const file of PACKAGE_FILES) if (!found.has(file.name)) throw new Error("Biome package is missing " + file.name);
   return found;
 }
+
+async function fetchWithRetry(url, options, label, onProgress) {
+  let lastError = null;
+  const waits = [500, 1200, 2400];
+  for (let attempt = 0; attempt < waits.length; attempt++) {
+    try {
+      report(onProgress, "network-retry", { attempt: attempt + 1, totalAttempts: waits.length, message: label + " · attempt " + (attempt + 1) + "/" + waits.length });
+      const response = await fetch(url, options);
+      if (response.ok) return response;
+      const error = new Error(label + " failed: HTTP " + response.status);
+      if (![408,429,500,502,503,504].includes(response.status)) throw error;
+      lastError = error;
+    } catch (error) {
+      lastError = error;
+      if (attempt === waits.length - 1) break;
+    }
+    await new Promise(resolve => setTimeout(resolve, waits[attempt]));
+  }
+  throw lastError || new Error(label + " failed after retries");
+}
+async function recoverCachedBiomeInstall(onProgress) {
+  try {
+    const cache = await caches.open(BIOME_TOOL_CACHE);
+    let integrity = "";
+    for (const file of PACKAGE_FILES) {
+      const response = await cache.match(new URL(LOCAL_ROOT + file.name, location.origin).href);
+      const current = response?.headers.get("X-N3XN-Tool-Integrity") || "";
+      if (!response?.ok || response.headers.get("X-N3XN-Tool") !== "biome" ||
+          response.headers.get("X-N3XN-Tool-Version") !== BIOME_VERSION ||
+          !current.startsWith("sha512-") || (integrity && current !== integrity)) return null;
+      if (file.name.endsWith(".wasm") && !(response.headers.get("Content-Type") || "").includes("application/wasm")) return null;
+      integrity = current;
+    }
+    const previous = await idbGet("tools", "biome").catch(() => null);
+    const record = {
+      ...(previous || {}),
+      id:"biome", version:BIOME_VERSION, package:PACKAGE_NAME,
+      license:previous?.license || "MIT OR Apache-2.0", integrity,
+      installedAt:previous?.installedAt || Date.now(), lastVerifiedAt:Date.now(),
+      assets:PACKAGE_FILES.map(file => LOCAL_ROOT + file.name),
+      runtime:"wasm-worker", status:"installed", recoveredFromCache:true
+    };
+    await idbPut("tools",record);
+    if (await isBiomeInstalled()) {
+      report(onProgress,"cache-recovered",{message:"Biome · recovered and verified from the existing local cache"});
+      return record;
+    }
+  } catch (error) {
+    report(onProgress,"cache-recovery-skipped",{message:"Biome local cache recovery skipped · " + (error.message || error)});
+  }
+  return null;
+}
+
 async function fetchVerifiedPackage(onProgress) {
   const metadataUrl = "https://registry.npmjs.org/%40biomejs%2fwasm-web/" + BIOME_VERSION;
-  const metadataResponse = await fetch(metadataUrl, { cache: "no-store", mode: "cors" });
-  if (!metadataResponse.ok) throw new Error("npm registry metadata request failed: HTTP " + metadataResponse.status);
+  const metadataResponse = await fetchWithRetry(metadataUrl, { cache: "no-store", mode: "cors" }, "Biome package metadata", onProgress);
   const metadata = await metadataResponse.json();
   if (metadata.version !== BIOME_VERSION || metadata.name !== PACKAGE_NAME) throw new Error("npm returned an unexpected Biome package version");
   const integrity = String(metadata.dist?.integrity || "").split(/\s+/).find(value => value.startsWith("sha512-"));
@@ -58,8 +110,7 @@ async function fetchVerifiedPackage(onProgress) {
   const tarballUrl = metadata.dist?.tarball;
   if (!tarballUrl) throw new Error("Biome package tarball URL is missing");
   report(onProgress, "download", { asset: "package", message: "Downloading the pinned npm package…" });
-  const tarballResponse = await fetch(tarballUrl, { cache: "no-store", mode: "cors" });
-  if (!tarballResponse.ok) throw new Error("Biome package download failed: HTTP " + tarballResponse.status);
+  const tarballResponse = await fetchWithRetry(tarballUrl, { cache: "no-store", mode: "cors" }, "Biome package download", onProgress);
   const tarball = await tarballResponse.arrayBuffer();
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-512", tarball));
   const expected = integrity.slice("sha512-".length);
@@ -107,7 +158,13 @@ export async function installBiomeWasm({ force = false, onProgress } = {}) {
     report(onProgress, "already-installed", { message: "Biome WASM " + BIOME_VERSION + " is already cached locally." });
     return { ...existing, alreadyInstalled: true };
   }
-  report(onProgress, "start", { message: "Verifying the pinned Biome package…" });
+  if (!force) {
+    report(onProgress, "cache-check", { message: "Biome · checking existing local assets before any network request" });
+    const recovered = await recoverCachedBiomeInstall(onProgress);
+    if (recovered) return { ...recovered, alreadyInstalled: true };
+  }
+  if (navigator.onLine === false) throw new Error("Biome is not fully cached locally and the device is offline. Reconnect once to repair the pinned package.");
+  report(onProgress, "start", { message: "Biome · local cache unavailable, preparing verified network repair…" });
   const { files, integrity, metadata } = await fetchVerifiedPackage(onProgress);
   const cache = await caches.open(BIOME_TOOL_CACHE);
   const written = [];

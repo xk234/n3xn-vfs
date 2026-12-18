@@ -1,4 +1,5 @@
 const jobs = new Map();
+let operationQueue = Promise.resolve();
 const BIOME_VERSION = "2.6.11";
 const BIOME_ROOT = "/__n3xn_intelligence__/biome/" + BIOME_VERSION + "/";
 let biomePromise = null;
@@ -210,9 +211,14 @@ self.addEventListener("message", async event => {
   }
   if (!["analyze", "format", "fix"].includes(message.type)) return;
   try {
-    const result = message.type === "analyze"
-      ? await analyze(message)
-      : await format(message, message.type === "fix");
+    const operation = () => message.type === "analyze"
+      ? analyze(message)
+      : format(message, message.type === "fix");
+    // The WASM workspace is mutable. Serialize document updates so two edits
+    // cannot race while applying deltas to the same cached source snapshot.
+    const current = operationQueue.then(operation, operation);
+    operationQueue = current.catch(() => {});
+    const result = await current;
     reply(message.type === "analyze" ? "analysis-result" : "format-result", message.requestId, {
       tool: "biome", version: BIOME_VERSION, path: message.path, modelVersion: message.version, ...result
     });

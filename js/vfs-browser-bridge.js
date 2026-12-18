@@ -53,7 +53,9 @@ export function installN3xnVfsBrowserBridge() {
       if (!fs.exists(path)) return send(port, { ok:false, status:404, code:"not-found", error:"No such VFS path: " + path });
       if (fs.isDir(path)) {
         if (!data.trailingSlash) {
-          const location = "/__n3xn__/vfs/" + encodePath(path.replace(/^\//, "")) + "/";
+          const candidate = String(data.runRedirect || "");
+          const safeRunRedirect = /^\/__n3xn__\/run\/[a-f0-9]{32}\//i.test(candidate) && !candidate.includes("\\") ? candidate : "";
+          const location = safeRunRedirect || ("/__n3xn__/vfs/" + encodePath(path.replace(/^\//, "")) + "/");
           return send(port, { ok:true, status:301, mime:"text/plain; charset=utf-8", headers:{ Location:location }, body:new ArrayBuffer(0) });
         }
         const indexPath = path === "/" ? "/index.html" : path.replace(/\/$/, "") + "/index.html";

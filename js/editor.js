@@ -31,7 +31,7 @@ function setIntelligenceStatus(message) {
   if (node) node.textContent = "Intelligence: " + String(message || "");
 }
 function rejectBiomePending(error) {
-  for (const pending of biomePending.values()) pending.reject(error);
+  for (const pending of biomePending.values()) { clearTimeout(pending.timer); pending.reject(error); }
   biomePending.clear();
 }
 function handleBiomeWorkerMessage(event) {
@@ -39,6 +39,7 @@ function handleBiomeWorkerMessage(event) {
   const pending = biomePending.get(message.requestId);
   if (!pending) return;
   biomePending.delete(message.requestId);
+  clearTimeout(pending.timer);
   if (message.type === "tool-missing" || message.type === "tool-error") {
     pending.reject(new Error(message.error || "Biome worker failed"));
     return;
@@ -60,7 +61,10 @@ async function ensureBiomeWorker() {
     });
     biomeWorker = worker;
     const requestId = "biome-init-" + (++biomeRequestSequence);
-    const ready = new Promise((resolve, reject) => biomePending.set(requestId, { resolve, reject }));
+    const ready = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { biomePending.delete(requestId); reject(new Error("Biome worker initialization timed out after 25 seconds")); }, 25000);
+      biomePending.set(requestId, { resolve, reject, timer });
+    });
     worker.postMessage({ type: "initialize", requestId });
     await ready;
     return worker;
@@ -76,9 +80,14 @@ async function requestBiome(type, payload = {}) {
   const worker = await ensureBiomeWorker();
   const requestId = "biome-" + (++biomeRequestSequence);
   return new Promise((resolve, reject) => {
-    biomePending.set(requestId, { resolve, reject });
+    const timeoutMs = type === "initialize" ? 25000 : 15000;
+    const timer = setTimeout(() => {
+      biomePending.delete(requestId);
+      reject(new Error("Biome " + type + " request timed out after " + Math.round(timeoutMs / 1000) + " seconds"));
+    }, timeoutMs);
+    biomePending.set(requestId, { resolve, reject, timer });
     try { worker.postMessage({ type, requestId, ...payload }); }
-    catch (error) { biomePending.delete(requestId); reject(error); }
+    catch (error) { clearTimeout(timer); biomePending.delete(requestId); reject(error); }
   });
 }
 function scheduleBiomeAnalysis(model, delay = 420) {
@@ -92,6 +101,7 @@ function scheduleBiomeAnalysis(model, delay = 420) {
     if (model.isDisposed?.()) return;
     const version = model.getVersionId?.() || 0;
     const content = model.getValue();
+    if (content.length > 1500000) { setIntelligenceStatus("Biome skipped · file exceeds 1.5 MB safety limit"); return; }
     try {
       const result = await requestBiome("analyze", { path, content, version });
       if (model.isDisposed?.() || (model.getVersionId?.() || 0) !== version) return;

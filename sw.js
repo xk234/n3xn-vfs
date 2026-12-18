@@ -1,6 +1,6 @@
 
 /* n3xn VFS SW v4.0.161-beta — shared DexX Eruda + offline Monaco repair + runtime performance */
-const SHELL = "n3xn-shell-v4-0-161";
+const SHELL = "n3xn-shell-v4-0-162";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";
@@ -1032,9 +1032,18 @@ async function isValidMonacoAsset(response, rel) {
   if (type.includes("text/html")) return false;
   const body = await response.clone().arrayBuffer();
   if (!body.byteLength) return false;
+
+  // Pages fallbacks, captive portals, and proxy error documents can arrive
+  // with a JavaScript MIME type. Reject their contents before caching/execution.
+  if (/\\.m?js$/i.test(rel)) {
+    const prefix = new TextDecoder().decode(body.slice(0, 768))
+      .replace(/^\\uFEFF/, "").trimStart();
+    if (/^(?:<|<!doctype\\s+html|<\\?xml)/i.test(prefix)) return false;
+  }
+
   if (rel === "min/vs/loader.js") {
     const source = new TextDecoder().decode(body);
-    if (!/requirejs|require\s*=|define\s*=/.test(source)) return false;
+    if (!/requirejs|require\\s*=|define\\s*=/.test(source)) return false;
   }
   return true;
 }
@@ -2729,6 +2738,9 @@ async function monacoAssetProxy(req, url, rel) {
       await cache.put(localUrl, local.clone());
       return local;
     }
+    console.warn("[n3xn Monaco] Rejected local asset response:", rel, {
+      status: local.status, contentType: type, responseUrl: local.url || url.href
+    });
   } catch (_) {}
 
   // Local-first, pinned-version repair: when an individual AMD dependency is
@@ -2747,7 +2759,9 @@ async function monacoAssetProxy(req, url, rel) {
         console.info("[n3xn Monaco] Installed missing pinned 0.52.0 runtime asset:", rel);
         return pinned;
       }
-      console.warn("[n3xn Monaco] Pinned on-demand asset fetch failed:", rel, pinned.status, type);
+      console.warn("[n3xn Monaco] Rejected pinned on-demand asset:", rel, {
+        status: pinned.status, contentType: type, responseUrl: pinned.url || (MONACO_PACKAGE_BASE + rel)
+      });
     } catch (error) {
       console.warn("[n3xn Monaco] Pinned on-demand asset unavailable:", rel, error);
     }

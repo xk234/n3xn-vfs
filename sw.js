@@ -1,6 +1,6 @@
 
-/* n3xn VFS SW v4.0.164-beta — first-load Monaco service-worker handoff fix */
-const SHELL = "n3xn-shell-v4-0-164";
+/* n3xn VFS SW v4.0.165-beta — VFS runtime mapping, offline Intelligence, Monaco plugins and CRT byte-rain */
+const SHELL = "n3xn-shell-v4-0-165";
 let workspaceAuthToken = null;
 let workspaceAuthClientId = null;
 const PYODIDE_CACHE = "n3xn-pyodide-v1";

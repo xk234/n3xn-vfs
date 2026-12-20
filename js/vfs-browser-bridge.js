@@ -85,7 +85,16 @@ export function installN3xnVfsBrowserBridge() {
       else if (content instanceof Blob) bytes = new Uint8Array(await content.arrayBuffer());
       else bytes = new TextEncoder().encode(String(content ?? ""));
       const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-      return send(port, { ok:true, status:200, mime:record.mime || mimeForPath(path), body:method === "HEAD" ? null : buffer }, method === "HEAD" ? [] : [buffer]);
+      // Older imports may retain generic text/plain metadata even when
+      // the filename identifies executable JavaScript or another asset type.
+      const inferredMime = mimeForPath(path);
+      const storedMime = String(record.mime || "").split(";")[0].trim().toLowerCase();
+      const genericMime = !storedMime || storedMime === "text/plain" ||
+        storedMime === "application/octet-stream" || storedMime === "binary/octet-stream";
+      const responseMime = genericMime && inferredMime !== "application/octet-stream"
+        ? inferredMime
+        : (record.mime || inferredMime);
+      return send(port, { ok:true, status:200, mime:responseMime, body:method === "HEAD" ? null : buffer }, method === "HEAD" ? [] : [buffer]);
     })().catch(error => send(port, { ok:false, status:500, code:"host-error", error:error?.message || String(error) }));
   });
   try { navigator.serviceWorker?.controller?.postMessage({ type:"N3XN_VFS_BRIDGE_HOST_READY" }); } catch (_) {}

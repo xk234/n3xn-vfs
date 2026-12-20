@@ -727,6 +727,11 @@ export function initEditor() {
         lineHeight: 23,
         minimap: { enabled: startupSettings.minimap !== false },
         colorDecorators: true,
+        // Force Monaco's default document color provider on for CSS and
+        // embedded HTML styles; colorDecorators alone only enables rendering.
+        defaultColorDecorators: "always",
+        colorDecoratorsActivatedOn: "clickAndHover",
+        colorDecoratorsLimit: 256,
         automaticLayout: true,
         scrollBeyondLastLine: false,
         wordWrap: startupSettings.wordWrap || "off",

@@ -689,6 +689,17 @@ export function initEditor() {
       });
     }
 
+    // Load Monaco's real CSS/HTML language services. The lightweight basic-language
+    // tokenizers provide syntax colors only; these contributions supply CSS color
+    // providers, including inline swatches and the color picker inside HTML <style>.
+    await new Promise((resolve, reject) => {
+      window.require(
+        ["vs/language/css/monaco.contribution", "vs/language/html/monaco.contribution"],
+        () => resolve(),
+        error => reject(error || new Error("Monaco CSS/HTML language services failed to load"))
+      );
+    });
+
     // Register Monaco 0.52 built-in language IDs; tokenizers load lazily on first use.
     await installMonacoBasicLanguages();
 
@@ -711,6 +722,7 @@ export function initEditor() {
         fontSize: Number(startupSettings.fontSize) || 14,
         lineHeight: 23,
         minimap: { enabled: startupSettings.minimap !== false },
+        colorDecorators: true,
         automaticLayout: true,
         scrollBeyondLastLine: false,
         wordWrap: startupSettings.wordWrap || "off",

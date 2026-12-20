@@ -698,6 +698,10 @@ export function initEditor() {
         () => resolve(),
         error => reject(error || new Error("Monaco CSS/HTML language services failed to load"))
       );
+    }).catch(error => {
+      // Keep the editor usable if an optional language service is unavailable;
+      // syntax tokenization and editing still work without the color picker.
+      console.warn("[n3xn Monaco] CSS/HTML color services unavailable:", error);
     });
 
     // Register Monaco 0.52 built-in language IDs; tokenizers load lazily on first use.

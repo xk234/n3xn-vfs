@@ -438,15 +438,36 @@ function injectVfsBaseHref(source, href) {
   if (/^\s*<!doctype\b[^>]*>/i.test(source)) return source.replace(/^\s*<!doctype\b[^>]*>/i, match => match + "<head>" + tag + "</head>");
   return "<head>" + tag + "</head>" + source;
 }
+function rewriteProjectRootAssetReferences(source) {
+  const excluded = /^\/(?:\/|__n3xn__(?:\/|$)|dexx(?:\/|$)|scramjet(?:\/|$)|api(?:\/|$))/i;
+  const rewrite = value => {
+    if (!value || value[0] !== "/" || excluded.test(value)) return value;
+    return value.slice(1);
+  };
+  let html = String(source);
+  // In a VFS project, a leading slash means the project root rather than
+  // the Cloudflare Pages origin root. Rebase common HTML resource attributes.
+  html = html.replace(/\b(src|href|poster|data|action|formaction|cite|manifest)\s*=\s*(["'])(\/[^"']*)\2/gi,
+    (match, attribute, quote, value) => match.replace(value, rewrite(value)));
+  // CSS URLs and imports follow the same project-root convention.
+  html = html.replace(/url\(\s*(["']?)(\/[^)'"]+)\1\s*\)/gi,
+    (match, quote, value) => match.replace(value, rewrite(value)));
+  html = html.replace(/@import\s+(["'])(\/[^"']+)\1/gi,
+    (match, quote, value) => match.replace(value, rewrite(value)));
+  return html;
+}
+
 async function prepareVfsMappedHtml(path, source, runSettings = {}) {
+  // An explicit user base is an intentional mapping and always wins.
   if (/<base\b[^>]*\bhref\s*=/i.test(String(source))) return source;
   const href = await createVfsRunBaseHref(path, runSettings).catch(error => {
     console.warn("[n3xn VFS run] Relative asset mapping unavailable:", error);
     return null;
   });
   if (href) {
-    const mapped = injectVfsBaseHref(String(source), href);
-    if (mapped !== source) termPrint("VFS relative asset mapping enabled: " + path, "ok");
+    const rooted = rewriteProjectRootAssetReferences(String(source));
+    const mapped = injectVfsBaseHref(rooted, href);
+    if (mapped !== source) termPrint("VFS relative/project-root asset mapping enabled: " + path, "ok");
     return mapped;
   }
   return source;

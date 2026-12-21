@@ -361,3 +361,56 @@ a:hover { color: #ff667a; text-shadow: 0 0 8px rgba(255,51,79,.25); }
 .monaco-menu .codicon {
   color: #a9c8ff !important;
 }
+
+
+/* Monaco widget text paint recovery.
+   Chrome can retain an inherited -webkit-text-fill-color on portaled widgets
+   even when CSS color is overridden. Explicitly restore text paint on the
+   actual label nodes without changing codicon font families or layout. */
+.suggest-widget .monaco-list-row .monaco-icon-label,
+.suggest-widget .monaco-list-row .monaco-icon-label *,
+.suggest-widget .monaco-list-row .monaco-highlighted-label,
+.suggest-widget .monaco-list-row .monaco-highlighted-label *,
+.suggest-widget .monaco-list-row .label-name,
+.suggest-widget .monaco-list-row .label-description,
+.suggest-widget .monaco-list-row .details,
+.suggest-widget .monaco-list-row .type-label,
+.suggest-widget .monaco-list-row .readMore,
+.context-view .monaco-menu .action-label,
+.context-view .monaco-menu .action-label *,
+.context-view .monaco-menu .keybinding,
+.context-view .monaco-menu .submenu-indicator,
+.monaco-menu .action-label,
+.monaco-menu .action-label *,
+.monaco-menu .keybinding,
+.monaco-menu .submenu-indicator {
+  color: #e6edf7 !important;
+  -webkit-text-fill-color: #e6edf7 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  text-shadow: none !important;
+}
+.suggest-widget .monaco-list-row .monaco-highlighted-label .highlight,
+.suggest-widget .monaco-list-row .highlight {
+  color: #9fc2ff !important;
+  -webkit-text-fill-color: #9fc2ff !important;
+}
+.suggest-widget .monaco-list-row.focused .monaco-icon-label *,
+.suggest-widget .monaco-list-row.selected .monaco-icon-label *,
+.context-view .monaco-menu .action-item.focused .action-label,
+.context-view .monaco-menu .action-item:hover .action-label,
+.monaco-menu .action-item.focused .action-label,
+.monaco-menu .action-item:hover .action-label {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.suggest-widget .monaco-list-row,
+.context-view .monaco-menu .action-item,
+.monaco-menu .action-item {
+  min-height: 22px;
+}
+.context-view .monaco-menu,
+.monaco-menu {
+  min-width: 180px;
+  padding: 4px 0 !important;
+}

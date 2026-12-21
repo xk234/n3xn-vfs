@@ -269,3 +269,75 @@ a:hover { color: #ff667a; text-shadow: 0 0 8px rgba(255,51,79,.25); }
 .monaco-editor .monaco-mouse-cursor-text {
   border-color: #ff334f !important;
 }
+
+
+/* Monaco completion, hover, and context-menu surfaces.
+   Keep text and row states explicit: the widgets are portaled to body, so
+   editor-scoped theme variables and inherited foreground colors may be lost. */
+.monaco-editor .suggest-widget,
+.monaco-editor .suggest-widget .monaco-list,
+.monaco-editor .suggest-widget .monaco-list-rows,
+.monaco-editor .suggest-widget .monaco-list-row,
+.monaco-editor .suggest-widget .monaco-list .monaco-list-row,
+.monaco-editor .parameter-hints-widget,
+.monaco-hover,
+.monaco-hover .monaco-hover-content,
+.monaco-hover .hover-contents,
+.monaco-hover .markdown-hover,
+.monaco-editor .monaco-editor-hover,
+.context-view .monaco-menu,
+.monaco-menu,
+.monaco-menu .monaco-action-bar,
+.monaco-menu .action-item,
+.monaco-menu .action-menu-item {
+  color: #e6edf7 !important;
+  background-color: #080c14 !important;
+  opacity: 1 !important;
+}
+.monaco-editor .suggest-widget,
+.monaco-hover,
+.monaco-editor .parameter-hints-widget,
+.context-view .monaco-menu,
+.monaco-menu {
+  border: 1px solid #35445a !important;
+  box-shadow: 0 12px 34px rgba(0,0,0,.88), 0 0 14px rgba(40,107,255,.2) !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .label-name,
+.monaco-editor .suggest-widget .monaco-list-row .monaco-icon-label,
+.monaco-editor .suggest-widget .monaco-list-row .monaco-icon-label-description,
+.monaco-editor .suggest-widget .monaco-list-row .details,
+.monaco-editor .suggest-widget .monaco-list-row .signature,
+.monaco-hover *,
+.monaco-menu *,
+.context-view .monaco-menu * {
+  color: #e6edf7;
+}
+.monaco-editor .suggest-widget .monaco-list-row.focused,
+.monaco-editor .suggest-widget .monaco-list-row.selected,
+.monaco-menu .action-item.focused,
+.monaco-menu .action-item:focus,
+.monaco-menu .action-item:hover {
+  background-color: #18345b !important;
+  color: #ffffff !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .monaco-highlighted-label .highlight,
+.monaco-editor .suggest-widget .monaco-list-row .highlight,
+.monaco-menu .action-label {
+  color: #9fc2ff !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .monaco-highlighted-label,
+.monaco-editor .suggest-widget .monaco-list-row .label-name {
+  color: #f1f5fb !important;
+}
+.monaco-menu .action-label,
+.monaco-menu .keybinding,
+.monaco-menu .submenu-indicator {
+  color: #e6edf7 !important;
+}
+.monaco-menu .action-item.disabled .action-label {
+  color: #778397 !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon,
+.monaco-menu .codicon {
+  color: #a9c8ff !important;
+}

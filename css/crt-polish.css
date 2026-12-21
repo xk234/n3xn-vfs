@@ -106,6 +106,21 @@ input:focus, select:focus, textarea:focus {
 .suggest-widget,
 .parameter-hints-widget {
   z-index: 900 !important;
+  /* These widgets are portaled to body, outside the editor's theme scope. */
+  background: #05070c !important;
+  background-color: #05070c !important;
+  color: #e6edf7 !important;
+  opacity: 1 !important;
+  border: 1px solid #303b4d !important;
+  box-shadow: 0 12px 32px rgba(0,0,0,.78), 0 0 12px rgba(40,107,255,.18) !important;
+}
+.monaco-hover .monaco-hover-content,
+.monaco-hover .hover-contents,
+.suggest-widget .monaco-list,
+.suggest-widget .monaco-list-rows,
+.parameter-hints-widget .body {
+  background-color: #05070c !important;
+  color: #e6edf7 !important;
 }
 #monaco-container .monaco-editor,
 #monaco-container .monaco-editor-background,

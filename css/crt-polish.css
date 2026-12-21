@@ -414,3 +414,90 @@ a:hover { color: #ff667a; text-shadow: 0 0 8px rgba(255,51,79,.25); }
   min-width: 180px;
   padding: 4px 0 !important;
 }
+
+/* TEMPORARY Monaco rendering isolation tests.
+   Enable ONE class at a time on <html>, then remove it before the next test:
+   n3xn-mtest-z, n3xn-mtest-overflow, n3xn-mtest-contain,
+   n3xn-mtest-composite, n3xn-mtest-position, n3xn-mtest-text.
+   These are diagnostic overrides only; do not leave them enabled by default. */
+
+/* A — stacking order: raise the portaled widget and its immediate layers. */
+html.n3xn-mtest-z .overflowingContentWidgets,
+html.n3xn-mtest-z .suggest-widget,
+html.n3xn-mtest-z .context-view,
+html.n3xn-mtest-z .monaco-hover,
+html.n3xn-mtest-z .parameter-hints-widget {
+  z-index: 2147483000 !important;
+}
+
+/* B — clipping: remove clipping only from editor/widget surfaces. */
+html.n3xn-mtest-overflow #monaco-container,
+html.n3xn-mtest-overflow #monaco-container .monaco-editor,
+html.n3xn-mtest-overflow .overflowingContentWidgets,
+html.n3xn-mtest-overflow .suggest-widget,
+html.n3xn-mtest-overflow .context-view,
+html.n3xn-mtest-overflow .monaco-hover {
+  overflow: visible !important;
+  clip-path: none !important;
+  -webkit-clip-path: none !important;
+}
+
+/* C — containment: disable containment on the editor and portal roots. */
+html.n3xn-mtest-contain #monaco-container,
+html.n3xn-mtest-contain #monaco-container .monaco-editor,
+html.n3xn-mtest-contain .overflowingContentWidgets,
+html.n3xn-mtest-contain .suggest-widget,
+html.n3xn-mtest-contain .context-view,
+html.n3xn-mtest-contain .monaco-hover {
+  contain: none !important;
+  content-visibility: visible !important;
+}
+
+/* D — compositing: remove common compositor/stacking triggers from the
+   editor host and widget shells, without touching Monaco's positioned rows. */
+html.n3xn-mtest-composite #monaco-container,
+html.n3xn-mtest-composite .editor-area,
+html.n3xn-mtest-composite .overflowingContentWidgets,
+html.n3xn-mtest-composite .suggest-widget,
+html.n3xn-mtest-composite .context-view,
+html.n3xn-mtest-composite .monaco-hover,
+html.n3xn-mtest-composite .parameter-hints-widget {
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  perspective: none !important;
+  will-change: auto !important;
+  isolation: auto !important;
+  mix-blend-mode: normal !important;
+  backface-visibility: visible !important;
+}
+
+/* E — label layer: put text-bearing nodes above their row backgrounds. */
+html.n3xn-mtest-position .suggest-widget .monaco-list-row,
+html.n3xn-mtest-position .suggest-widget .monaco-highlighted-label,
+html.n3xn-mtest-position .suggest-widget .monaco-icon-label,
+html.n3xn-mtest-position .context-view .action-label,
+html.n3xn-mtest-position .monaco-menu .action-label {
+  position: relative !important;
+  z-index: 2147483000 !important;
+}
+
+/* F — glyph paint: test text rendering independently of theme colors. */
+html.n3xn-mtest-text .suggest-widget .monaco-highlighted-label,
+html.n3xn-mtest-text .suggest-widget .monaco-highlighted-label *,
+html.n3xn-mtest-text .suggest-widget .monaco-icon-label,
+html.n3xn-mtest-text .suggest-widget .monaco-icon-label *,
+html.n3xn-mtest-text .context-view .action-label,
+html.n3xn-mtest-text .monaco-menu .action-label {
+  color: #ff00ff !important;
+  -webkit-text-fill-color: #ff00ff !important;
+  text-shadow: 0 0 1px #ff00ff !important;
+  font-family: Arial, sans-serif !important;
+  font-weight: 700 !important;
+  font-synthesis: none !important;
+  -webkit-font-smoothing: antialiased !important;
+  text-rendering: geometricPrecision !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}

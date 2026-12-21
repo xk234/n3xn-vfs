@@ -733,6 +733,10 @@ export function initEditor() {
         colorDecoratorsActivatedOn: "clickAndHover",
         colorDecoratorsLimit: 256,
         automaticLayout: true,
+        // Render Monaco overflow widgets in the document layer so editor
+        // containers and split panes cannot clip hover/suggest UI.
+        fixedOverflowWidgets: true,
+        overflowWidgetsDomNode: document.body,
         scrollBeyondLastLine: false,
         wordWrap: startupSettings.wordWrap || "off",
         tabSize: Number(startupSettings.tabSize) || 2,
